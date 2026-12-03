@@ -46,6 +46,15 @@ namespace TowerClimb
                 Fill(new Rect(bar.x, bar.y, bar.width * p, bar.height), p >= 1f ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 1f, 1f, 0.85f));
             }
 
+            // 패링 성공 문구 (추후 성공 모션·이펙트로 대체)
+            if (parry != null && Time.time - parry.LastSuccessTime < 0.7f)
+            {
+                float a = Mathf.Clamp01(1f - (Time.time - parry.LastSuccessTime - 0.4f) / 0.3f);
+                var big = UiFont.Make(40, TextAnchor.MiddleCenter, FontStyle.Bold);
+                big.normal.textColor = new Color(0.5f, 0.9f, 1f, a);
+                GUI.Label(new Rect(0, h * 0.5f - 110f, w, 60f), "패링!", big);
+            }
+
             // 패링 자세 표시: 화면 테두리가 하늘색으로 빛난다
             if (parry != null && parry.IsActive) DrawFrame(w, h, new Color(0.4f, 0.85f, 1f, 0.5f));
             else if (Time.time - (parry != null ? parry.LastSuccessTime : -999f) < 0.15f) DrawFrame(w, h, new Color(1f, 1f, 1f, 0.5f));

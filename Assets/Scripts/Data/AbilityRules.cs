@@ -26,6 +26,7 @@ namespace TowerClimb
         public static readonly float[] StrikeCooldown = { 12f, 10f, 8f };
         public const float StrikeChargeTime = 1f;
         public const float StrikeMoveMultiplier = 0.3f;
+        public const float StrikeRangeMultiplier = 1.3f;   // 플레이테스트: 검 공격 범위보다 30% 길다
 
         /// <summary>지금까지 구현된 능력만 준비화면에 보여 준다. 구현하면 여기에 추가한다.</summary>
         public static bool Implemented(AbilityType t) => t == AbilityType.Parry || t == AbilityType.Strike;

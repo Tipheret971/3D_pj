@@ -87,7 +87,7 @@ namespace TowerClimb
             recoverUntil = Time.time + RecoverTime;
 
             int amount = Mathf.Max(1, Mathf.FloorToInt(stats.config.baseDamage * AbilityRules.StrikeMultiplier[level - 1] * stats.AttackMultiplier));
-            combat.DoAreaHit(amount, HitKind.Strike, 1.5f, 0.12f, 3f, "일격");
+            combat.DoAreaHit(amount, HitKind.Strike, 1.5f, 0.12f, 3f, "일격", AbilityRules.StrikeRangeMultiplier);
         }
     }
 }

@@ -149,12 +149,12 @@ namespace TowerClimb
         }
 
         /// <summary>검 공격 범위(4.2)와 같은 부채꼴에 한 번 피해를 준다. 일격이 쓴다. 맞힌 적 수를 돌려준다.</summary>
-        public int DoAreaHit(int amount, HitKind kind, float knockback, float hitStop, float shakeDegrees, string label)
+        public int DoAreaHit(int amount, HitKind kind, float knockback, float hitStop, float shakeDegrees, string label, float rangeMultiplier = 1f)
         {
             Vector3 origin = controller.cameraPivot.position;
             Vector3 forward = transform.forward;
             forward.y = 0f;
-            float range = Config.attackRange;
+            float range = Config.attackRange * rangeMultiplier;
             float halfArc = Config.attackArc * 0.5f;
 
             int count = Physics.OverlapSphereNonAlloc(origin, range, overlap, ~0, QueryTriggerInteraction.Ignore);
