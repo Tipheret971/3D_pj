@@ -31,8 +31,6 @@ namespace TowerClimb
         public int StepCount => Config.steps.Length;
         public float MoveMultiplier => IsAttacking ? Config.attackMoveMultiplier : 1f;
 
-        /// <summary>판정이 끝난 뒤의 후딜레이는 대시로 끊을 수 있다. 판정 전에는 끊을 수 없다.</summary>
-        public bool CanCancelIntoDash => !IsAttacking || elapsed >= step.hitStart + step.hitWindow;
 
         public int LastHitDamage { get; private set; }
         public string LastHitStepName { get; private set; } = "";
@@ -109,20 +107,33 @@ namespace TowerClimb
         void FinishAttack()
         {
             IsAttacking = false;
-            // 공중 공격은 콤보를 이어 가지 않는다
-            lastStepIndex = airAttack ? -1 : stepIndex;
-            lastEndTime = Time.time;
+            RecordComboProgress();
 
             bool again = buffered;
             buffered = false;
             if (again && CanStart()) StartAttack(NextStepIndex());
         }
 
+        /// <summary>
+        /// 공격 동작을 끊는다(대시, 피격). 콤보는 초기화하지 않고, 끊긴 시점부터 유지 시간(0.5초)을 센다.
+        /// </summary>
         public void CancelAttack()
         {
+            if (!IsAttacking) return;
             IsAttacking = false;
             buffered = false;
-            lastStepIndex = -1;
+            RecordComboProgress();
+        }
+
+        /// <summary>콤보를 강제로 처음으로 되돌린다. 보스·엘리트의 강공격에 경직될 때 쓸 예정이다.</summary>
+        public void ForceResetCombo() => lastStepIndex = -1;
+
+        // 콤보 단계와 유지 시간은 지상 공격만 기록한다. 초기화는 시간 경과(NextStepIndex)로만 일어난다.
+        void RecordComboProgress()
+        {
+            if (airAttack) return;
+            lastStepIndex = stepIndex;
+            lastEndTime = Time.time;
         }
 
         void TryHit()

@@ -66,6 +66,6 @@ namespace TowerClimb
         [Header("능력치 레벨당 증가 (6장)")]
         public float attackBonusPerLevel = 0.05f;
         public float defenseReductionPerLevel = 0.02f;
-        public float moveSpeedBonusPerLevel = 0.02f;
+        public float moveSpeedBonusPerLevel = 0.03f;
     }
 }

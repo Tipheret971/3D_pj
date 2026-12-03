@@ -66,4 +66,4 @@ MonoBehaviour:
     knockbackDistance: 1
   attackBonusPerLevel: 0.05
   defenseReductionPerLevel: 0.02
-  moveSpeedBonusPerLevel: 0.02
+  moveSpeedBonusPerLevel: 0.03

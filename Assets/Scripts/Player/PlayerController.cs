@@ -141,8 +141,7 @@ namespace TowerClimb
         bool CanDash()
         {
             if (Time.time < dashStartTime + Config.dashCooldown) return false;
-            if (!IsGrounded && airDashUsed) return false;
-            return combat.CanCancelIntoDash;
+            return IsGrounded || !airDashUsed;
         }
 
         void StartDash(Vector3 wishDir)
