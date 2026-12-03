@@ -1,0 +1,266 @@
+using System;
+using UnityEngine;
+
+namespace TowerClimb
+{
+    public enum EnemyKind { Minion, Elite, Boss }
+
+    /// <summary>
+    /// 모든 적의 공통 동작: HP·층 스케일링, 피격 반응(05_Combat 8.2의 경직·넉백 규칙), 히트스톱,
+    /// 공격 예고 색 변화, 사망. 종류별 행동은 Think()에서 구현한다.
+    /// </summary>
+    public abstract class Enemy : MonoBehaviour, IDamageable
+    {
+        [Header("기본 수치 (1층 기준, 05_Combat 6.3)")]
+        public EnemyKind kind = EnemyKind.Minion;
+        public int baseMaxHp = 30;
+        public int baseAttackDamage = 8;
+        [Tooltip("0보다 크면 죽은 뒤 이 시간이 지나 같은 자리에서 되살아난다(시험용)")]
+        public float respawnDelay = 0f;
+
+        public float HpMultiplier { get; private set; } = 1f;
+        public float AttackMultiplier { get; private set; } = 1f;
+        public int MaxHp => Mathf.Max(1, Mathf.RoundToInt(baseMaxHp * HpMultiplier));
+        public int AttackDamage => Mathf.Max(1, Mathf.RoundToInt(baseAttackDamage * AttackMultiplier));
+        public int Hp { get; private set; }
+
+        public Team Team => Team.Enemy;
+        public bool IsDead { get; private set; }
+        public event Action<Enemy> Died;
+
+        protected Transform Player { get; private set; }
+        protected bool Telegraphing { get; private set; }
+
+        Renderer body;
+        Renderer[] renderers;
+        Collider col;
+        CharacterController controller;
+        string colorProperty;
+        Color baseColor;
+        Vector3 spawnPos;
+
+        float frozenUntil, staggerUntil, flashUntil, attackFlashUntil, respawnAt, knockEnd, activeAt;
+        float telegraphDuration, telegraphElapsed;
+        Vector3 knockVelocity;
+
+        protected virtual void Awake()
+        {
+            renderers = GetComponentsInChildren<Renderer>();
+            body = renderers[0];
+            col = GetComponent<Collider>();
+            controller = GetComponent<CharacterController>();
+            spawnPos = transform.position;
+
+            Material m = body.sharedMaterial;
+            colorProperty = m.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
+            baseColor = m.GetColor(colorProperty);
+            Hp = MaxHp;
+        }
+
+        protected virtual void Start()
+        {
+            var pc = FindAnyObjectByType<PlayerController>();
+            if (pc != null) Player = pc.transform;
+        }
+
+        /// <summary>층 스케일링을 적용한다. 생성 직후, 첫 행동 전에 부른다 (04 2장).</summary>
+        public void ApplyScaling(float hpMultiplier, float attackMultiplier)
+        {
+            HpMultiplier = hpMultiplier;
+            AttackMultiplier = attackMultiplier;
+            Hp = MaxHp;
+        }
+
+        /// <summary>생성 직후 잠깐 가만히 서 있게 한다.</summary>
+        public void BeginAfter(float delay) => activeAt = Time.time + delay;
+
+        protected virtual void Update()
+        {
+            if (IsDead)
+            {
+                if (respawnDelay > 0f && Time.time >= respawnAt) Respawn();
+                return;
+            }
+
+            if (Time.time < frozenUntil) return;   // 히트스톱: 맞은 적만 멈춘다
+
+            float dt = Time.deltaTime;
+            if (Time.time < knockEnd) MoveBy(knockVelocity * dt);
+
+            UpdateColor();
+
+            if (Time.time < staggerUntil) return;
+            if (Time.time < activeAt) return;
+
+            Think(dt);
+        }
+
+        /// <summary>경직·생성 대기가 아닐 때 매 프레임 부른다.</summary>
+        protected abstract void Think(float dt);
+
+        /// <summary>공격 예고 중 경직으로 끊겼을 때 부른다.</summary>
+        protected virtual void OnInterrupted() { }
+
+        protected virtual void OnRespawned() { }
+
+        // ---- 공격 예고 ----
+
+        protected void BeginTelegraph(float duration)
+        {
+            Telegraphing = true;
+            telegraphDuration = Mathf.Max(0.01f, duration);
+            telegraphElapsed = 0f;
+        }
+
+        /// <summary>예고 시간이 끝나면 true.</summary>
+        protected bool TickTelegraph(float dt)
+        {
+            telegraphElapsed += dt;
+            if (telegraphElapsed < telegraphDuration) return false;
+            Telegraphing = false;
+            return true;
+        }
+
+        protected void FlashAttack() => attackFlashUntil = Time.time + 0.1f;
+
+        // ---- 이동 보조 ----
+
+        protected void MoveBy(Vector3 delta)
+        {
+            if (controller != null && controller.enabled) controller.Move(delta);
+            else transform.position += delta;
+        }
+
+        protected void FaceTarget(Vector3 point)
+        {
+            Vector3 d = point - transform.position;
+            d.y = 0f;
+            if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(d);
+        }
+
+        protected float FlatDistanceTo(Vector3 point)
+        {
+            Vector3 d = point - transform.position;
+            d.y = 0f;
+            return d.magnitude;
+        }
+
+        // ---- 피격 ----
+
+        public bool TakeDamage(in DamageInfo info)
+        {
+            if (IsDead) return false;
+
+            Hp -= info.amount;
+            flashUntil = Time.time + 0.08f;
+            frozenUntil = Mathf.Max(frozenUntil, Time.time + info.hitStop);
+
+            if (Hp <= 0)
+            {
+                Hp = 0;
+                Die();
+                return true;
+            }
+
+            ApplyStagger(info);
+            return true;
+        }
+
+        // 05_Combat 8.2: 잡몹은 일반 타격에도 경직, 엘리트는 3타·충격파, 보스는 일격·패링에만 경직.
+        // 엘리트와 보스는 공격 예고 중에 일격·패링으로만 끊긴다.
+        void ApplyStagger(in DamageInfo info)
+        {
+            bool strong = info.kind == HitKind.Strike || info.kind == HitKind.Parry;
+            float stagger = 0f;
+            switch (kind)
+            {
+                case EnemyKind.Minion: stagger = 0.3f; break;
+                case EnemyKind.Elite: stagger = strong ? 0.6f : info.kind == HitKind.Combo3 ? 0.4f : 0f; break;
+                case EnemyKind.Boss: stagger = strong ? 0.6f : 0f; break;
+            }
+
+            bool interrupts = kind == EnemyKind.Minion || strong;
+            if (stagger <= 0f || (Telegraphing && !interrupts)) return;
+
+            float start = Mathf.Max(Time.time, frozenUntil);
+            staggerUntil = Mathf.Max(staggerUntil, start + stagger);
+            if (Telegraphing)
+            {
+                Telegraphing = false;
+                OnInterrupted();
+            }
+
+            if (kind == EnemyKind.Minion && info.knockbackDistance > 0f)
+            {
+                Vector3 dir = transform.position - info.sourcePosition;
+                dir.y = 0f;
+                if (dir.sqrMagnitude > 0.0001f)
+                {
+                    knockVelocity = dir.normalized * (info.knockbackDistance / 0.15f);
+                    knockEnd = start + 0.15f;
+                }
+            }
+        }
+
+        void Die()
+        {
+            IsDead = true;
+            Telegraphing = false;
+            SetVisible(false);
+            col.enabled = false;
+            Died?.Invoke(this);
+
+            if (respawnDelay > 0f) respawnAt = Time.time + respawnDelay;
+            else Destroy(gameObject, 0.1f);
+        }
+
+        void Respawn()
+        {
+            transform.position = spawnPos;
+            Hp = MaxHp;
+            IsDead = false;
+            SetVisible(true);
+            col.enabled = true;
+            staggerUntil = 0f;
+            knockEnd = 0f;
+            OnRespawned();
+        }
+
+        void SetVisible(bool visible)
+        {
+            foreach (Renderer r in renderers) r.enabled = visible;
+        }
+
+        void UpdateColor()
+        {
+            Color c = baseColor;
+            if (Telegraphing) c = Color.Lerp(baseColor, Color.red, telegraphElapsed / telegraphDuration);
+            if (Time.time < attackFlashUntil) c = Color.yellow;
+            if (Time.time < flashUntil) c = Color.white;
+            body.material.SetColor(colorProperty, c);
+        }
+
+        void OnGUI()
+        {
+            if (IsDead) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            Vector3 head = transform.position + Vector3.up * (1.3f * transform.localScale.y + 0.4f);
+            Vector3 sp = cam.WorldToScreenPoint(head);
+            if (sp.z <= 0f) return;
+
+            float w = kind == EnemyKind.Minion ? 60f : kind == EnemyKind.Elite ? 100f : 160f;
+            float x = sp.x - w * 0.5f;
+            float y = Screen.height - sp.y;
+
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.7f);
+            GUI.DrawTexture(new Rect(x - 1, y - 1, w + 2, 8), Texture2D.whiteTexture);
+            GUI.color = Telegraphing ? Color.yellow : new Color(0.85f, 0.2f, 0.2f);
+            GUI.DrawTexture(new Rect(x, y, w * Hp / MaxHp, 6), Texture2D.whiteTexture);
+            GUI.color = old;
+            GUI.Label(new Rect(x, y - 20, w + 80, 20), kind + " " + Hp + "/" + MaxHp);
+        }
+    }
+}

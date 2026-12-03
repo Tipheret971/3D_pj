@@ -1,0 +1,86 @@
+using UnityEngine;
+
+namespace TowerClimb
+{
+    /// <summary>
+    /// 투척병(04 3.1): 거리를 유지하며 투사체를 던진다. 던지기 전에 0.5초 예고(붉게 변함)가 있고,
+    /// 투사체는 던지는 순간의 플레이어 위치를 향해 날아가므로 움직이면 피할 수 있다.
+    /// </summary>
+    public class Thrower : Enemy
+    {
+        public float moveSpeed = 3.5f;
+        [Tooltip("이보다 가까우면 물러난다")] public float preferredMin = 7f;
+        [Tooltip("이보다 멀면 다가간다")] public float preferredMax = 11f;
+        public float fireCooldown = 2.5f;
+        [Tooltip("05_Combat 8.3: 잡몹 최소 예고 0.4초")] public float telegraphTime = 0.5f;
+        public float projectileSpeed = 14f;
+        public Material projectileMaterial;
+
+        float nextFireTime;
+        float strafeDir = 1f;
+        float strafeFlipAt;
+
+        protected override void Start()
+        {
+            base.Start();
+            // 처음에는 바로 던지지 않고 잠깐 자리를 잡는다. 층 번호별로 같은 결과가 나오도록 무작위를 쓰지 않는다.
+            nextFireTime = Time.time + fireCooldown * 0.6f;
+        }
+
+        protected override void Think(float dt)
+        {
+            if (Player == null) return;
+
+            FaceTarget(Player.position);
+
+            if (Telegraphing)
+            {
+                if (TickTelegraph(dt)) Fire();
+                return;
+            }
+
+            float d = FlatDistanceTo(Player.position);
+            if (d < preferredMin)
+            {
+                MoveBy(-transform.forward * (moveSpeed * dt));
+            }
+            else if (d > preferredMax)
+            {
+                MoveBy(transform.forward * (moveSpeed * dt));
+            }
+            else
+            {
+                if (Time.time >= strafeFlipAt)
+                {
+                    strafeDir = -strafeDir;
+                    strafeFlipAt = Time.time + 3f;
+                }
+                MoveBy(transform.right * (strafeDir * moveSpeed * 0.6f * dt));
+            }
+
+            if (Time.time >= nextFireTime) BeginTelegraph(telegraphTime);
+        }
+
+        protected override void OnInterrupted() => nextFireTime = Time.time + fireCooldown * 0.5f;
+
+        void Fire()
+        {
+            FlashAttack();
+            nextFireTime = Time.time + fireCooldown;
+
+            Vector3 muzzle = transform.position + Vector3.up * 0.4f + transform.forward * 0.8f;
+            Vector3 aim = Player.position + Vector3.up * 1.2f;
+
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Projectile";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.position = muzzle;
+            go.transform.localScale = Vector3.one * 0.35f;
+            if (projectileMaterial != null) go.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
+
+            var p = go.AddComponent<Projectile>();
+            p.speed = projectileSpeed;
+            p.Launch(aim - muzzle, AttackDamage);
+        }
+    }
+}

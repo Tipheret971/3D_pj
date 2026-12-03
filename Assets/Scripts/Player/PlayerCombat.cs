@@ -166,7 +166,8 @@ namespace TowerClimb
                 if (target == null || target.Team == Team.Player || target.IsDead) continue;
                 if (hitSet.Contains(target)) continue;
 
-                Vector3 closest = col.ClosestPoint(origin);
+                // CharacterController는 ClosestPoint를 지원하지 않아 경계 상자로 대신한다
+                Vector3 closest = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
                 Vector3 d = closest - origin;
                 if (d.magnitude > range) continue;
                 if (Mathf.Abs(d.y) > Config.attackHalfHeight) continue;

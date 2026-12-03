@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TowerClimb
+{
+    /// <summary>투척병이 던지는 투사체. 플레이어에게 닿으면 피해를 주고, 벽·바닥·기둥에 닿으면 사라진다. 다른 적은 통과한다.</summary>
+    public class Projectile : MonoBehaviour
+    {
+        static readonly List<Projectile> Active = new List<Projectile>();
+
+        public int damage = 6;
+        public float speed = 14f;
+        public float radius = 0.2f;
+        public float lifetime = 5f;
+
+        Vector3 direction;
+        readonly RaycastHit[] hits = new RaycastHit[16];
+
+        public static void DestroyAll()
+        {
+            for (int i = Active.Count - 1; i >= 0; i--)
+                if (Active[i] != null) Destroy(Active[i].gameObject);
+            Active.Clear();
+        }
+
+        public void Launch(Vector3 dir, int dmg)
+        {
+            direction = dir.normalized;
+            damage = dmg;
+            Active.Add(this);
+        }
+
+        void OnDestroy() => Active.Remove(this);
+
+        void Update()
+        {
+            lifetime -= Time.deltaTime;
+            if (lifetime <= 0f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            float step = speed * Time.deltaTime;
+            int n = Physics.SphereCastNonAlloc(transform.position, radius, direction, hits, step, ~0, QueryTriggerInteraction.Ignore);
+
+            float nearest = float.MaxValue;
+            int index = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (hits[i].collider.GetComponentInParent<Enemy>() != null) continue;
+                if (hits[i].distance < nearest)
+                {
+                    nearest = hits[i].distance;
+                    index = i;
+                }
+            }
+
+            if (index < 0)
+            {
+                transform.position += direction * step;
+                return;
+            }
+
+            IDamageable target = hits[index].collider.GetComponentInParent<IDamageable>();
+            if (target != null && target.Team == Team.Player)
+            {
+                target.TakeDamage(new DamageInfo
+                {
+                    amount = damage,
+                    kind = HitKind.Normal,
+                    sourcePosition = transform.position - direction,
+                    knockbackDistance = 0.5f,
+                });
+            }
+            Destroy(gameObject);
+        }
+    }
+}

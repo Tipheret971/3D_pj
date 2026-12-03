@@ -3,35 +3,50 @@ using TowerClimb;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 시험용 아레나 씬(Assets/Scenes/Proto_Arena.unity)을 만든다.
-/// 에디터: Tools > TowerClimb > Build Prototype Arena
-/// batchmode: -executeMethod PrototypeSceneBuilder.Build
-/// 다시 실행하면 씬을 처음부터 새로 만든다. PlayerConfig 에셋은 이미 있으면 그대로 둔다.
+/// 시험 씬을 만든다.
+///  - Assets/Scenes/Proto_Arena.unity : 훈련장(허수아비와 시험 적). 조작감 확인용
+///  - Assets/Scenes/Floor_Tower.unity : 층 도전(돌격병·투척병 웨이브, 클리어·실패, 제한 시간)
+/// 에디터: Tools > TowerClimb > Build All Scenes
+/// batchmode: -executeMethod PrototypeSceneBuilder.BuildAll
+/// 다시 실행하면 씬을 처음부터 새로 만든다. PlayerConfig 등 이미 있는 에셋은 그대로 둔다.
 /// </summary>
 public static class PrototypeSceneBuilder
 {
-    const string ScenePath = "Assets/Scenes/Proto_Arena.unity";
+    const string ArenaScenePath = "Assets/Scenes/Proto_Arena.unity";
+    const string FloorScenePath = "Assets/Scenes/Floor_Tower.unity";
     const string ConfigPath = "Assets/Data/PlayerConfig.asset";
 
-    [MenuItem("Tools/TowerClimb/Build Prototype Arena")]
-    public static void Build()
+    [MenuItem("Tools/TowerClimb/Build All Scenes")]
+    public static void BuildAll()
+    {
+        BuildArenaScene();
+        BuildFloorScene();
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(ArenaScenePath, true),
+            new EditorBuildSettingsScene(FloorScenePath, true),
+        };
+        AssetDatabase.SaveAssets();
+    }
+
+    // 예전 이름 호환
+    public static void Build() => BuildAll();
+
+    static void Prepare(out PlayerConfig config)
     {
         EnsureFolder("Assets/Scenes");
         EnsureFolder("Assets/Data");
         EnsureFolder("Assets/Materials");
+        EnsureFolder("Assets/Prefabs");
+        config = LoadOrCreateConfig();
+    }
 
-        PlayerConfig config = LoadOrCreateConfig();
-
-        var floorMat = MakeMaterial("Floor", new Color(0.35f, 0.36f, 0.4f));
-        var wallMat = MakeMaterial("Wall", new Color(0.2f, 0.2f, 0.25f));
-        var pillarMat = MakeMaterial("Pillar", new Color(0.5f, 0.45f, 0.4f));
-        var minionMat = MakeMaterial("EnemyMinion", new Color(0.9f, 0.55f, 0.2f));
-        var eliteMat = MakeMaterial("EnemyElite", new Color(0.6f, 0.3f, 0.8f));
-        var bossMat = MakeMaterial("EnemyBoss", new Color(0.5f, 0.1f, 0.1f));
-
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+    static void NewBaseScene()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.skybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
 
@@ -41,19 +56,85 @@ public static class PrototypeSceneBuilder
         light.shadows = LightShadows.Soft;
         light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
         RenderSettings.sun = light;
-
-        BuildArena(floorMat, wallMat, pillarMat);
-        BuildPlayer(config);
-        BuildEnemies(minionMat, eliteMat, bossMat);
-
-        EditorSceneManager.SaveScene(scene, ScenePath);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-        AssetDatabase.SaveAssets();
-        Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + ScenePath);
     }
 
-    static void BuildArena(Material floorMat, Material wallMat, Material pillarMat)
+    static void BuildArenaScene()
     {
+        Prepare(out PlayerConfig config);
+        var minionMat = MakeMaterial("EnemyMinion", new Color(0.9f, 0.55f, 0.2f));
+        var eliteMat = MakeMaterial("EnemyElite", new Color(0.6f, 0.3f, 0.8f));
+        var bossMat = MakeMaterial("EnemyBoss", new Color(0.5f, 0.1f, 0.1f));
+
+        NewBaseScene();
+        BuildArena();
+        BuildPlayer(config, autoRevive: true);
+        BuildEnemies(minionMat, eliteMat, bossMat);
+
+        EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), ArenaScenePath);
+        Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + ArenaScenePath);
+    }
+
+    static void BuildFloorScene()
+    {
+        Prepare(out PlayerConfig config);
+        var chargerMat = MakeMaterial("EnemyCharger", new Color(0.9f, 0.55f, 0.2f));
+        var throwerMat = MakeMaterial("EnemyThrower", new Color(0.2f, 0.7f, 0.7f));
+        var projectileMat = MakeMaterial("Projectile", new Color(1f, 0.85f, 0.2f));
+
+        var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null);
+        var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, projectileMat);
+
+        NewBaseScene();
+        BuildArena();
+        BuildPlayer(config, autoRevive: false);
+
+        var runnerGo = new GameObject("FloorRunner");
+        var runner = runnerGo.AddComponent<FloorRunner>();
+        runner.chargerPrefab = chargerPrefab;
+        runner.throwerPrefab = throwerPrefab;
+        runnerGo.AddComponent<FloorHud>();
+
+        EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);
+        Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + FloorScenePath);
+    }
+
+    static T MakeEnemyPrefab<T>(string name, Material mat, int hp, int damage, Material projectileMat) where T : Enemy
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        go.name = name;
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+
+        // 캡슐 기본 콜라이더 대신 CharacterController로 움직인다 (기둥·벽에 막히고 미끄러짐)
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        var cc = go.AddComponent<CharacterController>();
+        cc.height = 2f;
+        cc.radius = 0.5f;
+        cc.center = Vector3.zero;
+
+        var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        nose.name = "Nose";
+        Object.DestroyImmediate(nose.GetComponent<Collider>());
+        nose.transform.SetParent(go.transform, false);
+        nose.transform.localPosition = new Vector3(0f, 0.5f, 0.5f);
+        nose.transform.localScale = new Vector3(0.25f, 0.25f, 0.4f);
+        nose.GetComponent<Renderer>().sharedMaterial = mat;
+
+        var enemy = go.AddComponent<T>();
+        enemy.baseMaxHp = hp;
+        enemy.baseAttackDamage = damage;
+        if (enemy is Thrower thrower) thrower.projectileMaterial = projectileMat;
+
+        string path = "Assets/Prefabs/" + name + ".prefab";
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+        Object.DestroyImmediate(go);
+        return prefab.GetComponent<T>();
+    }
+
+    static void BuildArena()
+    {
+        var floorMat = MakeMaterial("Floor", new Color(0.35f, 0.36f, 0.4f));
+        var wallMat = MakeMaterial("Wall", new Color(0.2f, 0.2f, 0.25f));
+        var pillarMat = MakeMaterial("Pillar", new Color(0.5f, 0.45f, 0.4f));
         var root = new GameObject("Arena").transform;
 
         // 지름 30m 원형 바닥. 실린더 기본 콜라이더(캡슐)는 납작한 바닥에 맞지 않아 메시 콜라이더로 바꾼다.
@@ -95,7 +176,7 @@ public static class PrototypeSceneBuilder
         }
     }
 
-    static void BuildPlayer(PlayerConfig config)
+    static void BuildPlayer(PlayerConfig config, bool autoRevive)
     {
         var player = new GameObject("Player");
         player.transform.position = new Vector3(0f, 0.1f, -10f);
@@ -108,7 +189,7 @@ public static class PrototypeSceneBuilder
         player.AddComponent<GameInput>();
         var stats = player.AddComponent<PlayerStats>();
         stats.config = config;
-        player.AddComponent<PlayerHealth>();
+        player.AddComponent<PlayerHealth>().autoRevive = autoRevive;
         player.AddComponent<PlayerCombat>();
         var controller = player.AddComponent<PlayerController>();
         player.AddComponent<PrototypeHud>();
@@ -164,9 +245,10 @@ public static class PrototypeSceneBuilder
 
         var enemy = go.AddComponent<TestEnemy>();
         enemy.kind = kind;
-        enemy.maxHp = hp;
+        enemy.baseMaxHp = hp;
         enemy.attackInterval = attackInterval;
-        enemy.attackDamage = damage;
+        enemy.baseAttackDamage = damage;
+        enemy.respawnDelay = 1.5f;
         enemy.attackRadius = 2.5f * Mathf.Max(1f, scale * 0.8f);
     }
 

@@ -14,6 +14,6 @@
 
 - 문서와 응답은 한국어로 쓴다. 코드, 명령어, 경로, 식별자는 원래 표기를 유지한다.
 - Unity 에디터가 프로젝트를 열고 있으면 batchmode를 쓸 수 없다. 에디터를 닫은 뒤 실행한다.
-- 시험 씬은 `Tools > TowerClimb > Build Prototype Arena`(batchmode: `-executeMethod PrototypeSceneBuilder.Build`)로 다시 만든다.
+- 시험 씬은 `Tools > TowerClimb > Build All Scenes`(batchmode: `-executeMethod PrototypeSceneBuilder.BuildAll`)로 다시 만든다. 훈련장은 `Proto_Arena`, 층 도전은 `Floor_Tower`이다.
 - 전투 수치는 `Assets/Data/PlayerConfig.asset`에서 조정한다.
 - MCP: `.mcp.json`에 `varco_sound`가 등록돼 있다. 새 PC에서는 서버를 허용하고 `/mcp`로 로그인해야 한다. VARCO 3D는 claude.ai 커넥터로 계정에 연결돼 있다.

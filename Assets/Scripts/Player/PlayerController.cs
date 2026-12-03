@@ -45,7 +45,10 @@ namespace TowerClimb
         public bool IsStunned => Time.time < stunUntil;
 
         /// <summary>커서를 잡고 있을 때만 조작을 받는다. 다시 잡은 프레임의 클릭은 공격으로 치지 않는다.</summary>
-        public bool InputEnabled => cursorLocked && Time.frameCount != cursorLockedFrame;
+        public bool InputEnabled => cursorLocked && !InputBlocked && Time.frameCount != cursorLockedFrame;
+
+        /// <summary>층 시작 연출·결과 화면 동안 이동·공격·대시·점프를 막는다. 시점 회전은 계속 된다.</summary>
+        public bool InputBlocked { get; set; }
         public bool CursorLocked => cursorLocked;
 
         void Awake()

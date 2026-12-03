@@ -5,6 +5,9 @@ namespace TowerClimb
     /// <summary>플레이어 HP, 피격, 저스트 회피 판정 (05_Combat 5.1, 8.1).</summary>
     public class PlayerHealth : MonoBehaviour, IDamageable
     {
+        [Tooltip("훈련장용: 쓰러지면 2초 뒤 일어난다. 층 도전 씬에서는 끈다(실패 처리)")]
+        public bool autoRevive = true;
+
         PlayerStats stats;
         PlayerController controller;
         PlayerCombat combat;
@@ -58,7 +61,7 @@ namespace TowerClimb
             float knock = info.knockbackDistance > 0f ? info.knockbackDistance : stats.config.hitKnockbackDistance;
             controller.Knockback(transform.position - info.sourcePosition, knock);
 
-            if (IsDead) Invoke(nameof(Revive), 2f);
+            if (IsDead && autoRevive) Invoke(nameof(Revive), 2f);
             return true;
         }
 
