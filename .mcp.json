@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "varco_sound": {
+      "type": "http",
+      "url": "https://sound.varco.ai/api/mcp"
+    }
+  }
+}
