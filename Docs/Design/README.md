@@ -14,6 +14,7 @@
 | [03_Progression.md](03_Progression.md) | 재화 2종, 능력치 강화, 특수 능력 해금 |
 | [04_FloorsAndEnemies.md](04_FloorsAndEnemies.md) | 층 유형 규칙, 난이도 스케일링, 잡몹/엘리트/보스 |
 | [05_Combat.md](05_Combat.md) | 기본 조작(이동·검 공격·점프·대시), 피해 계산, 피격과 경직, HUD |
+| [Progress.md](Progress.md) | 구현 진행 현황, 완료·남은 작업, 이어서 작업하는 방법 |
 
 ## 핵심 루프 한눈에 보기
 

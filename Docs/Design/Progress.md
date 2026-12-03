@@ -1,0 +1,68 @@
+# 진행 현황 (구현 로드맵)
+
+> 갱신: 2026-12-03 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
+> 기획 내용은 [README](README.md)의 문서들이 기준이고, 이 문서는 "어디까지 만들었고 무엇이 남았나"만 적는다.
+
+## 1. 이어서 작업하는 방법
+
+1. 저장소를 받고 Unity 6000.6.10f1로 프로젝트를 연다. 씬이 없거나 깨졌으면 `Tools > TowerClimb > Build All Scenes`(batchmode: `-executeMethod PrototypeSceneBuilder.BuildAll`)로 다시 만든다. batchmode는 에디터를 닫고 실행해야 한다.
+2. 플레이는 `Assets/Scenes/Prepare.unity`에서 시작한다. 준비화면 개발용 키: F9 재화 지급, F10·F11 도전 층 ±1, F12 저장 삭제.
+3. MCP(`varco_sound`)는 서버를 허용하고 `/mcp`로 로그인한다. VARCO 3D는 claude.ai 커넥터로 계정에 연결돼 있다. (M6에서 쓴다)
+4. 작업 규칙은 루트 `CLAUDE.md`를 따른다. 수치·규칙을 바꾸면 해당 기획서의 버전과 변경 이력을 올리고 같은 커밋에 넣는다.
+
+## 2. 완료한 작업
+
+| 단계 | 내용 | 커밋 기준 |
+|---|---|---|
+| M0 | Input System 도입 (`activeInputHandler: 1`) | 46acb95 |
+| M1 | 플레이어블 캐릭터: 이동·점프·대시·저스트 회피, 3타 콤보, 공중 공격, 피격·경직, 훈련장(`Proto_Arena`) | 555770b ~ 7769f5e |
+| M2 | 층 도전 루프: 돌격병·투척병, 웨이브, 제한 시간, 실패 보정, 결과 화면 (`Floor_Tower`) | 2cf03a9, d310515 |
+| M3 | 준비화면, 저장(`save.json`), 능력치 5종 강화·초기화, 보상 지급, 연습 모드, 일시정지·포기 | fbc9995 |
+| M4-1 | 액티브 능력: 패링, 일격. 준비화면의 특수 능력 탭(해금·레벨업·초기화) | 27fb55d, caea147 |
+
+## 3. 남은 작업
+
+### 3.1 M4 나머지 — 특수 능력 (다음 작업)
+
+- **M4-2 조건 발동 4종**: 폭주, 충격파, 시간 감속, 처형. 수치는 03_Progression 4.3. 발동하면 짧은 효과음·화면 연출, HUD에 대기 아이콘(05 11장).
+- **M4-3 패시브 3종**: 공격 범위 증가, 이중 도약, 흡혈. 이중 도약이 공중 공격 횟수에 주는 영향은 미결(05_Combat 4장 공중 공격 항목).
+- 구현한 능력은 `AbilityRules.Implemented`에 추가해야 준비화면 목록에 나온다.
+- 해당 능력의 수치 확인과 플레이테스트 반영.
+
+### 3.2 M4-1 플레이테스트 반영 (대기 중)
+
+- 패링·일격을 플레이해 본 사용자가 "수정할 부분이 남아 있다"고 했다. 구체 내용은 다음 세션에서 사용자에게 다시 확인한다.
+- 이미 반영한 것: 일격 사거리 +30%, 패링 성공 시 "패링!" 문구(임시).
+
+### 3.3 M5 — 엘리트·보스
+
+- 엘리트 층(6층부터 구간 2·4번째)과 보스 층(5의 배수)의 전투 구성. 지금은 모든 층이 잡몹 층이다.
+- 보스의 붉게 빛나는 패링 불가 공격: `DamageInfo.unparryable`은 이미 있다.
+- 엘리트·보스의 강공격으로 플레이어가 경직될 때 `PlayerCombat.ForceResetCombo()` 호출을 연결한다(05_Combat 12장).
+- 보스 층 제한 시간 7분은 `ProgressionRules.TimeLimit`에 이미 있다.
+
+### 3.4 M6 — 에셋 교체
+
+- 프리미티브 도형을 VARCO 3D 모델로, 효과음·음악은 VARCO Sound로 교체. 패링 성공 문구는 모션·이펙트로 대체한다.
+- 임시 IMGUI HUD·준비화면을 실제 UI로 교체(한글 글꼴 결정 포함).
+
+### 3.5 그 밖의 미결·보류
+
+| 항목 | 내용 |
+|---|---|
+| F5 | 추가 적 종류와 보스 콘셉트. 플레이어블 캐릭터가 나온 뒤 결정 |
+| C5 | 전투 수치 확정. 프로토타입 플레이 뒤 |
+| 키 설정 | 03 4.1.1 "키를 바꿀 수 있게 한다". `GameInput`을 `InputActionAsset`으로 옮길 때 구현 |
+| 옥상 최종 보스 | 50층 이후 설계. 아직 시작 전 |
+
+## 4. 구현된 코드 위치 (요약)
+
+| 영역 | 파일 |
+|---|---|
+| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `GameInput` |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Projectile`, `TestEnemy` |
+| 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
+| 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |
+| 저장 | `Assets/Scripts/Core/SaveManager.cs` (`save.json`은 `Application.persistentDataPath`) |
+| UI(임시 IMGUI) | `Assets/Scripts/UI/` — `PrepareScreen`, `FloorHud`, `PrototypeHud`, `AbilityHud`, `UiFont` |
+| 씬 생성 | `Assets/Editor/PrototypeSceneBuilder.cs` |
