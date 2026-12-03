@@ -31,6 +31,12 @@ namespace TowerClimb
         public float MoveMultiplier => charging ? AbilityRules.StrikeMoveMultiplier : 1f;
         public float CooldownRemaining => Mathf.Max(0f, cooldownUntil - Time.time);
 
+        /// <summary>
+        /// Lv3 슈퍼아머 (03 4.3, 05 7.2): 모으는 동안 피격돼도 피해만 받고 모으기가 끊기지 않으며,
+        /// 경직·넉백도 받지 않는다. PlayerHealth가 피격 처리에서 확인한다.
+        /// </summary>
+        public bool HasSuperArmor => charging && level >= AbilityRules.StrikeSuperArmorLevel;
+
         void Awake()
         {
             stats = GetComponent<PlayerStats>();

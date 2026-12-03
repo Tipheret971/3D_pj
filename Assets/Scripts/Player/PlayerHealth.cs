@@ -63,6 +63,13 @@ namespace TowerClimb
             LastDamagedTime = Time.time;
             LastHitSource = info.sourcePosition;
 
+            // 일격 Lv3 슈퍼아머: 피해만 받고 모으기 유지, 경직·넉백 없음 (05 7.2)
+            if (strike != null && strike.HasSuperArmor)
+            {
+                if (IsDead && autoRevive) Invoke(nameof(Revive), 2f);
+                return true;
+            }
+
             combat.CancelAttack();
             if (strike != null) strike.Cancel();
             controller.Stun(stats.config.hitStunTime);

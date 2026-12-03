@@ -27,6 +27,7 @@ namespace TowerClimb
         public const float StrikeChargeTime = 1f;
         public const float StrikeMoveMultiplier = 0.3f;
         public const float StrikeRangeMultiplier = 1.3f;   // 플레이테스트: 검 공격 범위보다 30% 길다
+        public const int StrikeSuperArmorLevel = 3;        // 이 레벨부터 모으는 동안 슈퍼아머 (피격돼도 끊기지 않고 밀리지 않음)
 
         /// <summary>지금까지 구현된 능력만 준비화면에 보여 준다. 구현하면 여기에 추가한다.</summary>
         public static bool Implemented(AbilityType t) => t == AbilityType.Parry || t == AbilityType.Strike;
@@ -53,7 +54,8 @@ namespace TowerClimb
                 case AbilityType.Parry:
                     return "판정 " + ParryWindow[i] + "초, 경직 " + ParryStagger[i] + "초" + (level >= 3 ? ", 반격 150%" : "");
                 case AbilityType.Strike:
-                    return "피해 " + (StrikeMultiplier[i] * 100f) + "%, 쿨 " + StrikeCooldown[i] + "초";
+                    return "피해 " + (StrikeMultiplier[i] * 100f) + "%, 쿨 " + StrikeCooldown[i] + "초"
+                           + (level >= StrikeSuperArmorLevel ? ", 모으는 동안 슈퍼아머" : "");
                 default:
                     return "";
             }
