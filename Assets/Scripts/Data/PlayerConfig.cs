@@ -67,5 +67,7 @@ namespace TowerClimb
         public float attackBonusPerLevel = 0.05f;
         public float defenseReductionPerLevel = 0.02f;
         public float moveSpeedBonusPerLevel = 0.03f;
+        public float attackSpeedBonusPerLevel = 0.03f;
+        public int maxHpBonusPerLevel = 10;
     }
 }

@@ -8,25 +8,27 @@ namespace TowerClimb
     public enum FloorState { Intro, Combat, Result }
 
     /// <summary>
-    /// 한 층의 진행: 시작 연출 → 웨이브 전투 → 결과 (02_CoreLoop 2.2~2.4, 04 1~2장).
-    /// M2 단계라 층 번호와 실패 횟수는 정적 변수에 둔다. 저장 데이터와 준비화면은 M3에서 붙인다.
+    /// 한 층의 진행: 시작 연출 → 웨이브 전투 → 결과 (02_CoreLoop 2.2~2.5, 04 1~2장).
+    /// 도전 층·실패 횟수는 저장 데이터(SaveManager)에서 읽고, 결과는 거기에 기록한다.
+    /// 연습 모드(GameSession.IsPractice)는 보상·진행도·실패 보정을 건드리지 않는다.
     /// </summary>
     public class FloorRunner : MonoBehaviour
     {
-        // 다음에 도전할 층과 그 층의 실패 횟수 (M3에서 저장 데이터 currentFloor, currentFloorFailCount로 옮긴다)
-        public static int NextFloor = 1;
-        public static int FailCount = 0;
-
         public Enemy chargerPrefab;
         public Enemy throwerPrefab;
+        public string prepareScene = "Prepare";
         public float introTime = 3f;
-        [Tooltip("일반 층 5분 (04 1.1)")] public float timeLimit = 300f;
         public float waveDelay = 1.5f;
         public float spawnIdleTime = 0.8f;
         public float resultInputDelay = 1.0f;
+        [Tooltip("02 2.4: 층 진입 후 이 시간 안의 포기는 실패 횟수에 넣지 않는다")] public float freeGiveUpTime = 10f;
 
         public int Floor { get; private set; }
+        public bool IsPractice { get; private set; }
+        public FloorType Type { get; private set; }
+        public float TimeLimit { get; private set; }
         public FloorState State { get; private set; }
+        public bool Paused { get; private set; }
         public float TimeRemaining { get; private set; }
         public float ElapsedTime { get; private set; }
         public int WaveNumber { get; private set; }
@@ -42,10 +44,17 @@ namespace TowerClimb
         public float FailMultiplier { get; private set; } = 1f;
         public int FailCountThisRun { get; private set; }
 
+        // 결과 처리 뒤의 값 (결과 화면 표시용)
+        public int RewardEssence { get; private set; }
+        public int RewardSigil { get; private set; }
+        public int FailCountAfter { get; private set; }
+        public int NextFloor { get; private set; }
+
         int[] waveCounts;
         int nextWave;
         float waveSpawnAt = -1f;
         float hpMul, atkMul;
+        float sinceEntry;
         readonly List<Enemy> spawned = new List<Enemy>();
 
         PlayerController controller;
@@ -53,19 +62,27 @@ namespace TowerClimb
 
         void Awake()
         {
-            Floor = Mathf.Max(1, NextFloor);
-            FailCountThisRun = FailCount;
+            SaveData d = SaveManager.Data;
+            IsPractice = GameSession.IsPractice;
+            Floor = Mathf.Max(1, IsPractice ? GameSession.PracticeFloor : d.currentFloor);
+            Type = ProgressionRules.TypeOf(Floor);
+            TimeLimit = ProgressionRules.TimeLimit(Floor);
+
+            // 연습 모드는 실패 보정 없는 원래 능력치 (02 2.5)
+            FailCountThisRun = IsPractice ? 0 : d.currentFloorFailCount;
             FailMultiplier = 1f - 0.03f * Mathf.Min(FailCountThisRun, 10);
             hpMul = (1f + 0.15f * (Floor - 1)) * FailMultiplier;
             atkMul = (1f + 0.10f * (Floor - 1)) * FailMultiplier;
 
-            // 잡몹 층의 적 수: 6 + N (상한 20), 2~3 웨이브
+            // 잡몹 층의 적 수: 6 + N (상한 20), 2~3 웨이브. 엘리트·보스 층은 M5에서 따로 만든다.
             TotalEnemies = Mathf.Min(6 + Floor, 20);
             int waves = TotalEnemies <= 8 ? 2 : 3;
             waveCounts = new int[waves];
             for (int i = 0; i < TotalEnemies; i++) waveCounts[i % waves]++;
 
-            TimeRemaining = timeLimit;
+            TimeRemaining = TimeLimit;
+            NextFloor = d.currentFloor;
+            FailCountAfter = FailCountThisRun;
         }
 
         void Start()
@@ -74,12 +91,21 @@ namespace TowerClimb
             health = FindAnyObjectByType<PlayerHealth>();
             controller.InputBlocked = true;
             State = FloorState.Intro;
+            Time.timeScale = 1f;
         }
+
+        void OnDestroy() => Time.timeScale = 1f;
 
         void Update()
         {
+            Keyboard kb = Keyboard.current;
+            if (State != FloorState.Result && kb != null && kb.escapeKey.wasPressedThisFrame)
+                SetPaused(!Paused);
+            if (Paused) return;
+
             float dt = Time.deltaTime;
             StateTime += dt;
+            sinceEntry += dt;
 
             switch (State)
             {
@@ -89,16 +115,29 @@ namespace TowerClimb
             }
         }
 
+        public void SetPaused(bool paused)
+        {
+            if (Paused == paused) return;
+            Paused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+            controller.Paused = paused;
+            if (paused)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            else controller.RelockCursor();
+        }
+
+        /// <summary>일시정지 메뉴의 포기. 진입 후 freeGiveUpTime 이내면 실패 횟수에 넣지 않는다 (02 2.4).</summary>
+        public void GiveUp()
+        {
+            SetPaused(false);
+            Finish(false, "포기", countFail: sinceEntry > freeGiveUpTime);
+        }
+
         void UpdateIntro()
         {
-            // 개발용: [ ] 키로 층을 바꿔 시험한다
-            Keyboard kb = Keyboard.current;
-            if (kb != null)
-            {
-                if (kb.rightBracketKey.wasPressedThisFrame) Reload(Floor + 1, 0);
-                else if (kb.leftBracketKey.wasPressedThisFrame && Floor > 1) Reload(Floor - 1, 0);
-            }
-
             if (StateTime >= introTime) StartCombat();
         }
 
@@ -113,10 +152,10 @@ namespace TowerClimb
         void UpdateCombat(float dt)
         {
             ElapsedTime += dt;
-            TimeRemaining = Mathf.Max(0f, timeLimit - ElapsedTime);
+            TimeRemaining = Mathf.Max(0f, TimeLimit - ElapsedTime);
 
-            if (health.IsDead) { Finish(false, "DOWN"); return; }
-            if (TimeRemaining <= 0f) { Finish(false, "TIME UP"); return; }
+            if (health.IsDead) { Finish(false, "쓰러짐", true); return; }
+            if (TimeRemaining <= 0f) { Finish(false, "시간 초과", true); return; }
 
             EnemiesAlive = 0;
             foreach (Enemy e in spawned)
@@ -131,7 +170,7 @@ namespace TowerClimb
             if (EnemiesAlive > 0) return;
 
             if (nextWave < WaveCount) waveSpawnAt = Time.time + waveDelay;
-            else Finish(true, "");
+            else Finish(true, "", false);
         }
 
         void UpdateResult()
@@ -140,7 +179,10 @@ namespace TowerClimb
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
-                Reload(NextFloor, FailCount);
+            {
+                Projectile.DestroyAll();
+                SceneManager.LoadScene(prepareScene);
+            }
         }
 
         void SpawnWave()
@@ -173,7 +215,7 @@ namespace TowerClimb
             nextWave++;
         }
 
-        void Finish(bool cleared, string reason)
+        void Finish(bool cleared, string reason, bool countFail)
         {
             State = FloorState.Result;
             StateTime = 0f;
@@ -185,24 +227,29 @@ namespace TowerClimb
                 if (e != null) e.enabled = false;
             Projectile.DestroyAll();
 
+            // 결과 처리 (02 2.3). 연습 모드는 아무것도 바꾸지 않는다 (02 2.5).
+            if (IsPractice) return;
+
+            SaveData d = SaveManager.Data;
             if (cleared)
             {
-                FailCount = 0;
-                NextFloor = Floor + 1;
+                ProgressionRules.Reward(Floor, out int essence, out int sigil);
+                RewardEssence = essence;
+                RewardSigil = sigil;
+                d.upgradeCurrency += essence;
+                d.unlockCurrency += sigil;
+                d.currentFloor = Floor + 1;
+                d.highestFloor = Mathf.Max(d.highestFloor, d.currentFloor);
+                d.currentFloorFailCount = 0;
             }
-            else
+            else if (countFail)
             {
-                FailCount = FailCountThisRun + 1;
-                NextFloor = Floor;
+                d.currentFloorFailCount++;
             }
-        }
 
-        void Reload(int floor, int failCount)
-        {
-            NextFloor = floor;
-            FailCount = failCount;
-            Projectile.DestroyAll();
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            NextFloor = d.currentFloor;
+            FailCountAfter = d.currentFloorFailCount;
+            SaveManager.Save();
         }
     }
 }

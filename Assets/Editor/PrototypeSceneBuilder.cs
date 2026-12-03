@@ -15,6 +15,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class PrototypeSceneBuilder
 {
+    const string PrepareScenePath = "Assets/Scenes/Prepare.unity";
     const string ArenaScenePath = "Assets/Scenes/Proto_Arena.unity";
     const string FloorScenePath = "Assets/Scenes/Floor_Tower.unity";
     const string ConfigPath = "Assets/Data/PlayerConfig.asset";
@@ -22,12 +23,14 @@ public static class PrototypeSceneBuilder
     [MenuItem("Tools/TowerClimb/Build All Scenes")]
     public static void BuildAll()
     {
+        BuildPrepareScene();
         BuildArenaScene();
         BuildFloorScene();
         EditorBuildSettings.scenes = new[]
         {
-            new EditorBuildSettingsScene(ArenaScenePath, true),
+            new EditorBuildSettingsScene(PrepareScenePath, true),
             new EditorBuildSettingsScene(FloorScenePath, true),
+            new EditorBuildSettingsScene(ArenaScenePath, true),
         };
         AssetDatabase.SaveAssets();
     }
@@ -58,6 +61,25 @@ public static class PrototypeSceneBuilder
         RenderSettings.sun = light;
     }
 
+    static void BuildPrepareScene()
+    {
+        Prepare(out PlayerConfig config);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var camGo = new GameObject("Main Camera");
+        camGo.tag = "MainCamera";
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.07f, 0.08f, 0.11f);
+        camGo.AddComponent<AudioListener>();
+
+        var go = new GameObject("PrepareScreen");
+        go.AddComponent<PrepareScreen>().config = config;
+
+        EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), PrepareScenePath);
+        Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + PrepareScenePath);
+    }
+
     static void BuildArenaScene()
     {
         Prepare(out PlayerConfig config);
@@ -69,6 +91,7 @@ public static class PrototypeSceneBuilder
         BuildArena();
         BuildPlayer(config, autoRevive: true);
         BuildEnemies(minionMat, eliteMat, bossMat);
+        new GameObject("ReturnToPrepare").AddComponent<ReturnToPrepare>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), ArenaScenePath);
         Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + ArenaScenePath);

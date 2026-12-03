@@ -230,3 +230,4 @@ MonoBehaviour:
   attackHalfAngle: 60
   telegraphTime: 0.4
   recoverTime: 0.8
+  holdFacingTime: 0.4

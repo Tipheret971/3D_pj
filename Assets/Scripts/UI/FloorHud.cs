@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace TowerClimb
 {
-    /// <summary>층 진행 표시(남은 시간, 웨이브, 시작 연출, 결과). 임시 IMGUI이며 M3에서 실제 UI로 바꾼다.</summary>
+    /// <summary>층 진행 표시(남은 시간, 웨이브, 시작 연출, 일시정지 메뉴, 결과). 임시 IMGUI이며 한글은 UiFont(맑은 고딕)로 그린다.</summary>
     public class FloorHud : MonoBehaviour
     {
         FloorRunner runner;
-        GUIStyle big, mid, small;
+        GUIStyle big, mid, small, right, center;
 
         void Awake() => runner = GetComponent<FloorRunner>();
 
@@ -38,69 +38,98 @@ namespace TowerClimb
         {
             if (big == null)
             {
-                big = new GUIStyle(GUI.skin.label) { fontSize = 56, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                mid = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-                small = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleRight };
+                big = UiFont.Make(56, TextAnchor.MiddleCenter, FontStyle.Bold);
+                mid = UiFont.Make(22, TextAnchor.MiddleCenter);
+                small = UiFont.Make(18, TextAnchor.MiddleCenter);
+                right = UiFont.Make(18, TextAnchor.MiddleRight);
+                center = UiFont.Make(22, TextAnchor.MiddleCenter);
             }
 
             float w = Screen.width, h = Screen.height;
+            string floorLabel = runner.Floor + "층" + (runner.IsPractice ? " (연습)" : "");
 
             // 상단: 층·남은 시간
             if (runner.State != FloorState.Intro)
             {
                 bool warn = runner.State == FloorState.Combat && runner.TimeRemaining <= 60f;
-                bool blink = warn && Mathf.FloorToInt(Time.time * 2f) % 2 == 0;
+                bool blink = warn && Mathf.FloorToInt(Time.unscaledTime * 2f) % 2 == 0;
                 Color timeColor = warn ? (blink ? new Color(1f, 0.3f, 0.3f) : Color.white) : Color.white;
-                Text(new Rect(0, 12, w, 30), "FLOOR " + runner.Floor, mid, Color.white);
+                Text(new Rect(0, 12, w, 30), floorLabel, mid, Color.white);
                 Text(new Rect(0, 40, w, 30), Clock(runner.TimeRemaining), mid, timeColor);
                 if (warn && runner.TimeRemaining > 0f)
-                    Text(new Rect(0, 70, w, 30), "1 MINUTE LEFT", mid, new Color(1f, 0.4f, 0.3f));
+                    Text(new Rect(0, 70, w, 30), "남은 시간 1분", mid, new Color(1f, 0.4f, 0.3f));
 
-                Text(new Rect(w - 280, 56, 260, 30), "WAVE " + runner.WaveNumber + " / " + runner.WaveCount, small, Color.white);
-                Text(new Rect(w - 280, 80, 260, 30), "ENEMIES " + runner.EnemiesAlive, small, Color.white);
+                Text(new Rect(w - 280, 56, 260, 30), "웨이브 " + runner.WaveNumber + " / " + runner.WaveCount, right, Color.white);
+                Text(new Rect(w - 280, 80, 260, 30), "남은 적 " + runner.EnemiesAlive, right, Color.white);
             }
 
-            if (runner.State == FloorState.Intro) DrawIntro(w, h);
-            if (runner.State == FloorState.Result) DrawResult(w, h);
+            if (runner.State == FloorState.Intro) DrawIntro(w, h, floorLabel);
+            if (runner.State == FloorState.Result) DrawResult(w, h, floorLabel);
+            if (runner.Paused) DrawPause(w, h);
         }
 
-        void DrawIntro(float w, float h)
+        void DrawIntro(float w, float h, string floorLabel)
         {
             float a = Mathf.Clamp01((runner.StateTime < 2.4f) ? 1f : (3f - runner.StateTime) / 0.6f);
             Fill(0, h * 0.3f, w, h * 0.3f, new Color(0, 0, 0, 0.55f * a));
-            Text(new Rect(0, h * 0.3f + 10, w, 80), "FLOOR " + runner.Floor, big, new Color(1, 1, 1, a));
-            string info = "Enemies " + runner.TotalEnemies + "   Waves " + runner.WaveCount + "   Time limit " + Clock(runner.TimeRemaining);
+            Text(new Rect(0, h * 0.3f + 10, w, 80), floorLabel, big, new Color(1, 1, 1, a));
+            string info = "적 " + runner.TotalEnemies + "   웨이브 " + runner.WaveCount + "   제한 시간 " + Clock(runner.TimeRemaining);
             Text(new Rect(0, h * 0.3f + 90, w, 30), info, mid, new Color(1, 1, 1, a));
             if (runner.FailCountThisRun > 0)
             {
                 int pct = Mathf.RoundToInt((1f - runner.FailMultiplier) * 100f);
                 Text(new Rect(0, h * 0.3f + 124, w, 30),
-                    "Monsters -" + pct + "%  (fails: " + runner.FailCountThisRun + ")", mid, new Color(1f, 0.85f, 0.4f, a));
+                    "몬스터 능력치 -" + pct + "%  (실패 " + runner.FailCountThisRun + "회)", mid, new Color(1f, 0.85f, 0.4f, a));
             }
-            Text(new Rect(0, h * 0.3f + 160, w, 30), "[ / ] : change floor (dev)", mid,new Color(1, 1, 1, 0.5f * a));
         }
 
-        void DrawResult(float w, float h)
+        void DrawResult(float w, float h, string floorLabel)
         {
-            Fill(0, h * 0.25f, w, h * 0.4f, new Color(0, 0, 0, 0.65f));
+            Fill(0, h * 0.25f, w, h * 0.45f, new Color(0, 0, 0, 0.65f));
+            float y = h * 0.25f;
             if (runner.Cleared)
             {
-                Text(new Rect(0, h * 0.25f + 10, w, 80), "FLOOR " + runner.Floor + " CLEAR", big, new Color(0.5f, 1f, 0.6f));
-                Text(new Rect(0, h * 0.25f + 100, w, 30),
-                    "Kills " + runner.Kills + "   Time " + Clock(runner.ElapsedTime), mid, Color.white);
-                Text(new Rect(0, h * 0.25f + 134, w, 30), "Next: floor " + FloorRunner.NextFloor, mid, Color.white);
+                Text(new Rect(0, y + 10, w, 80), floorLabel + " 클리어", big, new Color(0.5f, 1f, 0.6f));
+                Text(new Rect(0, y + 100, w, 30),
+                    "처치 " + runner.Kills + "   걸린 시간 " + Clock(runner.ElapsedTime), mid, Color.white);
+                if (runner.IsPractice)
+                    Text(new Rect(0, y + 134, w, 30), "연습 모드: 보상 없음", mid, new Color(1f, 0.85f, 0.4f));
+                else
+                {
+                    Text(new Rect(0, y + 134, w, 30),
+                        "획득  정수 +" + runner.RewardEssence + "   각인석 +" + runner.RewardSigil, mid, new Color(0.6f, 0.9f, 1f));
+                    Text(new Rect(0, y + 168, w, 30), "다음 도전: " + runner.NextFloor + "층", mid, Color.white);
+                }
             }
             else
             {
-                Text(new Rect(0, h * 0.25f + 10, w, 80), "FLOOR " + runner.Floor + " FAILED", big, new Color(1f, 0.4f, 0.4f));
-                Text(new Rect(0, h * 0.25f + 100, w, 30), runner.FailReason, mid, Color.white);
-                int pct = Mathf.RoundToInt(3f * Mathf.Min(FloorRunner.FailCount, 10));
-                Text(new Rect(0, h * 0.25f + 134, w, 30),
-                    "Next try: monsters -" + pct + "%  (fails: " + FloorRunner.FailCount + ")", mid, new Color(1f, 0.85f, 0.4f));
+                Text(new Rect(0, y + 10, w, 80), floorLabel + " 실패", big, new Color(1f, 0.4f, 0.4f));
+                Text(new Rect(0, y + 100, w, 30), runner.FailReason, mid, Color.white);
+                if (runner.IsPractice)
+                    Text(new Rect(0, y + 134, w, 30), "연습 모드: 진행도는 그대로입니다", mid, new Color(1f, 0.85f, 0.4f));
+                else if (runner.FailCountAfter > runner.FailCountThisRun)
+                {
+                    int pct = 3 * Mathf.Min(runner.FailCountAfter, 10);
+                    Text(new Rect(0, y + 134, w, 30),
+                        "다음 도전: 몬스터 능력치 -" + pct + "%  (실패 " + runner.FailCountAfter + "회)", mid, new Color(1f, 0.85f, 0.4f));
+                }
+                else
+                    Text(new Rect(0, y + 134, w, 30), "실패 횟수에 포함되지 않았습니다", mid, new Color(1f, 0.85f, 0.4f));
             }
 
             if (runner.StateTime >= runner.resultInputDelay)
-                Text(new Rect(0, h * 0.25f + 190, w, 30), "Press Enter", mid, Color.white);
+                Text(new Rect(0, y + 220, w, 30), "Enter: 준비화면으로", mid, Color.white);
+        }
+
+        void DrawPause(float w, float h)
+        {
+            Fill(0, 0, w, h, new Color(0, 0, 0, 0.6f));
+            Text(new Rect(0, h * 0.28f, w, 60), "일시정지", big, Color.white);
+
+            float bx = w * 0.5f - 140f;
+            if (GUI.Button(new Rect(bx, h * 0.28f + 100, 280, 56), "계속", center)) runner.SetPaused(false);
+            if (GUI.Button(new Rect(bx, h * 0.28f + 172, 280, 56), "포기", center)) runner.GiveUp();
+            Text(new Rect(0, h * 0.28f + 240, w, 30), "포기는 실패로 처리됩니다 (진입 10초 이내는 실패 횟수 제외)", small, new Color(1, 1, 1, 0.7f));
         }
     }
 }

@@ -50,6 +50,9 @@ namespace TowerClimb
         /// <summary>층 시작 연출·결과 화면 동안 이동·공격·대시·점프를 막는다. 시점 회전은 계속 된다.</summary>
         public bool InputBlocked { get; set; }
         public bool CursorLocked => cursorLocked;
+        /// <summary>일시정지 중에는 커서·입력 처리를 모두 멈춘다 (FloorRunner가 켠다)</summary>
+        public bool Paused { get; set; }
+        public void RelockCursor() { SetCursor(true); cursorLockedFrame = Time.frameCount; }
 
         void Awake()
         {
@@ -63,6 +66,7 @@ namespace TowerClimb
 
         void Update()
         {
+            if (Paused) return;
             HandleCursor();
             if (cursorLocked) HandleLook();
 

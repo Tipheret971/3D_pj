@@ -1,0 +1,71 @@
+using UnityEngine;
+
+namespace TowerClimb
+{
+    public enum StatType { MaxHp, Attack, AttackSpeed, MoveSpeed, Defense }
+    public enum FloorType { Normal, Elite, Boss }
+
+    /// <summary>03_Progression의 강화 비용·최대 레벨·층별 보상과 층 유형 규칙. 수치는 모두 초안 값이다.</summary>
+    public static class ProgressionRules
+    {
+        public const int StatCount = 5;
+        public const int AbilityCount = 9;
+
+        static readonly int[] maxLevels = { 30, 30, 20, 15, 20 };
+        static readonly int[] baseCosts = { 15, 15, 20, 20, 20 };
+        static readonly int[] costSteps = { 5, 5, 7, 10, 7 };
+        static readonly string[] names = { "최대 체력", "공격력", "공격 속도", "이동 속도", "방어력" };
+
+        public static int MaxLevel(StatType s) => maxLevels[(int)s];
+        public static string Name(StatType s) => names[(int)s];
+
+        /// <summary>레벨 L로 올릴 때의 정수 비용 = 기본비용 + 증가량 × (L - 1)</summary>
+        public static int Cost(StatType s, int targetLevel) => baseCosts[(int)s] + costSteps[(int)s] * (targetLevel - 1);
+
+        /// <summary>1레벨부터 level까지 쓴 정수 합계 (초기화 환급액)</summary>
+        public static int TotalSpent(StatType s, int level)
+        {
+            int sum = 0;
+            for (int l = 1; l <= level; l++) sum += Cost(s, l);
+            return sum;
+        }
+
+        /// <summary>레벨 level에서의 효과를 사람이 읽는 문자열로 만든다.</summary>
+        public static string Effect(StatType s, int level, PlayerConfig c)
+        {
+            switch (s)
+            {
+                case StatType.MaxHp: return (c.maxHp + c.maxHpBonusPerLevel * level) + " HP";
+                case StatType.Attack: return "피해 +" + Mathf.RoundToInt(c.attackBonusPerLevel * level * 100f) + "%";
+                case StatType.AttackSpeed: return "+" + Mathf.RoundToInt(c.attackSpeedBonusPerLevel * level * 100f) + "%";
+                case StatType.MoveSpeed: return "+" + Mathf.RoundToInt(c.moveSpeedBonusPerLevel * level * 100f) + "%";
+                default: return "받는 피해 -" + Mathf.RoundToInt(c.defenseReductionPerLevel * level * 100f) + "%";
+            }
+        }
+
+        /// <summary>04 1장: 5의 배수는 보스, 6층부터 각 구간의 두 번째·네 번째 층은 엘리트</summary>
+        public static FloorType TypeOf(int floor)
+        {
+            if (floor % 5 == 0) return FloorType.Boss;
+            int pos = floor % 5;
+            if (floor >= 6 && (pos == 2 || pos == 4)) return FloorType.Elite;
+            return FloorType.Normal;
+        }
+
+        public static string TypeName(FloorType t) => t == FloorType.Boss ? "보스" : t == FloorType.Elite ? "엘리트" : "일반";
+
+        /// <summary>03 1장 층별 지급량 (첫 클리어)</summary>
+        public static void Reward(int floor, out int essence, out int sigil)
+        {
+            switch (TypeOf(floor))
+            {
+                case FloorType.Boss: essence = 100 + 10 * floor; sigil = 3; break;
+                case FloorType.Elite: essence = 30 + 6 * floor; sigil = 1; break;
+                default: essence = 20 + 5 * floor; sigil = 1; break;
+            }
+        }
+
+        /// <summary>제한 시간 (04 1.1): 보스 층 7분, 그 외 5분</summary>
+        public static float TimeLimit(int floor) => TypeOf(floor) == FloorType.Boss ? 420f : 300f;
+    }
+}
