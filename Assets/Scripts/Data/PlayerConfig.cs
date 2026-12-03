@@ -16,6 +16,7 @@ namespace TowerClimb
         [Tooltip("카메라 흔들림 세기(도)")] public float shakeDegrees = 0.6f;
         public HitKind hitKind = HitKind.Normal;
         [Tooltip("적을 밀어내는 거리(m)")] public float knockbackDistance = 0f;
+        [Tooltip("공격 시작 때 앞으로 내딛는 거리(m). 판정 시작까지 이동한다")] public float forwardStep = 0f;
     }
 
     /// <summary>플레이어 기본 조작·전투 수치. 05_Combat의 초안 값이며 플레이테스트로 조정한다 (C5).</summary>
@@ -54,13 +55,12 @@ namespace TowerClimb
         public float attackRange = 2.5f;
         [Tooltip("전방 부채꼴 각도(도)")] public float attackArc = 100f;
         [Tooltip("카메라 높이 기준 위아래 허용 범위(m)")] public float attackHalfHeight = 1f;
-        public float attackStepForward = 0.5f;
 
         public AttackStep[] steps =
         {
             new AttackStep { name = "1타", damageMultiplier = 1f, duration = 0.35f, hitStart = 0.10f, hitStop = 0.04f, shakeDegrees = 0.6f },
             new AttackStep { name = "2타", damageMultiplier = 1f, duration = 0.35f, hitStart = 0.10f, hitStop = 0.04f, shakeDegrees = 0.6f },
-            new AttackStep { name = "3타", damageMultiplier = 1.5f, duration = 0.55f, hitStart = 0.20f, hitStop = 0.07f, shakeDegrees = 1.2f, hitKind = HitKind.Combo3, knockbackDistance = 1f },
+            new AttackStep { name = "3타", damageMultiplier = 1.5f, duration = 0.55f, hitStart = 0.20f, hitStop = 0.07f, shakeDegrees = 1.2f, hitKind = HitKind.Combo3, knockbackDistance = 1f, forwardStep = 1f },
         };
 
         [Header("능력치 레벨당 증가 (6장)")]

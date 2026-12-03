@@ -18,7 +18,7 @@ namespace TowerClimb
         float elapsed;
         float prevElapsed;
         bool buffered;
-        bool airAttack;
+        bool airAttackUsed;
         float lastEndTime = -999f;
 
         readonly HashSet<IDamageable> hitSet = new HashSet<IDamageable>();
@@ -53,6 +53,8 @@ namespace TowerClimb
                 return;
             }
 
+            if (controller.IsGrounded) airAttackUsed = false;
+
             bool pressed = controller.InputEnabled && input.AttackPressed;
 
             if (IsAttacking)
@@ -76,12 +78,13 @@ namespace TowerClimb
             }
         }
 
+        // 공중에서는 한 번 뜰 때 공격을 1회만 할 수 있다. 착지하면 다시 쓸 수 있다.
         bool CanStart() => controller.InputEnabled && !controller.IsDashing && !controller.IsStunned
-                           && !controller.IsFrozen && !health.IsDead;
+                           && !controller.IsFrozen && !health.IsDead
+                           && (controller.IsGrounded || !airAttackUsed);
 
         int NextStepIndex()
         {
-            if (!controller.IsGrounded) return 0;
             bool canContinue = lastStepIndex >= 0 && lastStepIndex < StepCount - 1
                                && Time.time - lastEndTime <= Config.comboResetTime;
             return canContinue ? lastStepIndex + 1 : 0;
@@ -97,11 +100,14 @@ namespace TowerClimb
             IsAttacking = true;
             hitSet.Clear();
 
-            airAttack = !controller.IsGrounded;
-            if (airAttack)
+            if (!controller.IsGrounded)
+            {
+                airAttackUsed = true;
                 controller.TryHover(Config.airAttackHoverTime);
-            else
-                controller.PushOver(transform.forward * Config.attackStepForward, step.hitStart / stats.AttackSpeed);
+            }
+
+            if (step.forwardStep > 0f)
+                controller.PushOver(transform.forward * step.forwardStep, step.hitStart / stats.AttackSpeed);
         }
 
         void FinishAttack()
@@ -115,23 +121,24 @@ namespace TowerClimb
         }
 
         /// <summary>
-        /// 공격 동작을 끊는다(대시, 피격). 콤보는 초기화하지 않고, 끊긴 시점부터 유지 시간(0.5초)을 센다.
+        /// 공격 동작을 끊는다(대시, 피격).
+        /// 판정이 나가기 전에 끊기면 콤보를 초기화하고, 판정이 시작된 뒤에 끊기면 그 타를 친 것으로 치고
+        /// 끊긴 시점부터 유지 시간(0.5초)을 센다.
         /// </summary>
         public void CancelAttack()
         {
             if (!IsAttacking) return;
             IsAttacking = false;
             buffered = false;
-            RecordComboProgress();
+            if (elapsed < step.hitStart) ForceResetCombo();
+            else RecordComboProgress();
         }
 
-        /// <summary>콤보를 강제로 처음으로 되돌린다. 보스·엘리트의 강공격에 경직될 때 쓸 예정이다.</summary>
+        /// <summary>콤보를 강제로 처음으로 되돌린다. 보스·엘리트의 강공격에 경직될 때도 쓸 예정이다.</summary>
         public void ForceResetCombo() => lastStepIndex = -1;
 
-        // 콤보 단계와 유지 시간은 지상 공격만 기록한다. 초기화는 시간 경과(NextStepIndex)로만 일어난다.
         void RecordComboProgress()
         {
-            if (airAttack) return;
             lastStepIndex = stepIndex;
             lastEndTime = Time.time;
         }
