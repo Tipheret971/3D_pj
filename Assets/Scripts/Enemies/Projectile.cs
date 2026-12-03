@@ -71,6 +71,7 @@ namespace TowerClimb
                     kind = HitKind.Normal,
                     sourcePosition = transform.position - direction,
                     knockbackDistance = 0.5f,
+                    projectile = true,
                 });
             }
             Destroy(gameObject);

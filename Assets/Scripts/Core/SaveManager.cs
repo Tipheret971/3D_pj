@@ -107,6 +107,42 @@ namespace TowerClimb
             for (int i = 0; i < ProgressionRules.StatCount; i++) total += ResetStat((StatType)i);
             return total;
         }
+
+        // ---- 특수 능력 (03 4장): 각인석으로 해금·레벨업, 초기화하면 전부 돌려받는다 ----
+
+        public static int AbilityLevel(AbilityType t) => Data.abilityLevels[(int)t];
+
+        public static bool CanUpgradeAbility(AbilityType t)
+        {
+            int lv = AbilityLevel(t);
+            return lv < AbilityRules.MaxLevel && Data.unlockCurrency >= AbilityRules.Cost(lv + 1);
+        }
+
+        public static bool TryUpgradeAbility(AbilityType t)
+        {
+            if (!CanUpgradeAbility(t)) return false;
+            int next = AbilityLevel(t) + 1;
+            Data.unlockCurrency -= AbilityRules.Cost(next);
+            Data.abilityLevels[(int)t] = next;
+            Save();
+            return true;
+        }
+
+        public static int ResetAbility(AbilityType t)
+        {
+            int refund = AbilityRules.TotalSpent(AbilityLevel(t));
+            Data.unlockCurrency += refund;
+            Data.abilityLevels[(int)t] = 0;
+            if (refund > 0) Save();
+            return refund;
+        }
+
+        public static int ResetAllAbilities()
+        {
+            int total = 0;
+            for (int i = 0; i < ProgressionRules.AbilityCount; i++) total += ResetAbility((AbilityType)i);
+            return total;
+        }
     }
 
     /// <summary>준비화면이 층 씬에 넘기는 값. isPractice를 보고 결과 처리에서 보상·진행도 갱신 여부를 정한다 (02 3장).</summary>

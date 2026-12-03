@@ -14,6 +14,14 @@ namespace TowerClimb
         public Vector3 sourcePosition;
         public float knockbackDistance;
         public float hitStop;
+        /// <summary>공격한 적. 패링 성공 시 경직·반격 대상이다.</summary>
+        public Enemy attacker;
+        /// <summary>투사체 공격이면 true (패링하면 투사체만 사라진다)</summary>
+        public bool projectile;
+        /// <summary>보스의 붉게 빛나는 공격 등 패링할 수 없는 공격</summary>
+        public bool unparryable;
+        /// <summary>0보다 크면 강한 타격(일격·패링)의 경직 시간을 이 값으로 대신한다</summary>
+        public float staggerDuration;
     }
 
     public interface IDamageable

@@ -25,6 +25,9 @@ namespace TowerClimb
         readonly Collider[] overlap = new Collider[64];
 
         PlayerConfig Config => stats.config;
+        PlayerParry parry;
+        PlayerStrike strike;
+        bool AbilityBusy => (parry != null && parry.IsBusy) || (strike != null && strike.IsBusy);
 
         public bool IsAttacking { get; private set; }
         public int CurrentStepNumber => IsAttacking ? stepIndex + 1 : 0;
@@ -43,6 +46,8 @@ namespace TowerClimb
             health = GetComponent<PlayerHealth>();
             input = GetComponent<GameInput>();
             shake = GetComponentInChildren<CameraShake>();
+            parry = GetComponent<PlayerParry>();
+            strike = GetComponent<PlayerStrike>();
         }
 
         void Update()
@@ -80,7 +85,7 @@ namespace TowerClimb
 
         // 공중에서는 한 번 뜰 때 공격을 1회만 할 수 있다. 착지하면 다시 쓸 수 있다.
         bool CanStart() => controller.InputEnabled && !controller.IsDashing && !controller.IsStunned
-                           && !controller.IsFrozen && !health.IsDead
+                           && !controller.IsFrozen && !health.IsDead && !AbilityBusy
                            && (controller.IsGrounded || !airAttackUsed);
 
         int NextStepIndex()
@@ -141,6 +146,54 @@ namespace TowerClimb
         {
             lastStepIndex = stepIndex;
             lastEndTime = Time.time;
+        }
+
+        /// <summary>검 공격 범위(4.2)와 같은 부채꼴에 한 번 피해를 준다. 일격이 쓴다. 맞힌 적 수를 돌려준다.</summary>
+        public int DoAreaHit(int amount, HitKind kind, float knockback, float hitStop, float shakeDegrees, string label)
+        {
+            Vector3 origin = controller.cameraPivot.position;
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            float range = Config.attackRange;
+            float halfArc = Config.attackArc * 0.5f;
+
+            int count = Physics.OverlapSphereNonAlloc(origin, range, overlap, ~0, QueryTriggerInteraction.Ignore);
+            var seen = new HashSet<IDamageable>();
+            int hits = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = overlap[i];
+                IDamageable target = col.GetComponentInParent<IDamageable>();
+                if (target == null || target.Team == Team.Player || target.IsDead || !seen.Add(target)) continue;
+
+                Vector3 closest = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
+                Vector3 d = closest - origin;
+                if (d.magnitude > range) continue;
+                if (Mathf.Abs(d.y) > Config.attackHalfHeight) continue;
+                Vector3 flat = new Vector3(d.x, 0f, d.z);
+                if (flat.sqrMagnitude > 0.0001f && Vector3.Angle(forward, flat) > halfArc) continue;
+
+                var info = new DamageInfo
+                {
+                    amount = amount,
+                    kind = kind,
+                    sourcePosition = transform.position,
+                    knockbackDistance = knockback,
+                    hitStop = hitStop,
+                };
+                if (target.TakeDamage(info)) hits++;
+            }
+
+            if (hits > 0)
+            {
+                controller.Freeze(hitStop);
+                if (shake != null) shake.Shake(shakeDegrees);
+                LastHitDamage = amount * hits;
+                LastHitStepName = label + (hits > 1 ? " x" + hits : "");
+                LastHitTime = Time.time;
+            }
+            return hits;
         }
 
         void TryHit()

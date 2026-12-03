@@ -214,8 +214,11 @@ public static class PrototypeSceneBuilder
         stats.config = config;
         player.AddComponent<PlayerHealth>().autoRevive = autoRevive;
         player.AddComponent<PlayerCombat>();
+        player.AddComponent<PlayerParry>();
+        player.AddComponent<PlayerStrike>();
         var controller = player.AddComponent<PlayerController>();
         player.AddComponent<PrototypeHud>();
+        player.AddComponent<AbilityHud>();
 
         var pivot = new GameObject("CameraPivot").transform;
         pivot.SetParent(player.transform, false);

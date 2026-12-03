@@ -11,6 +11,8 @@ namespace TowerClimb
         PlayerStats stats;
         PlayerController controller;
         PlayerCombat combat;
+        PlayerParry parry;
+        PlayerStrike strike;
 
         float invulnUntil;
         float lastJustDodgeDashTime = -999f;
@@ -28,6 +30,8 @@ namespace TowerClimb
             stats = GetComponent<PlayerStats>();
             controller = GetComponent<PlayerController>();
             combat = GetComponent<PlayerCombat>();
+            parry = GetComponent<PlayerParry>();
+            strike = GetComponent<PlayerStrike>();
         }
 
         void Start() => Current = Max;
@@ -35,6 +39,9 @@ namespace TowerClimb
         public bool TakeDamage(in DamageInfo info)
         {
             if (IsDead) return false;
+
+            // 패링 자세 중에 닿으면 피해 없이 받아친다 (05 7.1)
+            if (parry != null && parry.TryParry(info)) return false;
 
             if (controller.IsDashInvulnerable)
             {
@@ -57,6 +64,7 @@ namespace TowerClimb
             LastHitSource = info.sourcePosition;
 
             combat.CancelAttack();
+            if (strike != null) strike.Cancel();
             controller.Stun(stats.config.hitStunTime);
             float knock = info.knockbackDistance > 0f ? info.knockbackDistance : stats.config.hitKnockbackDistance;
             controller.Knockback(transform.position - info.sourcePosition, knock);

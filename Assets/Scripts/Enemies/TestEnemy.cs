@@ -53,6 +53,7 @@ namespace TowerClimb
                     kind = HitKind.Normal,
                     sourcePosition = transform.position,
                     knockbackDistance = 0.8f,
+                    attacker = this,
                 });
                 break;
             }

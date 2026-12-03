@@ -168,15 +168,17 @@ namespace TowerClimb
 
         // 05_Combat 8.2: 잡몹은 일반 타격에도 경직, 엘리트는 3타·충격파, 보스는 일격·패링에만 경직.
         // 엘리트와 보스는 공격 예고 중에 일격·패링으로만 끊긴다.
+        static float StrongStagger(in DamageInfo info, float fallback = 0.6f) => info.staggerDuration > 0f ? info.staggerDuration : fallback;
+
         void ApplyStagger(in DamageInfo info)
         {
             bool strong = info.kind == HitKind.Strike || info.kind == HitKind.Parry;
             float stagger = 0f;
             switch (kind)
             {
-                case EnemyKind.Minion: stagger = 0.3f; break;
-                case EnemyKind.Elite: stagger = strong ? 0.6f : info.kind == HitKind.Combo3 ? 0.4f : 0f; break;
-                case EnemyKind.Boss: stagger = strong ? 0.6f : 0f; break;
+                case EnemyKind.Minion: stagger = strong ? StrongStagger(info, 0.3f) : 0.3f; break;
+                case EnemyKind.Elite: stagger = strong ? StrongStagger(info) : info.kind == HitKind.Combo3 ? 0.4f : 0f; break;
+                case EnemyKind.Boss: stagger = strong ? StrongStagger(info) : 0f; break;
             }
 
             bool interrupts = kind == EnemyKind.Minion || strong;

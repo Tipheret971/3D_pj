@@ -11,6 +11,8 @@ namespace TowerClimb
 
         PlayerStats stats;
         PlayerCombat combat;
+        PlayerParry parry;
+        PlayerStrike strike;
         PlayerHealth health;
         CharacterController cc;
         GameInput input;
@@ -59,6 +61,8 @@ namespace TowerClimb
             cc = GetComponent<CharacterController>();
             stats = GetComponent<PlayerStats>();
             combat = GetComponent<PlayerCombat>();
+            parry = GetComponent<PlayerParry>();
+            strike = GetComponent<PlayerStrike>();
             health = GetComponent<PlayerHealth>();
             input = GetComponent<GameInput>();
             SetCursor(true);
@@ -103,7 +107,7 @@ namespace TowerClimb
                     verticalVelocity = Mathf.Sqrt(2f * Config.gravity * Config.jumpHeight);
 
                 float baseSpeed = stats.MoveSpeed;
-                float speed = baseSpeed * combat.MoveMultiplier * (IsGrounded ? 1f : Config.airControl);
+                float speed = baseSpeed * combat.MoveMultiplier * (strike != null ? strike.MoveMultiplier : 1f) * (IsGrounded ? 1f : Config.airControl);
                 Vector3 target = IsStunned ? Vector3.zero : wishDir * speed;
                 planarVelocity = Vector3.MoveTowards(planarVelocity, target, baseSpeed / Config.accelTime * dt);
 
@@ -148,6 +152,7 @@ namespace TowerClimb
         bool CanDash()
         {
             if (Time.time < dashStartTime + Config.dashCooldown) return false;
+            if (parry != null && parry.IsBusy) return false;   // 패링 판정·실패 경직 중에는 대시 불가
             return IsGrounded || !airDashUsed;
         }
 
