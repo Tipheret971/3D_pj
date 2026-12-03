@@ -244,9 +244,9 @@
 - 플레이어 이동은 `CharacterController`로 한다. 물리 기반 이동은 쓰지 않는다.
 - 공격 판정은 판정 구간 동안 매 프레임 `Physics.OverlapSphere`로 사거리 안의 적을 찾고, 카메라 정면과의 각도로 부채꼴을 걸러 낸다.
 - 동작 시간, 판정 시작, 피해 배율 등 4~8장의 수치는 `ScriptableObject` 데이터로 빼서 코드 수정 없이 조정한다.
-- 입력은 Input System 패키지(`com.unity.inputsystem`)를 쓴다. 현재 프로젝트에는 아직 설치돼 있지 않다. 키 변경 기능(03 4.1.1)도 이 패키지로 만든다.
-  - 지금 프로젝트의 입력 방식은 예전 Input Manager(`ProjectSettings.asset`의 `activeInputHandler: 0`)이다.
-  - 패키지를 설치할 때 **Edit → Project Settings → Player → Active Input Handling**을 **Input System Package (New)**(값 1)로 바꾸고 에디터를 다시 시작한다. 바뀐 `ProjectSettings.asset`도 함께 커밋한다.
+- 입력은 Input System 패키지(`com.unity.inputsystem` 1.19.0)를 쓴다. 키 변경 기능(03 4.1.1)도 이 패키지로 만든다.
+  - 설치와 함께 **Active Input Handling**을 **Input System Package (New)**(`ProjectSettings.asset`의 `activeInputHandler: 1`)로 바꿨다.
+  - 지금은 `GameInput`이 코드로 `InputAction`을 만든다. 키 변경 기능을 넣을 때 `InputActionAsset`으로 옮긴다.
 
 ## 13. 미결 사항
 
