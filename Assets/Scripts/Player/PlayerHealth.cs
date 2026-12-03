@@ -1,0 +1,72 @@
+using UnityEngine;
+
+namespace TowerClimb
+{
+    /// <summary>플레이어 HP, 피격, 저스트 회피 판정 (05_Combat 5.1, 8.1).</summary>
+    public class PlayerHealth : MonoBehaviour, IDamageable
+    {
+        PlayerStats stats;
+        PlayerController controller;
+        PlayerCombat combat;
+
+        float invulnUntil;
+        float lastJustDodgeDashTime = -999f;
+
+        public Team Team => Team.Player;
+        public int Current { get; private set; }
+        public int Max => stats.MaxHp;
+        public bool IsDead => Current <= 0;
+        public float LastDamagedTime { get; private set; } = -999f;
+        public float LastJustDodgeTime { get; private set; } = -999f;
+        public Vector3 LastHitSource { get; private set; }
+
+        void Awake()
+        {
+            stats = GetComponent<PlayerStats>();
+            controller = GetComponent<PlayerController>();
+            combat = GetComponent<PlayerCombat>();
+        }
+
+        void Start() => Current = Max;
+
+        public bool TakeDamage(in DamageInfo info)
+        {
+            if (IsDead) return false;
+
+            if (controller.IsDashInvulnerable)
+            {
+                // 판정이 닿기 직전(0.15초 이내)에 대시를 시작했다면 저스트 회피
+                if (controller.TimeSinceDashStart <= stats.config.justDodgeWindow
+                    && !Mathf.Approximately(lastJustDodgeDashTime, controller.DashStartTime))
+                {
+                    lastJustDodgeDashTime = controller.DashStartTime;
+                    LastJustDodgeTime = Time.time;
+                }
+                return false;
+            }
+
+            if (Time.time < invulnUntil) return false;
+
+            int dmg = Mathf.Max(1, Mathf.FloorToInt(info.amount * stats.DamageTakenMultiplier));
+            Current = Mathf.Max(0, Current - dmg);
+            invulnUntil = Time.time + stats.config.hitInvulnTime;
+            LastDamagedTime = Time.time;
+            LastHitSource = info.sourcePosition;
+
+            combat.CancelAttack();
+            controller.Stun(stats.config.hitStunTime);
+            float knock = info.knockbackDistance > 0f ? info.knockbackDistance : stats.config.hitKnockbackDistance;
+            controller.Knockback(transform.position - info.sourcePosition, knock);
+
+            if (IsDead) Invoke(nameof(Revive), 2f);
+            return true;
+        }
+
+        // 프로토타입 편의: 쓰러지면 2초 뒤 같은 자리에서 일어난다. 실제 실패 처리는 M2에서 붙인다.
+        void Revive()
+        {
+            Current = Max;
+            invulnUntil = Time.time + 1f;
+        }
+    }
+}

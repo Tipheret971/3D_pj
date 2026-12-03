@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c666c7bc676f96342b082a84c68941ec, type: 3}
+  m_Name: PlayerConfig
+  m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.PlayerConfig
+  maxHp: 100
+  hitInvulnTime: 0.5
+  hitStunTime: 0.2
+  hitKnockbackDistance: 0.5
+  moveSpeed: 6
+  accelTime: 0.1
+  attackMoveMultiplier: 0.5
+  airControl: 0.7
+  lookSensitivity: 0.1
+  jumpHeight: 1.2
+  gravity: 25
+  airAttackHoverTime: 0.2
+  dashDistance: 4
+  dashDuration: 0.25
+  dashInvulnTime: 0.2
+  dashCooldown: 0.6
+  justDodgeWindow: 0.15
+  baseDamage: 10
+  comboResetTime: 0.5
+  inputBufferTime: 0.2
+  attackRange: 2.5
+  attackArc: 100
+  attackHalfHeight: 1
+  attackStepForward: 0.5
+  steps:
+  - name: "1\uD0C0"
+    damageMultiplier: 1
+    duration: 0.35
+    hitStart: 0.1
+    hitWindow: 0.1
+    hitStop: 0.04
+    shakeDegrees: 0.6
+    hitKind: 0
+    knockbackDistance: 0
+  - name: "2\uD0C0"
+    damageMultiplier: 1
+    duration: 0.35
+    hitStart: 0.1
+    hitWindow: 0.1
+    hitStop: 0.04
+    shakeDegrees: 0.6
+    hitKind: 0
+    knockbackDistance: 0
+  - name: "3\uD0C0"
+    damageMultiplier: 1.5
+    duration: 0.55
+    hitStart: 0.2
+    hitWindow: 0.1
+    hitStop: 0.07
+    shakeDegrees: 1.2
+    hitKind: 1
+    knockbackDistance: 1
+  attackBonusPerLevel: 0.05
+  defenseReductionPerLevel: 0.02
+  moveSpeedBonusPerLevel: 0.02
