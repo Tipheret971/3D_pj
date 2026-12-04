@@ -28,14 +28,14 @@ namespace TowerClimb
                 if (TickTelegraph(dt))
                 {
                     Strike();
-                    recoverUntil = Time.time + recoverTime;
-                    faceLockUntil = Time.time + holdFacingTime;
+                    recoverUntil = Now + recoverTime;
+                    faceLockUntil = Now + holdFacingTime;
                 }
                 return;
             }
 
-            if (Time.time >= faceLockUntil) FaceTarget(Player.position);
-            if (Time.time < recoverUntil) return;
+            if (Now >= faceLockUntil) FaceTarget(Player.position);
+            if (Now < recoverUntil) return;
 
             if (FlatDistanceTo(Player.position) <= attackStartRange)
                 BeginTelegraph(telegraphTime);

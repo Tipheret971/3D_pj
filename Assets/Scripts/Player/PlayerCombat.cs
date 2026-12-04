@@ -27,6 +27,8 @@ namespace TowerClimb
         PlayerConfig Config => stats.config;
         PlayerParry parry;
         PlayerStrike strike;
+        PlayerTriggers triggers;
+        bool waveFired;
         bool AbilityBusy => (parry != null && parry.IsBusy) || (strike != null && strike.IsBusy);
 
         public bool IsAttacking { get; private set; }
@@ -48,6 +50,9 @@ namespace TowerClimb
             shake = GetComponentInChildren<CameraShake>();
             parry = GetComponent<PlayerParry>();
             strike = GetComponent<PlayerStrike>();
+            // 조건 발동 능력은 M4-2에서 추가됐다. 그 전에 만든 씬에도 붙도록 없으면 여기서 붙인다.
+            triggers = GetComponent<PlayerTriggers>();
+            if (triggers == null) triggers = gameObject.AddComponent<PlayerTriggers>();
         }
 
         void Update()
@@ -103,6 +108,7 @@ namespace TowerClimb
             prevElapsed = 0f;
             buffered = false;
             IsAttacking = true;
+            waveFired = false;
             hitSet.Clear();
 
             if (!controller.IsGrounded)
@@ -159,7 +165,7 @@ namespace TowerClimb
 
             int count = Physics.OverlapSphereNonAlloc(origin, range, overlap, ~0, QueryTriggerInteraction.Ignore);
             var seen = new HashSet<IDamageable>();
-            int hits = 0;
+            int hits = 0, total = 0;
 
             for (int i = 0; i < count; i++)
             {
@@ -176,20 +182,24 @@ namespace TowerClimb
 
                 var info = new DamageInfo
                 {
-                    amount = amount,
+                    amount = triggers.ApplyExecution(target, amount, out _),
                     kind = kind,
                     sourcePosition = transform.position,
                     knockbackDistance = knockback,
                     hitStop = hitStop,
                 };
-                if (target.TakeDamage(info)) hits++;
+                if (target.TakeDamage(info))
+                {
+                    hits++;
+                    total += info.amount;
+                }
             }
 
             if (hits > 0)
             {
                 controller.Freeze(hitStop);
                 if (shake != null) shake.Shake(shakeDegrees);
-                LastHitDamage = amount * hits;
+                LastHitDamage = total;
                 LastHitStepName = label + (hits > 1 ? " x" + hits : "");
                 LastHitTime = Time.time;
             }
@@ -200,6 +210,13 @@ namespace TowerClimb
         {
             bool inWindow = elapsed >= step.hitStart && prevElapsed <= step.hitStart + step.hitWindow;
             if (!inWindow) return;
+
+            // 검기: 판정이 시작되는 순간 한 번 정면으로 날린다 (근접 판정의 적중 여부와 관계없음)
+            if (!waveFired)
+            {
+                waveFired = true;
+                triggers.FireWave(stepIndex, Mathf.Max(1, Mathf.FloorToInt(Config.baseDamage * step.damageMultiplier * stats.AttackMultiplier)));
+            }
 
             Vector3 origin = controller.cameraPivot.position;
             Vector3 forward = transform.forward;
@@ -230,6 +247,7 @@ namespace TowerClimb
                 hitSet.Add(target);
 
                 int amount = Mathf.Max(1, Mathf.FloorToInt(Config.baseDamage * step.damageMultiplier * stats.AttackMultiplier));
+                amount = triggers.ApplyExecution(target, amount, out _);
                 var info = new DamageInfo
                 {
                     amount = amount,

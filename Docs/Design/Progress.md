@@ -22,10 +22,10 @@
 
 ## 3. 남은 작업
 
-### 3.1 M4 나머지 — 특수 능력 (다음 작업: M4-2부터)
+### 3.1 M4 나머지 — 특수 능력
 
-- **M4-2 조건 발동 4종**: 폭주, 충격파, 시간 감속, 처형. 수치는 03_Progression 4.3. 발동하면 짧은 효과음·화면 연출, HUD에 대기 아이콘(05 11장).
-- **M4-3 패시브 3종**: 공격 범위 증가, 이중 도약, 흡혈. 이중 도약이 공중 공격 횟수에 주는 영향은 미결(05_Combat 4장 공중 공격 항목).
+- **M4-2 조건 발동 4종 (구현함, 플레이테스트 대기)**: 폭주, 검기(구 충격파, 사용자 요청으로 변경), 시간 감속, 처형. 규칙은 05_Combat 7.3~7.6, 구현 메모는 12.2. 검기의 크기·사거리·속도는 임의 값이라 플레이로 확인이 필요하다. 효과음은 M6.
+- **M4-3 패시브 3종 (다음 작업)**: 공격 범위 증가, 이중 도약, 흡혈. 이중 도약이 공중 공격 횟수에 주는 영향은 미결(05_Combat 4장 공중 공격 항목).
 - 구현한 능력은 `AbilityRules.Implemented`에 추가해야 준비화면 목록에 나온다.
 - 해당 능력의 수치 확인과 플레이테스트 반영.
 
@@ -60,7 +60,7 @@
 
 | 영역 | 파일 |
 |---|---|
-| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `GameInput` |
+| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `GameInput` |
 | 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Projectile`, `TestEnemy` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

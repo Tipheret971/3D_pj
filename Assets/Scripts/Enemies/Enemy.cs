@@ -31,6 +31,15 @@ namespace TowerClimb
         protected Transform Player { get; private set; }
         protected bool Telegraphing { get; private set; }
 
+        /// <summary>
+        /// 모든 적의 시간 배율. 시간 감속(03 4.3)이 0.5로 낮춘다. 이동·공격 예고·공격 간격·투사체에 적용하고,
+        /// 경직·히트스톱·넉백은 실제 시간 그대로 둔다.
+        /// </summary>
+        public static float TimeScale = 1f;
+
+        /// <summary>적의 행동용 시계. TimeScale을 반영해 흐른다. 종류별 행동의 타이머는 Time.time 대신 이것을 쓴다.</summary>
+        protected float Now { get; private set; }
+
         Renderer body;
         Renderer[] renderers;
         Collider col;
@@ -92,7 +101,9 @@ namespace TowerClimb
             if (Time.time < staggerUntil) return;
             if (Time.time < activeAt) return;
 
-            Think(dt);
+            float scaled = dt * TimeScale;
+            Now += scaled;
+            Think(scaled);
         }
 
         /// <summary>경직·생성 대기가 아닐 때 매 프레임 부른다.</summary>
@@ -166,7 +177,7 @@ namespace TowerClimb
             return true;
         }
 
-        // 05_Combat 8.2: 잡몹은 일반 타격에도 경직, 엘리트는 3타·충격파, 보스는 일격·패링에만 경직.
+        // 05_Combat 8.2: 잡몹은 일반 타격·검기에도 경직, 엘리트는 3타, 보스는 일격·패링에만 경직.
         // 엘리트와 보스는 공격 예고 중에 일격·패링으로만 끊긴다.
         static float StrongStagger(in DamageInfo info, float fallback = 0.6f) => info.staggerDuration > 0f ? info.staggerDuration : fallback;
 

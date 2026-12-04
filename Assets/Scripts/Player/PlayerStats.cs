@@ -22,10 +22,15 @@ namespace TowerClimb
             defenseLevel = SaveManager.StatLevel(StatType.Defense);
         }
 
+        PlayerTriggers triggers;
+        PlayerTriggers Triggers => triggers != null ? triggers : (triggers = GetComponent<PlayerTriggers>());
+
         public int MaxHp => config.maxHp + config.maxHpBonusPerLevel * maxHpLevel;
         public float MoveSpeed => config.moveSpeed * (1f + config.moveSpeedBonusPerLevel * moveSpeedLevel);
-        public float AttackMultiplier => 1f + config.attackBonusPerLevel * attackLevel;
-        public float DamageTakenMultiplier => 1f - config.defenseReductionPerLevel * defenseLevel;
-        public float AttackSpeed => Mathf.Max(0.1f, 1f + config.attackSpeedBonusPerLevel * attackSpeedLevel);
+
+        // 상태 배율(폭주)까지 곱한 값 (05 6.1, 6.2)
+        public float AttackMultiplier => (1f + config.attackBonusPerLevel * attackLevel) * (Triggers != null ? Triggers.AttackMultiplier : 1f);
+        public float DamageTakenMultiplier => (1f - config.defenseReductionPerLevel * defenseLevel) * (Triggers != null ? Triggers.DamageTakenMultiplier : 1f);
+        public float AttackSpeed => Mathf.Max(0.1f, (1f + config.attackSpeedBonusPerLevel * attackSpeedLevel) * (Triggers != null ? Triggers.AttackSpeedMultiplier : 1f));
     }
 }

@@ -181,6 +181,7 @@ namespace TowerClimb
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
             {
                 Projectile.DestroyAll();
+                SwordWave.DestroyAll();
                 SceneManager.LoadScene(prepareScene);
             }
         }
@@ -226,6 +227,7 @@ namespace TowerClimb
             foreach (Enemy e in spawned)
                 if (e != null) e.enabled = false;
             Projectile.DestroyAll();
+            SwordWave.DestroyAll();
 
             // 결과 처리 (02 2.3). 연습 모드는 아무것도 바꾸지 않는다 (02 2.5).
             if (IsPractice) return;

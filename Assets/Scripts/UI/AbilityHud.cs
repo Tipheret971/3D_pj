@@ -7,13 +7,16 @@ namespace TowerClimb
     {
         PlayerParry parry;
         PlayerStrike strike;
-        GUIStyle label;
+        PlayerTriggers triggers;
+        GUIStyle label, small;
 
         void Awake()
         {
             parry = GetComponent<PlayerParry>();
             strike = GetComponent<PlayerStrike>();
         }
+
+        void Start() => triggers = GetComponent<PlayerTriggers>();   // PlayerCombat.Awake가 붙일 수 있어 Start에서 찾는다
 
         void Fill(Rect r, Color c)
         {
@@ -36,6 +39,40 @@ namespace TowerClimb
 
             if (parry != null && parry.Unlocked) DrawIcon(new Rect(x, y, 120, 44), "패링 [우클릭]", parry.CooldownRemaining, parry.IsActive, parry.IsLocked);
             if (strike != null && strike.Unlocked) DrawIcon(new Rect(x + 140, y, 120, 44), "일격 [Q]", strike.CooldownRemaining, strike.IsCharging, false);
+
+            // 조건 발동 능력 (05 11장): 액티브 아이콘 오른쪽의 작은 아이콘. 발동 중이면 남은 시간, 대기 중이면 대기 시간.
+            if (small == null)
+            {
+                small = UiFont.Make(13, TextAnchor.MiddleCenter);
+                small.normal.textColor = Color.white;
+            }
+            if (triggers != null)
+            {
+                float sx = x + 280f;
+                if (triggers.FrenzyLevel > 0)
+                {
+                    DrawSmall(new Rect(sx, y + 6, 78, 32), "폭주", triggers.FrenzyActive, triggers.FrenzyRemaining, triggers.FrenzyRearmRemaining, new Color(0.85f, 0.25f, 0.15f, 0.85f));
+                    sx += 86f;
+                }
+                if (triggers.SlowLevel > 0)
+                {
+                    DrawSmall(new Rect(sx, y + 6, 78, 32), "시간 감속", triggers.SlowActive, triggers.SlowRemaining, triggers.SlowRearmRemaining, new Color(0.35f, 0.4f, 0.9f, 0.85f));
+                }
+
+                // 발동 순간 화면 가운데 위에 짧은 문구 (효과음은 M6)
+                float since = Time.time - triggers.LastTriggerTime;
+                if (since < 0.8f)
+                {
+                    float a = Mathf.Clamp01(1f - (since - 0.5f) / 0.3f);
+                    var big = UiFont.Make(30, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    big.normal.textColor = new Color(1f, 0.85f, 0.4f, a);
+                    GUI.Label(new Rect(0, h * 0.5f - 170f, w, 50f), triggers.LastTriggerName, big);
+                }
+
+                // 발동 중 화면 테두리: 폭주는 붉게, 시간 감속은 푸르게
+                if (triggers.FrenzyActive) DrawFrame(w, h, new Color(0.9f, 0.15f, 0.1f, 0.25f));
+                if (triggers.SlowActive) Fill(new Rect(0, 0, w, h), new Color(0.3f, 0.35f, 0.8f, 0.12f));
+            }
 
             // 일격 모으기 게이지 (조준점 아래)
             if (strike != null && strike.IsCharging)
@@ -67,6 +104,13 @@ namespace TowerClimb
             Fill(new Rect(0, h - t, w, t), c);
             Fill(new Rect(0, 0, t, h), c);
             Fill(new Rect(w - t, 0, t, h), c);
+        }
+
+        void DrawSmall(Rect r, string name, bool active, float remaining, float rearm, Color activeColor)
+        {
+            Fill(r, active ? activeColor : new Color(0f, 0f, 0f, 0.55f));
+            string text = active ? name + " " + remaining.ToString("0.0") : rearm > 0f ? name + "\n대기 " + rearm.ToString("0") + "초" : name;
+            GUI.Label(r, text, small);
         }
 
         void DrawIcon(Rect r, string name, float cooldown, bool active, bool locked)

@@ -34,14 +34,15 @@ namespace TowerClimb
 
         void Update()
         {
-            lifetime -= Time.deltaTime;
+            float dt = Time.deltaTime * Enemy.TimeScale;   // 시간 감속 중에는 투사체도 느려진다
+            lifetime -= dt;
             if (lifetime <= 0f)
             {
                 Destroy(gameObject);
                 return;
             }
 
-            float step = speed * Time.deltaTime;
+            float step = speed * dt;
             int n = Physics.SphereCastNonAlloc(transform.position, radius, direction, hits, step, ~0, QueryTriggerInteraction.Ignore);
 
             float nearest = float.MaxValue;

@@ -24,7 +24,7 @@ namespace TowerClimb
         {
             base.Start();
             // 처음에는 바로 던지지 않고 잠깐 자리를 잡는다. 층 번호별로 같은 결과가 나오도록 무작위를 쓰지 않는다.
-            nextFireTime = Time.time + fireCooldown * 0.6f;
+            nextFireTime = Now + fireCooldown * 0.6f;
         }
 
         protected override void Think(float dt)
@@ -50,23 +50,23 @@ namespace TowerClimb
             }
             else
             {
-                if (Time.time >= strafeFlipAt)
+                if (Now >= strafeFlipAt)
                 {
                     strafeDir = -strafeDir;
-                    strafeFlipAt = Time.time + 3f;
+                    strafeFlipAt = Now + 3f;
                 }
                 MoveBy(transform.right * (strafeDir * moveSpeed * 0.6f * dt));
             }
 
-            if (Time.time >= nextFireTime) BeginTelegraph(telegraphTime);
+            if (Now >= nextFireTime) BeginTelegraph(telegraphTime);
         }
 
-        protected override void OnInterrupted() => nextFireTime = Time.time + fireCooldown * 0.5f;
+        protected override void OnInterrupted() => nextFireTime = Now + fireCooldown * 0.5f;
 
         void Fire()
         {
             FlashAttack();
-            nextFireTime = Time.time + fireCooldown;
+            nextFireTime = Now + fireCooldown;
 
             Vector3 muzzle = transform.position + Vector3.up * 0.4f + transform.forward * 0.8f;
             Vector3 aim = Player.position + Vector3.up * 1.2f;
