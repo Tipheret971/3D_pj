@@ -104,8 +104,22 @@ public static class PrototypeSceneBuilder
         var throwerMat = MakeMaterial("EnemyThrower", new Color(0.2f, 0.7f, 0.7f));
         var projectileMat = MakeMaterial("Projectile", new Color(1f, 0.85f, 0.2f));
 
-        var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null);
-        var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, projectileMat);
+        var bomberMat = MakeMaterial("EnemyBomber", new Color(0.95f, 0.85f, 0.25f));
+        var berserkerMat = MakeMaterial("EliteBerserker", new Color(0.55f, 0.1f, 0.15f));
+        var mageMat = MakeMaterial("EliteMage", new Color(0.4f, 0.25f, 0.7f));
+        var aoeMat = MakeMaterial("AoeZone", new Color(0.6f, 0.3f, 0.9f));
+
+        var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null, displayName: "돌격병");
+        var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, projectileMat, displayName: "투척병");
+        // 자폭체 (04 3.1, 05 6.3): HP 15, 폭발 20. 작게 만든다
+        var bomberPrefab = MakeEnemyPrefab<Bomber>("Enemy_Bomber", bomberMat, 15, 20, null, scale: 0.8f, displayName: "자폭체");
+        // 엘리트 (04 3.2, 05 6.3): 잡몹 기본 HP의 9배, 공격력 12~15
+        var berserkerPrefab = MakeEnemyPrefab<Berserker>("Elite_Berserker", berserkerMat, 270, 14, null, EnemyKind.Elite, 1.3f, "광전사");
+        var magePrefab = MakeEnemyPrefab<Mage>("Elite_Mage", mageMat, 180, 12, null, EnemyKind.Elite, 1.3f, "마법사");
+        magePrefab.aoeMaterial = aoeMat;
+        magePrefab.projectileMaterial = MakeMaterial("MageOrb", new Color(0.75f, 0.4f, 1f));
+        PrefabUtility.SavePrefabAsset(magePrefab.gameObject);
+        AssetDatabase.SaveAssets();
 
         NewBaseScene();
         BuildArena();
@@ -115,16 +129,21 @@ public static class PrototypeSceneBuilder
         var runner = runnerGo.AddComponent<FloorRunner>();
         runner.chargerPrefab = chargerPrefab;
         runner.throwerPrefab = throwerPrefab;
+        runner.bomberPrefab = bomberPrefab;
+        runner.berserkerPrefab = berserkerPrefab;
+        runner.magePrefab = magePrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);
         Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + FloorScenePath);
     }
 
-    static T MakeEnemyPrefab<T>(string name, Material mat, int hp, int damage, Material projectileMat) where T : Enemy
+    static T MakeEnemyPrefab<T>(string name, Material mat, int hp, int damage, Material projectileMat,
+        EnemyKind kind = EnemyKind.Minion, float scale = 1f, string displayName = "") where T : Enemy
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         go.name = name;
+        go.transform.localScale = Vector3.one * scale;
         go.GetComponent<Renderer>().sharedMaterial = mat;
 
         // 캡슐 기본 콜라이더 대신 CharacterController로 움직인다 (기둥·벽에 막히고 미끄러짐)
@@ -145,6 +164,8 @@ public static class PrototypeSceneBuilder
         var enemy = go.AddComponent<T>();
         enemy.baseMaxHp = hp;
         enemy.baseAttackDamage = damage;
+        enemy.kind = kind;
+        enemy.displayName = displayName;
         if (enemy is Thrower thrower) thrower.projectileMaterial = projectileMat;
 
         string path = "Assets/Prefabs/" + name + ".prefab";

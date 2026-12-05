@@ -28,7 +28,7 @@
 - **M4-3 공격 범위 증가·이중 도약·흡혈 (구현함, 플레이 확인)**: 규칙은 05_Combat 7.3, 7A.5, 7A.6, 구현 메모는 12.3. 2단 점프하면 공중 공격 횟수가 한 번 다시 채워진다(아래 플레이테스트 반영).
 - 이제 9종 모두 준비화면에 나온다(`AbilityRules.Implemented`가 모두 true).
 - **플레이테스트 반영 (2026-12-05)**: 능력 분류를 액티브 3종(패링·일격·이중 도약)과 패시브 6종으로 변경(03 P11), 준비화면은 액티브부터 보여 준다. 검 공격 부채꼴을 캐릭터 정면이 아니라 시선 방향 기준으로 변경(05 4.2) — 2단 점프 뒤 아래를 보고 치면 발밑의 적이 맞는다. 2단 점프 때 공중 공격 횟수·낙하 정지를 한 번 다시 채움(05 3.2) — 점프-공격-2단 점프-공격 가능, 쌓이지는 않음.
-- 남은 일: 능력 수치 확인과 추가 플레이테스트 반영. 그다음은 M5.
+- 남은 일: 능력 수치 확인과 추가 플레이테스트 반영.
 
 ### 3.2 M4-1 플레이테스트 반영 (완료)
 
@@ -38,10 +38,11 @@
 
 ### 3.3 M5 — 엘리트·보스
 
-- 엘리트 층(6층부터 구간 2·4번째)과 보스 층(5의 배수)의 전투 구성. 지금은 모든 층이 잡몹 층이다.
-- 보스의 붉게 빛나는 패링 불가 공격: `DamageInfo.unparryable`은 이미 있다.
-- 엘리트·보스의 강공격으로 플레이어가 경직될 때 `PlayerCombat.ForceResetCombo()` 호출을 연결한다(05_Combat 12장).
-- 보스 층 제한 시간 7분은 `ProgressionRules.TimeLimit`에 이미 있다.
+세 단계로 나눠 진행한다(사용자 결정 2026-12-05): **M5-1 엘리트**(+자폭체) → **M5-2 5층 보스 문지기 골렘** → **M5-3 10층 보스 쌍검 기사**.
+
+- **M5-1 (구현함, 플레이 확인 전)**: 자폭체(6층~), 광전사·마법사, 엘리트 층(7·9·12·14…층) 구성, 머리 위 이름·HP 바. 강공격(`DamageInfo.heavy`)에 맞으면 콤보 초기화 연결. 행동 수치는 04 7.1·7.3, 층 구성은 04 7.4, 구현 메모는 05 12.4. 플레이테스트 반영: 광전사 광역·정면 공격 추가와 돌진 재사용 5초, 마법사 순간이동 7초·장판 1.4배·2단 점프로만 피하는 높이·마법탄 추가. **밸런스(수치)는 레벨 디자인을 마친 뒤 맞춘다**(사용자 결정). 시험: 준비화면 F10·F11로 도전 층을 6·7·9층으로 옮긴다.
+- M5-2: 보스 공통 구조(페이즈 전환과 짧은 무적, 붉게 빛나는 패링 불가 공격 `DamageInfo.unparryable`, 화면 위 보스 이름·대형 체력 바, 보스 아레나 지름 40 m)와 문지기 골렘. 보스 강공격에는 `heavy`를 채운다. 보스 층 제한 시간 7분은 `ProgressionRules.TimeLimit`에 이미 있다. 지금 보스 층은 잡몹 층으로 처리된다.
+- M5-3: 쌍검 기사(빠른 연속 공격, 잡몹 소환).
 
 ### 3.4 M6 — 에셋 교체
 
@@ -62,7 +63,7 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Projectile`, `TestEnemy` |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `Berserker`, `Mage`, `AoeZone`, `Projectile`, `TestEnemy` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |
 | 저장 | `Assets/Scripts/Core/SaveManager.cs` (`save.json`은 `Application.persistentDataPath`) |

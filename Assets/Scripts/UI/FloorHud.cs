@@ -73,7 +73,7 @@ namespace TowerClimb
             float a = Mathf.Clamp01((runner.StateTime < 2.4f) ? 1f : (3f - runner.StateTime) / 0.6f);
             Fill(0, h * 0.3f, w, h * 0.3f, new Color(0, 0, 0, 0.55f * a));
             Text(new Rect(0, h * 0.3f + 10, w, 80), floorLabel, big, new Color(1, 1, 1, a));
-            string info = "적 " + runner.TotalEnemies + "   웨이브 " + runner.WaveCount + "   제한 시간 " + Clock(runner.TimeRemaining);
+            string info = (runner.Type == FloorType.Elite ? "엘리트 층   " : "") + "적 " + runner.TotalEnemies + "   웨이브 " + runner.WaveCount + "   제한 시간 " + Clock(runner.TimeRemaining);
             Text(new Rect(0, h * 0.3f + 90, w, 30), info, mid, new Color(1, 1, 1, a));
             if (runner.FailCountThisRun > 0)
             {

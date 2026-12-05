@@ -1,0 +1,68 @@
+using UnityEngine;
+
+namespace TowerClimb
+{
+    /// <summary>
+    /// 자폭체(잡몹, 04 3.1): 빠르게 다가와 멈춘 뒤 짧은 예고(붉어짐) 끝에 터진다. 터지면 스스로 사라지며 처치로 친다.
+    /// 잡몹이라 예고 중에 일반 타격을 맞으면 폭발이 끊기고 다시 쫓아온다. 터지기 전에 처치하면 폭발하지 않는다.
+    /// </summary>
+    public class Bomber : Enemy
+    {
+        public float moveSpeed = 5.5f;
+        [Tooltip("이 거리 안으로 들어오면 멈추고 폭발 예고를 시작한다")] public float triggerRange = 2f;
+        [Tooltip("05_Combat 8.3: 잡몹 최소 예고 0.4초")] public float telegraphTime = 0.6f;
+        public float blastRadius = 3f;
+        public float knockback = 3f;
+
+        protected override void Think(float dt)
+        {
+            if (Player == null) return;
+
+            if (Telegraphing)
+            {
+                if (TickTelegraph(dt)) Explode();
+                return;
+            }
+
+            FaceTarget(Player.position);
+            if (FlatDistanceTo(Player.position) <= triggerRange) BeginTelegraph(telegraphTime);
+            else MoveBy(transform.forward * (moveSpeed * dt));
+        }
+
+        void Explode()
+        {
+            FlashAttack();
+            SpawnBlast();
+
+            Vector3 to = Player.position - transform.position;
+            if (Mathf.Abs(to.y) <= 2f)
+            {
+                to.y = 0f;
+                if (to.magnitude <= blastRadius)
+                {
+                    Player.GetComponent<IDamageable>()?.TakeDamage(new DamageInfo
+                    {
+                        amount = AttackDamage,
+                        kind = HitKind.Normal,
+                        sourcePosition = transform.position,
+                        knockbackDistance = knockback,
+                        attacker = this,
+                    });
+                }
+            }
+            Kill();
+        }
+
+        void SpawnBlast()
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Blast";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.position = transform.position;
+            go.transform.localScale = Vector3.one * (blastRadius * 2f);
+            var r = GetComponentInChildren<Renderer>();
+            if (r != null) go.GetComponent<Renderer>().sharedMaterial = r.sharedMaterial;
+            Destroy(go, 0.15f);
+        }
+    }
+}

@@ -16,6 +16,9 @@ namespace TowerClimb
     {
         public Enemy chargerPrefab;
         public Enemy throwerPrefab;
+        public Enemy bomberPrefab;
+        public Enemy berserkerPrefab;
+        public Enemy magePrefab;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
         public float waveDelay = 1.5f;
@@ -32,7 +35,7 @@ namespace TowerClimb
         public float TimeRemaining { get; private set; }
         public float ElapsedTime { get; private set; }
         public int WaveNumber { get; private set; }
-        public int WaveCount => waveCounts.Length;
+        public int WaveCount => waves.Count;
         public int TotalEnemies { get; private set; }
         public int Kills { get; private set; }
         public int EnemiesAlive { get; private set; }
@@ -50,7 +53,8 @@ namespace TowerClimb
         public int FailCountAfter { get; private set; }
         public int NextFloor { get; private set; }
 
-        int[] waveCounts;
+        /// <summary>웨이브별로 나올 적 (층 번호로 고정, F1)</summary>
+        readonly List<List<Enemy>> waves = new List<List<Enemy>>();
         int nextWave;
         float waveSpawnAt = -1f;
         float hpMul, atkMul;
@@ -74,11 +78,10 @@ namespace TowerClimb
             hpMul = (1f + 0.15f * (Floor - 1)) * FailMultiplier;
             atkMul = (1f + 0.10f * (Floor - 1)) * FailMultiplier;
 
-            // 잡몹 층의 적 수: 6 + N (상한 20), 2~3 웨이브. 엘리트·보스 층은 M5에서 따로 만든다.
-            TotalEnemies = Mathf.Min(6 + Floor, 20);
-            int waves = TotalEnemies <= 8 ? 2 : 3;
-            waveCounts = new int[waves];
-            for (int i = 0; i < TotalEnemies; i++) waveCounts[i % waves]++;
+            if (Type == FloorType.Elite) PlanEliteFloor();
+            else PlanMinionFloor();   // 보스 층은 M5-2에서 만든다. 그때까지는 잡몹 층으로 처리한다.
+            TotalEnemies = 0;
+            foreach (var w in waves) TotalEnemies += w.Count;
 
             TimeRemaining = TimeLimit;
             NextFloor = d.currentFloor;
@@ -182,31 +185,91 @@ namespace TowerClimb
             {
                 Projectile.DestroyAll();
                 SwordWave.DestroyAll();
+                AoeZone.DestroyAll();
                 SceneManager.LoadScene(prepareScene);
             }
+        }
+
+        /// <summary>잡몹 종류 순서 (04 7.2): 2층부터 3번째마다 투척병, 6층부터 그 밖의 5번째마다 자폭체, 나머지는 돌격병</summary>
+        Enemy MinionAt(int index)
+        {
+            if (Floor >= 2 && index % 3 == 2) return throwerPrefab;
+            if (Floor >= 6 && index % 5 == 4 && bomberPrefab != null) return bomberPrefab;
+            return chargerPrefab;
+        }
+
+        /// <summary>잡몹 층: 적 수 6 + N (상한 20), 8마리 이하면 2웨이브, 많으면 3웨이브 (04 2장, 7.2)</summary>
+        void PlanMinionFloor()
+        {
+            int total = Mathf.Min(6 + Floor, 20);
+            int count = total <= 8 ? 2 : 3;
+            var sizes = new int[count];
+            for (int i = 0; i < total; i++) sizes[i % count]++;
+
+            int index = 0;
+            for (int w = 0; w < count; w++)
+            {
+                var list = new List<Enemy>();
+                for (int k = 0; k < sizes[w]; k++) list.Add(MinionAt(index++));
+                waves.Add(list);
+            }
+        }
+
+        /// <summary>
+        /// 엘리트 층 (04 7.3, 초안): 구간 2번째 층은 엘리트 2체, 4번째 층은 3체. 광전사·마법사를 번갈아 낸다.
+        /// 2웨이브로 나눠 1웨이브에 엘리트 1체 + 잡몹 3, 2웨이브에 나머지 엘리트 + 잡몹 2.
+        /// </summary>
+        void PlanEliteFloor()
+        {
+            int eliteCount = Floor % 5 == 2 ? 2 : 3;
+            var elites = new List<Enemy>();
+            for (int i = 0; i < eliteCount; i++)
+                elites.Add(i % 2 == 1 && Floor >= 7 && magePrefab != null ? magePrefab : berserkerPrefab);
+
+            int minion = 0;
+            var first = new List<Enemy> { elites[0] };
+            for (int k = 0; k < 3; k++) first.Add(MinionAt(minion++));
+            var second = new List<Enemy>();
+            for (int i = 1; i < eliteCount; i++) second.Add(elites[i]);
+            for (int k = 0; k < 2; k++) second.Add(MinionAt(minion++));
+            waves.Add(first);
+            waves.Add(second);
         }
 
         void SpawnWave()
         {
             waveSpawnAt = -1f;
             WaveNumber = nextWave + 1;
-            int count = waveCounts[nextWave];
-            int firstIndex = 0;
-            for (int w = 0; w < nextWave; w++) firstIndex += waveCounts[w];
+            List<Enemy> list = waves[nextWave];
 
-            // 층 번호별로 고정된 배치: 플레이어 반대편(북쪽) 부채꼴에 두 줄로 세운다 (F1)
-            for (int k = 0; k < count; k++)
+            // 층 번호별로 고정된 배치 (F1): 엘리트는 플레이어 반대편(북쪽) 반지름 9 m에, 잡몹은 부채꼴 -80°~80°에 두 줄로 세운다
+            int eliteTotal = 0;
+            foreach (Enemy p in list) if (p.kind != EnemyKind.Minion) eliteTotal++;
+            int minionTotal = list.Count - eliteTotal;
+            int eliteIndex = 0, minionIndex = 0;
+
+            foreach (Enemy prefab in list)
             {
-                int globalIndex = firstIndex + k;
-                bool thrower = Floor >= 2 && globalIndex % 3 == 2;
-                Enemy prefab = thrower ? throwerPrefab : chargerPrefab;
+                Vector3 pos;
+                if (prefab.kind != EnemyKind.Minion)
+                {
+                    float angle = (eliteTotal == 1 ? 0f : Mathf.Lerp(-30f, 30f, eliteIndex / (float)(eliteTotal - 1))) * Mathf.Deg2Rad;
+                    pos = new Vector3(Mathf.Sin(angle) * 9f, 0f, Mathf.Cos(angle) * 9f);
+                    eliteIndex++;
+                }
+                else
+                {
+                    int k = minionIndex++;
+                    float t = (k + 0.5f) / minionTotal;
+                    float angle = Mathf.Lerp(-80f, 80f, t) * Mathf.Deg2Rad;
+                    float radius = (k % 2 == 0) ? 11f : 13f;
+                    pos = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
+                }
+                // 캡슐 중심 높이 = 크기 배율 (바닥 위에 서도록)
+                pos.y = prefab.transform.localScale.y;
 
-                float t = (k + 0.5f) / count;
-                float angle = Mathf.Lerp(-80f, 80f, t) * Mathf.Deg2Rad;
-                float radius = (k % 2 == 0) ? 11f : 13f;
-                Vector3 pos = new Vector3(Mathf.Sin(angle) * radius, 1f, Mathf.Cos(angle) * radius);
-
-                Enemy e = Instantiate(prefab, pos, Quaternion.LookRotation(-pos.normalized));
+                Vector3 facing = new Vector3(-pos.x, 0f, -pos.z);
+                Enemy e = Instantiate(prefab, pos, Quaternion.LookRotation(facing.sqrMagnitude > 0.01f ? facing : Vector3.back));
                 e.ApplyScaling(hpMul, atkMul);
                 e.BeginAfter(spawnIdleTime);
                 e.Died += _ => Kills++;
@@ -228,6 +291,7 @@ namespace TowerClimb
                 if (e != null) e.enabled = false;
             Projectile.DestroyAll();
             SwordWave.DestroyAll();
+            AoeZone.DestroyAll();
 
             // 결과 처리 (02 2.3). 연습 모드는 아무것도 바꾸지 않는다 (02 2.5).
             if (IsPractice) return;

@@ -22,6 +22,8 @@ namespace TowerClimb
         public bool unparryable;
         /// <summary>0보다 크면 강한 타격(일격·패링)의 경직 시간을 이 값으로 대신한다</summary>
         public float staggerDuration;
+        /// <summary>엘리트·보스의 강공격. 맞고 경직되면 플레이어의 콤보가 1타부터 다시 시작된다 (05 4.1)</summary>
+        public bool heavy;
     }
 
     public interface IDamageable

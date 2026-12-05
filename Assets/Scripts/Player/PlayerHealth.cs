@@ -71,6 +71,7 @@ namespace TowerClimb
             }
 
             combat.CancelAttack();
+            if (info.heavy) combat.ForceResetCombo();   // 강공격에 경직되면 콤보 초기화 (05 4.1)
             if (strike != null) strike.Cancel();
             controller.Stun(stats.config.hitStunTime);
             float knock = info.knockbackDistance > 0f ? info.knockbackDistance : stats.config.hitKnockbackDistance;

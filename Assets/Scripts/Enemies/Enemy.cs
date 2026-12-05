@@ -13,6 +13,7 @@ namespace TowerClimb
     {
         [Header("기본 수치 (1층 기준, 05_Combat 6.3)")]
         public EnemyKind kind = EnemyKind.Minion;
+        [Tooltip("머리 위에 보이는 이름. 비우면 분류(Minion/Elite/Boss)를 보여 준다")] public string displayName = "";
         public int baseMaxHp = 30;
         public int baseAttackDamage = 8;
         [Tooltip("0보다 크면 죽은 뒤 이 시간이 지나 같은 자리에서 되살아난다(시험용)")]
@@ -30,6 +31,10 @@ namespace TowerClimb
 
         protected Transform Player { get; private set; }
         protected bool Telegraphing { get; private set; }
+        protected float TelegraphRemaining => telegraphDuration - telegraphElapsed;
+
+        /// <summary>true인 동안은 공격 예고 중처럼 일반 타격·3타로 경직되지 않는다(일격·패링으로만). 광전사의 돌진 등.</summary>
+        protected virtual bool ResistsLightStagger => false;
 
         /// <summary>
         /// 모든 적의 시간 배율. 시간 감속(03 4.3)이 0.5로 낮춘다. 이동·공격 예고·공격 간격·투사체에 적용하고,
@@ -51,6 +56,7 @@ namespace TowerClimb
         float frozenUntil, staggerUntil, flashUntil, attackFlashUntil, respawnAt, knockEnd, activeAt;
         float telegraphDuration, telegraphElapsed;
         Vector3 knockVelocity;
+        static GUIStyle nameStyle;
 
         protected virtual void Awake()
         {
@@ -113,6 +119,27 @@ namespace TowerClimb
         protected virtual void OnInterrupted() { }
 
         protected virtual void OnRespawned() { }
+
+        /// <summary>경직에 걸렸을 때 부른다. strong이면 일격·패링에 의한 경직이다.</summary>
+        protected virtual void OnStaggered(bool strong) { }
+
+        /// <summary>스스로 사라진다(자폭체의 폭발). 처치로 친다.</summary>
+        protected void Kill()
+        {
+            if (IsDead) return;
+            Hp = 0;
+            Die();
+        }
+
+        /// <summary>CharacterController를 잠깐 꺼서 그 자리로 순간이동한다 (마법사).</summary>
+        protected void TeleportTo(Vector3 position)
+        {
+            bool had = controller != null && controller.enabled;
+            if (had) controller.enabled = false;
+            transform.position = position;
+            if (had) controller.enabled = true;
+            knockEnd = 0f;
+        }
 
         // ---- 공격 예고 ----
 
@@ -193,7 +220,7 @@ namespace TowerClimb
             }
 
             bool interrupts = kind == EnemyKind.Minion || strong;
-            if (stagger <= 0f || (Telegraphing && !interrupts)) return;
+            if (stagger <= 0f || ((Telegraphing || ResistsLightStagger) && !interrupts)) return;
 
             float start = Mathf.Max(Time.time, frozenUntil);
             staggerUntil = Mathf.Max(staggerUntil, start + stagger);
@@ -202,6 +229,7 @@ namespace TowerClimb
                 Telegraphing = false;
                 OnInterrupted();
             }
+            OnStaggered(strong);
 
             if (kind == EnemyKind.Minion && info.knockbackDistance > 0f)
             {
@@ -273,7 +301,9 @@ namespace TowerClimb
             GUI.color = Telegraphing ? Color.yellow : new Color(0.85f, 0.2f, 0.2f);
             GUI.DrawTexture(new Rect(x, y, w * Hp / MaxHp, 6), Texture2D.whiteTexture);
             GUI.color = old;
-            GUI.Label(new Rect(x, y - 20, w + 80, 20), kind + " " + Hp + "/" + MaxHp);
+            string label = string.IsNullOrEmpty(displayName) ? kind.ToString() : displayName;
+            if (nameStyle == null) nameStyle = UiFont.Make(14, TextAnchor.LowerLeft);
+            GUI.Label(new Rect(x, y - 20, w + 80, 20), label + " " + Hp + "/" + MaxHp, nameStyle);
         }
     }
 }

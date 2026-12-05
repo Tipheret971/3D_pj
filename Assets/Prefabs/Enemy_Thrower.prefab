@@ -221,6 +221,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Thrower
   kind: 0
+  displayName: "\uD22C\uCC99\uBCD1"
   baseMaxHp: 20
   baseAttackDamage: 6
   respawnDelay: 0

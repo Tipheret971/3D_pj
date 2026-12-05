@@ -221,6 +221,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Charger
   kind: 0
+  displayName: "\uB3CC\uACA9\uBCD1"
   baseMaxHp: 30
   baseAttackDamage: 8
   respawnDelay: 0
