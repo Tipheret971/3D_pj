@@ -4,7 +4,7 @@ using UnityEngine;
 namespace TowerClimb
 {
     /// <summary>
-    /// 검기 (03 4.3, 05 7.4). 검 기본 공격마다 카메라 정면으로 날아가는 판정.
+    /// 검기 (03 4.3, 05 7A.2). 검 기본 공격마다 카메라 정면으로 날아가는 판정.
     /// - 1타: 오른쪽 아래 → 왼쪽 위로 이어지는 사선
     /// - 2타: 왼쪽 아래 → 오른쪽 위로 이어지는 사선
     /// - 3타(찌르기): 화면 중앙 한 점(작은 구)
@@ -20,6 +20,7 @@ namespace TowerClimb
 
         Shape shape;
         int damage;
+        System.Action<int> onDamageDealt;   // 흡혈 등 피해를 준 뒤의 처리
         float length, size, maxDistance, traveled;
         Vector3 direction;
         Quaternion rotation;
@@ -34,7 +35,7 @@ namespace TowerClimb
             Active.Clear();
         }
 
-        public static SwordWave Spawn(Vector3 origin, Quaternion camRotation, Shape shape, int level, int damage)
+        public static SwordWave Spawn(Vector3 origin, Quaternion camRotation, Shape shape, int level, int damage, System.Action<int> onDamageDealt = null)
         {
             int i = Mathf.Clamp(level, 1, AbilityRules.MaxLevel) - 1;
             GameObject go = GameObject.CreatePrimitive(shape == Shape.Thrust ? PrimitiveType.Sphere : PrimitiveType.Cube);
@@ -44,6 +45,7 @@ namespace TowerClimb
             var w = go.AddComponent<SwordWave>();
             w.shape = shape;
             w.damage = damage;
+            w.onDamageDealt = onDamageDealt;
             w.direction = camRotation * Vector3.forward;
             w.maxDistance = AbilityRules.WaveDistance[i];
 
@@ -130,12 +132,13 @@ namespace TowerClimb
             {
                 IDamageable target = overlap[k].GetComponentInParent<IDamageable>();
                 if (target == null || target.Team == Team.Player || target.IsDead || !hitSet.Add(target)) continue;
-                target.TakeDamage(new DamageInfo
+                bool dealt = target.TakeDamage(new DamageInfo
                 {
                     amount = damage,
                     kind = HitKind.Normal,
                     sourcePosition = transform.position - direction,
                 });
+                if (dealt) onDamageDealt?.Invoke(damage);
             }
         }
     }

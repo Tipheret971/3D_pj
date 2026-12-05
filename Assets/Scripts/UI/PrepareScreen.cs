@@ -142,9 +142,8 @@ namespace TowerClimb
             }
             else
             {
-                for (int i = 0; i < ProgressionRules.AbilityCount; i++)
+                foreach (AbilityType t in AbilityRules.DisplayOrder)
                 {
-                    var t = (AbilityType)i;
                     if (!AbilityRules.Implemented(t)) continue;
                     DrawAbilityRow(t, left, y);
                     y += 52;
@@ -200,7 +199,9 @@ namespace TowerClimb
         void DrawAbilityRow(AbilityType t, float x, float y)
         {
             int lv = SaveManager.AbilityLevel(t);
-            Fill(new Rect(x, y, 1120, 46), new Color(1, 1, 1, 0.05f));
+            // 액티브(조작이 달라지는 능력)는 푸른 줄, 패시브는 회색 줄로 구분한다
+            Fill(new Rect(x, y, 1120, 46), AbilityRules.IsActive(t) ? new Color(0.35f, 0.6f, 1f, 0.10f) : new Color(1, 1, 1, 0.05f));
+            Fill(new Rect(x, y, 4, 46), AbilityRules.IsActive(t) ? new Color(0.4f, 0.7f, 1f, 0.9f) : new Color(1, 1, 1, 0.25f));
             GUI.Label(new Rect(x + 14, y + 6, 130, 34), AbilityRules.Name(t), mid);
             GUI.Label(new Rect(x + 150, y + 6, 190, 34), lv == 0 ? "잠김" : "Lv " + lv + " / " + AbilityRules.MaxLevel, mid);
 

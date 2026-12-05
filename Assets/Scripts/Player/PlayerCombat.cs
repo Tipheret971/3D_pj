@@ -28,7 +28,17 @@ namespace TowerClimb
         PlayerParry parry;
         PlayerStrike strike;
         PlayerTriggers triggers;
+        PlayerPassives passives;
         bool waveFired;
+        bool isAirAttack;
+
+        /// <summary>패시브까지 반영한 검 공격 사거리·부채꼴 각도 (05 4.2, 7A.5)</summary>
+        float AttackRange => Config.attackRange * passives.RangeMultiplier;
+        float AttackHalfArc => Mathf.Min(180f, Config.attackArc * passives.RangeMultiplier) * 0.5f;
+
+        /// <summary>이번 타의 기본 피해(처형 제외). 공중 공격이면 이중 도약 Lv3 배율이 들어간다 (05 6.1).</summary>
+        int StepDamage => Mathf.Max(1, Mathf.FloorToInt(Config.baseDamage * step.damageMultiplier * stats.AttackMultiplier
+                                                        * (isAirAttack ? passives.AirDamageMultiplier : 1f)));
         bool AbilityBusy => (parry != null && parry.IsBusy) || (strike != null && strike.IsBusy);
 
         public bool IsAttacking { get; private set; }
@@ -53,6 +63,8 @@ namespace TowerClimb
             // 조건 발동 능력은 M4-2에서 추가됐다. 그 전에 만든 씬에도 붙도록 없으면 여기서 붙인다.
             triggers = GetComponent<PlayerTriggers>();
             if (triggers == null) triggers = gameObject.AddComponent<PlayerTriggers>();
+            passives = GetComponent<PlayerPassives>();
+            if (passives == null) passives = gameObject.AddComponent<PlayerPassives>();
         }
 
         void Update()
@@ -110,6 +122,7 @@ namespace TowerClimb
             IsAttacking = true;
             waveFired = false;
             hitSet.Clear();
+            isAirAttack = !controller.IsGrounded;
 
             if (!controller.IsGrounded)
             {
@@ -145,6 +158,12 @@ namespace TowerClimb
             else RecordComboProgress();
         }
 
+        /// <summary>
+        /// 2단 점프 때 PlayerController가 부른다 (05 3.2, 7.3). 공중 공격 횟수를 한 번 다시 채운다.
+        /// 횟수를 더하는 것이 아니라 "아직 안 씀"으로 되돌리는 것이라, 점프 후 공격하지 않고 2단 점프하면 여전히 1회뿐이다.
+        /// </summary>
+        public void ResetAirAttack() => airAttackUsed = false;
+
         /// <summary>콤보를 강제로 처음으로 되돌린다. 보스·엘리트의 강공격에 경직될 때도 쓸 예정이다.</summary>
         public void ForceResetCombo() => lastStepIndex = -1;
 
@@ -154,14 +173,30 @@ namespace TowerClimb
             lastEndTime = Time.time;
         }
 
+        /// <summary>
+        /// 검 공격 판정 (05 4.2): 플레이어가 **바라보는 방향(카메라, 위아래 시선 포함)** 을 기준으로 한 부채꼴.
+        /// 시선 평면에서 좌우 각도가 halfArc 이내이고, 시선 평면에서 위아래로 attackHalfHeight 이내이며, 거리가 range 이내면 맞는다.
+        /// 아래를 내려다보면 부채꼴도 아래로 기울어 발밑의 적을 칠 수 있다.
+        /// </summary>
+        bool InAttackFan(Collider col, Vector3 origin, float range, float halfArc)
+        {
+            // CharacterController는 ClosestPoint를 지원하지 않아 경계 상자로 대신한다
+            Vector3 closest = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
+            Vector3 d = closest - origin;
+            if (d.magnitude > range) return false;
+
+            Vector3 local = Quaternion.Inverse(controller.cameraPivot.rotation) * d;
+            if (Mathf.Abs(local.y) > Config.attackHalfHeight) return false;
+            Vector3 flat = new Vector3(local.x, 0f, local.z);
+            return flat.sqrMagnitude <= 0.0001f || Vector3.Angle(Vector3.forward, flat) <= halfArc;
+        }
+
         /// <summary>검 공격 범위(4.2)와 같은 부채꼴에 한 번 피해를 준다. 일격이 쓴다. 맞힌 적 수를 돌려준다.</summary>
         public int DoAreaHit(int amount, HitKind kind, float knockback, float hitStop, float shakeDegrees, string label, float rangeMultiplier = 1f)
         {
             Vector3 origin = controller.cameraPivot.position;
-            Vector3 forward = transform.forward;
-            forward.y = 0f;
-            float range = Config.attackRange * rangeMultiplier;
-            float halfArc = Config.attackArc * 0.5f;
+            float range = AttackRange * rangeMultiplier;
+            float halfArc = AttackHalfArc;
 
             int count = Physics.OverlapSphereNonAlloc(origin, range, overlap, ~0, QueryTriggerInteraction.Ignore);
             var seen = new HashSet<IDamageable>();
@@ -173,12 +208,7 @@ namespace TowerClimb
                 IDamageable target = col.GetComponentInParent<IDamageable>();
                 if (target == null || target.Team == Team.Player || target.IsDead || !seen.Add(target)) continue;
 
-                Vector3 closest = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
-                Vector3 d = closest - origin;
-                if (d.magnitude > range) continue;
-                if (Mathf.Abs(d.y) > Config.attackHalfHeight) continue;
-                Vector3 flat = new Vector3(d.x, 0f, d.z);
-                if (flat.sqrMagnitude > 0.0001f && Vector3.Angle(forward, flat) > halfArc) continue;
+                if (!InAttackFan(col, origin, range, halfArc)) continue;
 
                 var info = new DamageInfo
                 {
@@ -192,6 +222,7 @@ namespace TowerClimb
                 {
                     hits++;
                     total += info.amount;
+                    passives.OnDamageDealt(info.amount);
                 }
             }
 
@@ -215,14 +246,12 @@ namespace TowerClimb
             if (!waveFired)
             {
                 waveFired = true;
-                triggers.FireWave(stepIndex, Mathf.Max(1, Mathf.FloorToInt(Config.baseDamage * step.damageMultiplier * stats.AttackMultiplier)));
+                triggers.FireWave(stepIndex, StepDamage);
             }
 
             Vector3 origin = controller.cameraPivot.position;
-            Vector3 forward = transform.forward;
-            forward.y = 0f;
-            float range = Config.attackRange;
-            float halfArc = Config.attackArc * 0.5f;
+            float range = AttackRange;
+            float halfArc = AttackHalfArc;
 
             int count = Physics.OverlapSphereNonAlloc(origin, range, overlap, ~0, QueryTriggerInteraction.Ignore);
             int hits = 0;
@@ -236,18 +265,11 @@ namespace TowerClimb
                 if (target == null || target.Team == Team.Player || target.IsDead) continue;
                 if (hitSet.Contains(target)) continue;
 
-                // CharacterController는 ClosestPoint를 지원하지 않아 경계 상자로 대신한다
-                Vector3 closest = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
-                Vector3 d = closest - origin;
-                if (d.magnitude > range) continue;
-                if (Mathf.Abs(d.y) > Config.attackHalfHeight) continue;
-                Vector3 flat = new Vector3(d.x, 0f, d.z);
-                if (flat.sqrMagnitude > 0.0001f && Vector3.Angle(forward, flat) > halfArc) continue;
+                if (!InAttackFan(col, origin, range, halfArc)) continue;
 
                 hitSet.Add(target);
 
-                int amount = Mathf.Max(1, Mathf.FloorToInt(Config.baseDamage * step.damageMultiplier * stats.AttackMultiplier));
-                amount = triggers.ApplyExecution(target, amount, out _);
+                int amount = triggers.ApplyExecution(target, StepDamage, out _);
                 var info = new DamageInfo
                 {
                     amount = amount,
@@ -261,6 +283,7 @@ namespace TowerClimb
                 {
                     hits++;
                     totalDamage += amount;
+                    passives.OnDamageDealt(amount);
                     maxStop = Mathf.Max(maxStop, step.hitStop);
                 }
             }

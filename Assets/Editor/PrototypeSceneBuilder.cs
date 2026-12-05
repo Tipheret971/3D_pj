@@ -217,6 +217,7 @@ public static class PrototypeSceneBuilder
         player.AddComponent<PlayerParry>();
         player.AddComponent<PlayerStrike>();
         player.AddComponent<PlayerTriggers>();
+        player.AddComponent<PlayerPassives>();
         var controller = player.AddComponent<PlayerController>();
         player.AddComponent<PrototypeHud>();
         player.AddComponent<AbilityHud>();

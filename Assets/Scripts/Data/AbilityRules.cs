@@ -9,7 +9,17 @@ namespace TowerClimb
         public const int MaxLevel = 3;
 
         static readonly string[] names = { "패링", "일격", "폭주", "검기", "시간 감속", "처형", "공격 범위 증가", "이중 도약", "흡혈" };
-        static readonly string[] kinds = { "액티브 · 마우스 오른쪽", "액티브 · Q 누르고 있기", "조건 발동", "조건 발동", "조건 발동", "조건 발동", "패시브", "패시브", "패시브" };
+        // 03 4.1 (P11): 플레이어의 조작이 직접 달라지는 능력은 액티브(패링·일격·이중 도약), 알아서 발동·적용되는 능력은 패시브
+        static readonly string[] kinds = { "액티브 · 마우스 오른쪽", "액티브 · Q 누르고 있기", "패시브", "패시브", "패시브", "패시브", "패시브", "액티브 · 공중에서 Space", "패시브" };
+
+        /// <summary>준비화면에 보여 주는 순서: 액티브 3종 → 패시브 6종. 저장 칸 번호(AbilityType)와는 별개다.</summary>
+        public static readonly AbilityType[] DisplayOrder =
+        {
+            AbilityType.Parry, AbilityType.Strike, AbilityType.DoubleJump,
+            AbilityType.Frenzy, AbilityType.Shockwave, AbilityType.TimeSlow, AbilityType.Execution, AbilityType.Range, AbilityType.Lifesteal,
+        };
+
+        public static bool IsActive(AbilityType t) => t == AbilityType.Parry || t == AbilityType.Strike || t == AbilityType.DoubleJump;
 
         // 03 4.2: 해금(Lv1) 2, Lv2 2, Lv3 3 = 합계 7
         static readonly int[] costs = { 2, 2, 3 };
@@ -37,7 +47,7 @@ namespace TowerClimb
         public static readonly float[] FrenzyAttackBonus = { 0.20f, 0.30f, 0.40f };
         public static readonly float[] FrenzyAttackSpeedBonus = { 0.15f, 0.20f, 0.25f };
 
-        // 검기 (03 4.3, 05 7.3): 기본 공격마다 정면으로 날아가는 검기. 피해는 그 타 피해의 30/40/60%.
+        // 검기 (03 4.3, 05 7A.2): 기본 공격마다 정면으로 날아가는 검기. 피해는 그 타 피해의 30/40/60%.
         // 크기·사거리·속도는 기획서에 수치가 없어 정한 임의 값이다.
         public static readonly float[] WaveDamageRatio = { 0.30f, 0.40f, 0.60f };
         public static readonly float[] WaveLength = { 1.6f, 2.2f, 3.0f };      // 1·2타 사선 검기의 길이(m)
@@ -56,8 +66,18 @@ namespace TowerClimb
         public static readonly float[] ExecutionThreshold = { 0.15f, 0.20f, 0.25f };
         public const float ExecutionBossMultiplier = 1.5f;
 
+        // 공격 범위 증가 (03 4.3): 검 공격의 사거리와 부채꼴 각도를 함께 늘린다
+        public static readonly float[] RangeBonus = { 0.20f, 0.35f, 0.50f };
+
+        // 이중 도약 (03 4.3): Lv1 2단 점프, Lv2 낙하 속도 -30%, Lv3 공중 공격 피해 ×1.3. 아래 레벨 효과는 계속 유지된다.
+        public const float DoubleJumpFallMultiplier = 0.7f;
+        public const float DoubleJumpAirDamage = 1.3f;
+
+        // 흡혈 (03 4.3): 가한 피해의 일부만큼 HP 회복
+        public static readonly float[] LifestealRatio = { 0.03f, 0.05f, 0.07f };
+
         /// <summary>지금까지 구현된 능력만 준비화면에 보여 준다. 구현하면 여기에 추가한다.</summary>
-        public static bool Implemented(AbilityType t) => t <= AbilityType.Execution;
+        public static bool Implemented(AbilityType t) => true;
 
         public static string Name(AbilityType t) => names[(int)t];
         public static string Kind(AbilityType t) => kinds[(int)t];
@@ -93,6 +113,12 @@ namespace TowerClimb
                     return TimeSlowDuration[i] + "초, 대기 " + TimeSlowRearm[i] + "초";
                 case AbilityType.Execution:
                     return "HP " + Pct(ExecutionThreshold[i]) + " 이하";
+                case AbilityType.Range:
+                    return "사거리·범위 +" + Pct(RangeBonus[i]);
+                case AbilityType.DoubleJump:
+                    return level == 1 ? "2단 점프" : level == 2 ? "2단 점프, 낙하 속도 -30%" : "2단 점프, 낙하 -30%, 공중 공격 피해 +30%";
+                case AbilityType.Lifesteal:
+                    return "피해의 " + Pct(LifestealRatio[i]) + " 회복";
                 default:
                     return "";
             }

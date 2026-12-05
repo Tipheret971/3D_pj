@@ -16,7 +16,16 @@ namespace TowerClimb
             strike = GetComponent<PlayerStrike>();
         }
 
-        void Start() => triggers = GetComponent<PlayerTriggers>();   // PlayerCombat.Awake가 붙일 수 있어 Start에서 찾는다
+        PlayerPassives passives;
+        PlayerController controller;
+
+        // PlayerCombat.Awake가 붙일 수 있어 Start에서 찾는다
+        void Start()
+        {
+            triggers = GetComponent<PlayerTriggers>();
+            passives = GetComponent<PlayerPassives>();
+            controller = GetComponent<PlayerController>();
+        }
 
         void Fill(Rect r, Color c)
         {
@@ -39,6 +48,9 @@ namespace TowerClimb
 
             if (parry != null && parry.Unlocked) DrawIcon(new Rect(x, y, 120, 44), "패링 [우클릭]", parry.CooldownRemaining, parry.IsActive, parry.IsLocked);
             if (strike != null && strike.Unlocked) DrawIcon(new Rect(x + 140, y, 120, 44), "일격 [Q]", strike.CooldownRemaining, strike.IsCharging, false);
+            // 이중 도약(액티브): 공중에서 이미 썼으면 착지할 때까지 어둡게
+            if (controller != null && passives != null && passives.HasDoubleJump)
+                DrawIcon(new Rect(x - 140, y, 120, 44), "2단 점프 [Space]", 0f, false, !controller.DoubleJumpReady);
 
             // 조건 발동 능력 (05 11장): 액티브 아이콘 오른쪽의 작은 아이콘. 발동 중이면 남은 시간, 대기 중이면 대기 시간.
             if (small == null)

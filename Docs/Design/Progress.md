@@ -1,6 +1,6 @@
 # 진행 현황 (구현 로드맵)
 
-> 갱신: 2026-12-04 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
+> 갱신: 2026-12-05 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
 > 기획 내용은 [README](README.md)의 문서들이 기준이고, 이 문서는 "어디까지 만들었고 무엇이 남았나"만 적는다.
 
 ## 1. 이어서 작업하는 방법
@@ -24,10 +24,11 @@
 
 ### 3.1 M4 나머지 — 특수 능력
 
-- **M4-2 조건 발동 4종 (구현함, 플레이테스트 대기)**: 폭주, 검기(구 충격파, 사용자 요청으로 변경), 시간 감속, 처형. 규칙은 05_Combat 7.3~7.6, 구현 메모는 12.2. 검기의 크기·사거리·속도는 임의 값이라 플레이로 확인이 필요하다. 효과음은 M6.
-- **M4-3 패시브 3종 (다음 작업)**: 공격 범위 증가, 이중 도약, 흡혈. 이중 도약이 공중 공격 횟수에 주는 영향은 미결(05_Combat 4장 공중 공격 항목).
-- 구현한 능력은 `AbilityRules.Implemented`에 추가해야 준비화면 목록에 나온다.
-- 해당 능력의 수치 확인과 플레이테스트 반영.
+- **M4-2 조건 발동 4종 (구현함, 플레이 확인)**: 폭주, 검기(구 충격파, 사용자 요청으로 변경), 시간 감속, 처형. 규칙은 05_Combat 7A.1~7A.4, 구현 메모는 12.2. 검기의 크기·사거리·속도는 임의 값이라 플레이로 확인이 필요하다. 효과음은 M6.
+- **M4-3 공격 범위 증가·이중 도약·흡혈 (구현함, 플레이 확인)**: 규칙은 05_Combat 7.3, 7A.5, 7A.6, 구현 메모는 12.3. 2단 점프하면 공중 공격 횟수가 한 번 다시 채워진다(아래 플레이테스트 반영).
+- 이제 9종 모두 준비화면에 나온다(`AbilityRules.Implemented`가 모두 true).
+- **플레이테스트 반영 (2026-12-05)**: 능력 분류를 액티브 3종(패링·일격·이중 도약)과 패시브 6종으로 변경(03 P11), 준비화면은 액티브부터 보여 준다. 검 공격 부채꼴을 캐릭터 정면이 아니라 시선 방향 기준으로 변경(05 4.2) — 2단 점프 뒤 아래를 보고 치면 발밑의 적이 맞는다. 2단 점프 때 공중 공격 횟수·낙하 정지를 한 번 다시 채움(05 3.2) — 점프-공격-2단 점프-공격 가능, 쌓이지는 않음.
+- 남은 일: 능력 수치 확인과 추가 플레이테스트 반영. 그다음은 M5.
 
 ### 3.2 M4-1 플레이테스트 반영 (완료)
 
@@ -60,7 +61,7 @@
 
 | 영역 | 파일 |
 |---|---|
-| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `GameInput` |
+| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
 | 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Projectile`, `TestEnemy` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

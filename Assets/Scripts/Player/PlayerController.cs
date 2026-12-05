@@ -14,6 +14,7 @@ namespace TowerClimb
         PlayerParry parry;
         PlayerStrike strike;
         PlayerHealth health;
+        PlayerPassives passives;
         CharacterController cc;
         GameInput input;
 
@@ -27,6 +28,7 @@ namespace TowerClimb
         float dashEndTime = -999f;
         Vector3 dashVelocity;
         bool airDashUsed;
+        bool doubleJumpUsed;
 
         float freezeUntil;
         float stunUntil;
@@ -45,6 +47,12 @@ namespace TowerClimb
         public float DashCooldownRemaining => Mathf.Max(0f, dashStartTime + Config.dashCooldown - Time.time);
         public bool IsFrozen => Time.time < freezeUntil;
         public bool IsStunned => Time.time < stunUntil;
+        public float DoubleJumpTime { get; private set; } = -999f;
+        /// <summary>이중 도약을 해금했고, 지금 공중에서 아직 쓰지 않았으면 true (HUD 표시용)</summary>
+        public bool DoubleJumpReady => Passives != null && Passives.HasDoubleJump && !doubleJumpUsed;
+
+        // PlayerCombat.Awake가 붙일 수 있어 처음 쓸 때 찾는다
+        PlayerPassives Passives => passives != null ? passives : (passives = GetComponent<PlayerPassives>());
 
         /// <summary>커서를 잡고 있을 때만 조작을 받는다. 다시 잡은 프레임의 클릭은 공격으로 치지 않는다.</summary>
         public bool InputEnabled => cursorLocked && !InputBlocked && Time.frameCount != cursorLockedFrame;
@@ -84,6 +92,7 @@ namespace TowerClimb
             if (IsGrounded)
             {
                 airDashUsed = false;
+                doubleJumpUsed = false;
                 hoverUsedThisAirtime = false;
                 if (verticalVelocity < 0f) verticalVelocity = -2f;
             }
@@ -103,8 +112,24 @@ namespace TowerClimb
             }
             else
             {
-                if (enabledInput && input.JumpPressed && IsGrounded && !IsStunned)
-                    verticalVelocity = Mathf.Sqrt(2f * Config.gravity * Config.jumpHeight);
+                if (enabledInput && input.JumpPressed && !IsStunned)
+                {
+                    if (IsGrounded)
+                    {
+                        verticalVelocity = Mathf.Sqrt(2f * Config.gravity * Config.jumpHeight);
+                    }
+                    else if (Passives != null && Passives.HasDoubleJump && !doubleJumpUsed)
+                    {
+                        // 이중 도약 (05 7.3): 공중에서 한 번 더, 같은 높이로 뛴다. 착지하면 다시 쓸 수 있다.
+                        doubleJumpUsed = true;
+                        hoverUntil = 0f;
+                        // 공중 공격 1회 제한과 낙하 정지를 한 번 다시 채운다 → 점프-공격-2단 점프-공격 가능 (05 3.2)
+                        hoverUsedThisAirtime = false;
+                        combat.ResetAirAttack();
+                        verticalVelocity = Mathf.Sqrt(2f * Config.gravity * Config.jumpHeight);
+                        DoubleJumpTime = Time.time;
+                    }
+                }
 
                 float baseSpeed = stats.MoveSpeed;
                 float speed = baseSpeed * combat.MoveMultiplier * (strike != null ? strike.MoveMultiplier : 1f) * (IsGrounded ? 1f : Config.airControl);
@@ -112,7 +137,12 @@ namespace TowerClimb
                 planarVelocity = Vector3.MoveTowards(planarVelocity, target, baseSpeed / Config.accelTime * dt);
 
                 if (Time.time < hoverUntil) verticalVelocity = 0f;
-                else verticalVelocity = Mathf.Max(verticalVelocity - Config.gravity * dt, -40f);
+                else
+                {
+                    // 이중 도약 Lv2: 내려갈 때만 중력과 최대 낙하 속도가 30% 줄어든다 (올라갈 때는 그대로)
+                    float fall = verticalVelocity < 0f && Passives != null ? Passives.FallMultiplier : 1f;
+                    verticalVelocity = Mathf.Max(verticalVelocity - Config.gravity * fall * dt, -40f * fall);
+                }
 
                 motion = (planarVelocity + Vector3.up * verticalVelocity) * dt;
             }

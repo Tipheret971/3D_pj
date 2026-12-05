@@ -80,6 +80,15 @@ namespace TowerClimb
             return true;
         }
 
+        /// <summary>HP를 회복한다(최대 HP를 넘지 않음). 실제로 회복한 양을 돌려준다. 흡혈이 쓴다.</summary>
+        public int Heal(int amount)
+        {
+            if (IsDead || amount <= 0) return 0;
+            int before = Current;
+            Current = Mathf.Min(Max, Current + amount);
+            return Current - before;
+        }
+
         // 프로토타입 편의: 쓰러지면 2초 뒤 같은 자리에서 일어난다. 실제 실패 처리는 M2에서 붙인다.
         void Revive()
         {

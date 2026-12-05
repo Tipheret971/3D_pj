@@ -3,7 +3,7 @@ using UnityEngine;
 namespace TowerClimb
 {
     /// <summary>
-    /// 조건 발동 특수 능력 4종 (03 4.3, 05 7.3~7.6). 키 입력 없이 조건을 채우면 자동으로 발동한다.
+    /// 조건을 채우면 알아서 발동하는 패시브 특수 능력 4종 (03 4.3, 05 7A.1~7A.4). 키 입력이 없다.
     /// - 폭주: HP 40% 이하가 되면 일정 시간 공격력·공격 속도 증가, 받는 피해 +20%. 재발동 대기 25초.
     /// - 검기: 검 기본 공격(1·2·3타, 공중 공격 포함)마다 정면으로 검기를 날린다 (SwordWave).
     /// - 시간 감속: 저스트 회피에 성공하면 일정 시간 적의 속도가 50%가 된다 (Enemy.TimeScale).
@@ -132,7 +132,8 @@ namespace TowerClimb
             SwordWave.Shape shape = stepIndex == 0 ? SwordWave.Shape.Slash1
                                   : stepIndex == 1 ? SwordWave.Shape.Slash2
                                   : SwordWave.Shape.Thrust;
-            SwordWave.Spawn(origin, cam.rotation, shape, waveLevel, damage);
+            var passives = GetComponent<PlayerPassives>();
+            SwordWave.Spawn(origin, cam.rotation, shape, waveLevel, damage, passives != null ? passives.OnDamageDealt : (System.Action<int>)null);
         }
     }
 }

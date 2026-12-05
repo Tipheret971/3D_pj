@@ -86,7 +86,7 @@ namespace TowerClimb
                 int amount = 0;
                 if (level >= 3)
                     amount = Mathf.Max(1, Mathf.FloorToInt(stats.config.baseDamage * AbilityRules.ParryCounterMultiplier * stats.AttackMultiplier));
-                attacker.TakeDamage(new DamageInfo
+                bool dealt = attacker.TakeDamage(new DamageInfo
                 {
                     amount = amount,
                     kind = HitKind.Parry,
@@ -95,6 +95,12 @@ namespace TowerClimb
                     hitStop = 0.10f,
                     staggerDuration = AbilityRules.ParryStagger[level - 1],
                 });
+                // Lv3 반격 피해에도 흡혈이 적용된다
+                if (dealt && amount > 0)
+                {
+                    var passives = GetComponent<PlayerPassives>();
+                    if (passives != null) passives.OnDamageDealt(amount);
+                }
             }
 
             controller.Freeze(0.10f);
