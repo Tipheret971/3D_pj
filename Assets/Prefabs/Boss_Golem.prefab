@@ -160,7 +160,7 @@ MonoBehaviour:
   phase2RockSize: 1.5
   rockDamageMultiplier: 0.8
   rockMaterial: {fileID: 2100000, guid: cb8582fa1a8c13149b9d290afa22249f, type: 2}
-  slamRadius: 10
+  slamRadius: 30
   slamTelegraph: 1.6
   slamCooldown: 14
   slamFirstDelay: 8

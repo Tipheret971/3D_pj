@@ -38,7 +38,7 @@ namespace TowerClimb
         public Material rockMaterial;
 
         [Header("땅 내려찍기")]
-        public float slamRadius = 10f;
+        [Tooltip("플레이테스트: 10 m → 30 m (보스 아레나 전체를 덮는다)")] public float slamRadius = 30f;
         public float slamTelegraph = 1.6f;
         public float slamCooldown = 14f;
         [Tooltip("싸움 시작 뒤 첫 내려찍기까지")] public float slamFirstDelay = 8f;
@@ -301,8 +301,8 @@ namespace TowerClimb
 
         protected override void OnPhaseChanged(int phase)
         {
-            // 전환 뒤 바로 내려찍기가 나오지 않게 조금 미룬다
-            slamReadyAt = Mathf.Max(slamReadyAt, Now + transitionTime + 4f);
+            // 페이즈 전환 뒤 내려찍기 재사용 대기를 초기화한다 → 전환 동작이 끝나면 바로 쓸 수 있다 (플레이테스트)
+            slamReadyAt = Now + transitionTime;
         }
     }
 }

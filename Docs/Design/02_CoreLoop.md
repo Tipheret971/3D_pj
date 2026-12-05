@@ -1,6 +1,6 @@
 # 02. 핵심 게임 루프
 
-> 상태: 초안 v0.6 · 작성일: 2026-12-02 · v0.2: Q1~Q4 결정 반영 · v0.3: Q5~Q7 결정 반영 · v0.4: 시간 제한 실패 조건 추가 · v0.5: 저장 데이터에서 장착 항목 제거, 능력별 레벨 저장으로 변경 · v0.6: M3 구현값(7장) 추가
+> 상태: 초안 v0.7 · 작성일: 2026-12-02 · v0.2: Q1~Q4 결정 반영 · v0.3: Q5~Q7 결정 반영 · v0.4: 시간 제한 실패 조건 추가 · v0.5: 저장 데이터에서 장착 항목 제거, 능력별 레벨 저장으로 변경 · v0.6: M3 구현값(7장) 추가 · v0.7: 문서 점검 — 7장 abilityLevels 칸 순서와 해금 화면 최신화
 
 ## 1. 루프 정의
 
@@ -140,7 +140,7 @@ stateDiagram-v2
 
 ## 7. 구현 메모 (M3)
 
-- 저장 파일은 `Application.persistentDataPath/save.json`(JSON)이고 4장의 키를 그대로 쓴다. 코드: `Assets/Scripts/Core/SaveManager.cs`. `abilityLevels`는 9칸을 미리 두었고 해금 화면은 M4에서 만든다.
+- 저장 파일은 `Application.persistentDataPath/save.json`(JSON)이고 4장의 키를 그대로 쓴다. 코드: `Assets/Scripts/Core/SaveManager.cs`. `abilityLevels`는 9칸이며 칸 번호는 `AbilityType` 순서(패링, 일격, 폭주, 검기, 시간 감속, 처형, 공격 범위 증가, 이중 도약, 흡혈)다. 저장 호환을 위해 이 순서는 바꾸지 않는다. 해금 화면은 준비화면의 "특수 능력" 탭이다(M4).
 - 씬 흐름: `Prepare`(빌드 0번) → `Floor_Tower` → `Prepare`. 훈련장 `Proto_Arena`는 준비화면의 "훈련장" 버튼으로 들어가고 Backspace로 돌아온다.
 - 준비화면은 임시 IMGUI이며 한글은 Windows OS 글꼴(맑은 고딕)로 그린다. 최종 UI와 글꼴은 M6 이후 결정한다.
 - 최고 도달 층(`highestFloor`)은 도전 층(`currentFloor`)과 항상 같거나 크다. 연습 모드 선택 범위는 1 ~ `highestFloor - 1`이다.
