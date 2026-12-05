@@ -61,6 +61,8 @@ namespace TowerClimb
 
                 Text(new Rect(w - 280, 56, 260, 30), "웨이브 " + runner.WaveNumber + " / " + runner.WaveCount, right, Color.white);
                 Text(new Rect(w - 280, 80, 260, 30), "남은 적 " + runner.EnemiesAlive, right, Color.white);
+
+                if (runner.CurrentBoss != null && !runner.CurrentBoss.IsDead) DrawBoss(w, runner.CurrentBoss);
             }
 
             if (runner.State == FloorState.Intro) DrawIntro(w, h, floorLabel);
@@ -68,12 +70,40 @@ namespace TowerClimb
             if (runner.Paused) DrawPause(w, h);
         }
 
+        /// <summary>보스 이름·대형 체력 바·그로기 게이지 (05 11장: 화면 위 가운데, 남은 시간 아래)</summary>
+        void DrawBoss(float w, Boss b)
+        {
+            float bw = Mathf.Min(640f, w * 0.5f);
+            float x = (w - bw) * 0.5f;
+            float y = 100f;
+
+            string state = b.Transitioning ? "   페이즈 전환" : b.IsGroggy ? "   그로기!" : "";
+            Text(new Rect(0, y, w, 26), b.BossName + "   " + b.Hp + " / " + b.MaxHp + state, small,
+                 b.IsGroggy ? new Color(1f, 0.8f, 0.3f) : Color.white);
+
+            // 체력 바
+            Fill(x - 2, y + 28, bw + 4, 18, new Color(0f, 0f, 0f, 0.75f));
+            Fill(x, y + 30, bw * b.Hp / b.MaxHp, 14, b.Transitioning ? new Color(0.6f, 0.6f, 0.7f) : new Color(0.8f, 0.15f, 0.15f));
+            if (b.phase2Threshold > 0f)   // 페이즈 전환 지점 표시
+                Fill(x + bw * b.phase2Threshold - 1, y + 28, 2, 18, new Color(1f, 1f, 1f, 0.8f));
+
+            // 그로기 게이지: 잠기면 회색, 그로기 중이면 주황으로 줄어든다
+            float gy = y + 50;
+            Fill(x - 2, gy - 2, bw + 4, 10, new Color(0f, 0f, 0f, 0.75f));
+            Color gc = b.IsGroggy ? new Color(1f, 0.55f, 0.1f) : b.GroggyLocked ? new Color(0.5f, 0.5f, 0.5f) : new Color(1f, 0.85f, 0.2f);
+            Fill(x, gy, bw * Mathf.Clamp01(b.GroggyDisplay / b.groggyMax), 6, gc);
+            if (b.GroggyLocked && !b.IsGroggy)
+                Text(new Rect(x + bw + 8, gy - 8, 80, 22), "잠김", small, new Color(0.75f, 0.75f, 0.75f));
+        }
+
         void DrawIntro(float w, float h, string floorLabel)
         {
             float a = Mathf.Clamp01((runner.StateTime < 2.4f) ? 1f : (3f - runner.StateTime) / 0.6f);
             Fill(0, h * 0.3f, w, h * 0.3f, new Color(0, 0, 0, 0.55f * a));
             Text(new Rect(0, h * 0.3f + 10, w, 80), floorLabel, big, new Color(1, 1, 1, a));
-            string info = (runner.Type == FloorType.Elite ? "엘리트 층   " : "") + "적 " + runner.TotalEnemies + "   웨이브 " + runner.WaveCount + "   제한 시간 " + Clock(runner.TimeRemaining);
+            string info = runner.BossPrefab != null
+                ? "보스   " + runner.BossPrefab.BossName + "   제한 시간 " + Clock(runner.TimeRemaining)
+                : (runner.Type == FloorType.Elite ? "엘리트 층   " : "") + "적 " + runner.TotalEnemies + "   웨이브 " + runner.WaveCount + "   제한 시간 " + Clock(runner.TimeRemaining);
             Text(new Rect(0, h * 0.3f + 90, w, 30), info, mid, new Color(1, 1, 1, a));
             if (runner.FailCountThisRun > 0)
             {

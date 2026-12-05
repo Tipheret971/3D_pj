@@ -24,6 +24,8 @@ namespace TowerClimb
         public float staggerDuration;
         /// <summary>엘리트·보스의 강공격. 맞고 경직되면 플레이어의 콤보가 1타부터 다시 시작된다 (05 4.1)</summary>
         public bool heavy;
+        /// <summary>대시 무적으로 피할 수 없는 공격 (골렘의 땅 내려찍기 등). 2단 점프처럼 범위를 벗어나야 피한다</summary>
+        public bool undodgeable;
     }
 
     public interface IDamageable

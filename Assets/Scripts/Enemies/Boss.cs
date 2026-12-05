@@ -1,0 +1,113 @@
+using UnityEngine;
+
+namespace TowerClimb
+{
+    /// <summary>
+    /// 보스 공통 (04 3.3, 05 8.4): 그로기 게이지, 페이즈 전환, 화면 위 HUD용 정보.
+    /// - 보스는 일반 타격·3타·일격·패링 어느 것으로도 경직되지 않고, 그로기로만 멈춘다.
+    /// - 3타·일격·패링 성공이 그로기 게이지를 쌓는다(패링이 가장 많이). 가득 차면 groggyDuration 동안 행동 불능이고
+    ///   받는 피해가 groggyDamageTaken배가 된다. 끝나면 게이지는 0으로 돌아간다.
+    /// - 게이지는 평소 열려 있고, 강력한 공격 중(AttackLocksGroggy)과 페이즈 전환 중에는 잠겨 변하지 않는다.
+    /// - HP가 phase2Threshold 아래로 떨어지면 페이즈 전환: transitionTime 동안 행동하지 않고 받는 피해가 90% 줄며 게이지가 잠긴다.
+    /// 종류별 패턴은 Think에서, 공격 정리는 OnAttackCancelled에서 구현한다.
+    /// </summary>
+    public abstract class Boss : Enemy
+    {
+        [Header("그로기 (05 8.4, 초안)")]
+        public float groggyMax = 100f;
+        public float groggyCombo3 = 8f;
+        public float groggyStrike = 25f;
+        public float groggyParry = 35f;
+        public float groggyDuration = 5f;
+        [Tooltip("그로기 동안 받는 피해 배율")] public float groggyDamageTaken = 1.5f;
+
+        [Header("페이즈")]
+        [Tooltip("HP 비율이 이 값 아래로 떨어지면 2페이즈로 전환한다. 0이면 페이즈 전환 없음")]
+        public float phase2Threshold = 0.35f;
+        public float transitionTime = 2.5f;
+        [Tooltip("페이즈 전환 중 받는 피해 배율 (90% 감소)")] public float transitionDamageTaken = 0.1f;
+
+        public float Groggy { get; private set; }
+        public int Phase { get; private set; } = 1;
+        public bool IsGroggy => Time.time < groggyUntil;
+        public bool Transitioning => Now < transitionUntil;
+        public bool GroggyLocked => Transitioning || AttackLocksGroggy;
+        /// <summary>HUD 표시용: 그로기 중에는 남은 시간만큼 줄어드는 게이지</summary>
+        public float GroggyDisplay => IsGroggy ? groggyMax * (groggyUntil - Time.time) / groggyDuration : Groggy;
+        public string BossName => string.IsNullOrEmpty(displayName) ? name : displayName;
+
+        float groggyUntil = -1f;
+        float transitionUntil = -1f;
+        bool groggyActive;
+
+        /// <summary>true인 동안 그로기 게이지가 잠긴다(강력한 공격 중)</summary>
+        protected virtual bool AttackLocksGroggy => false;
+        protected override bool ShowHeadBar => false;
+
+        /// <summary>그로기·페이즈 전환으로 하던 공격이 끊길 때 부른다. 범위 표시 등을 정리한다.</summary>
+        protected abstract void OnAttackCancelled();
+
+        /// <summary>페이즈 전환이 시작될 때 부른다.</summary>
+        protected virtual void OnPhaseChanged(int phase) { }
+
+        protected override void Update()
+        {
+            if (groggyActive && !IsGroggy)
+            {
+                groggyActive = false;
+                Groggy = 0f;
+            }
+            base.Update();
+        }
+
+        protected override int ModifyIncomingDamage(in DamageInfo info, int amount)
+        {
+            if (amount <= 0) return amount;
+            float m = 1f;
+            if (IsGroggy) m *= groggyDamageTaken;
+            if (Transitioning) m *= transitionDamageTaken;
+            return Mathf.Max(1, Mathf.FloorToInt(amount * m));
+        }
+
+        protected override void OnDamaged(in DamageInfo info)
+        {
+            if (Phase == 1 && phase2Threshold > 0f && Hp <= MaxHp * phase2Threshold)
+            {
+                BeginTransition();
+                return;
+            }
+
+            if (GroggyLocked || IsGroggy) return;
+            float add = info.kind == HitKind.Combo3 ? groggyCombo3
+                      : info.kind == HitKind.Strike ? groggyStrike
+                      : info.kind == HitKind.Parry ? groggyParry : 0f;
+            if (add <= 0f) return;
+
+            Groggy = Mathf.Min(groggyMax, Groggy + add);
+            if (Groggy >= groggyMax) EnterGroggy();
+        }
+
+        void EnterGroggy()
+        {
+            groggyActive = true;
+            groggyUntil = Time.time + groggyDuration;
+            CancelTelegraph();
+            OnAttackCancelled();
+            ForceStagger(groggyDuration);
+        }
+
+        void BeginTransition()
+        {
+            Phase = 2;
+            // 그로기 중이었다면 끝내고 바로 전환 동작에 들어간다
+            groggyActive = false;
+            groggyUntil = -1f;
+            Groggy = 0f;
+            ClearStagger();
+            CancelTelegraph();
+            OnAttackCancelled();
+            transitionUntil = Now + transitionTime;
+            OnPhaseChanged(Phase);
+        }
+    }
+}

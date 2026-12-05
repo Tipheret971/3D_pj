@@ -43,7 +43,7 @@ namespace TowerClimb
             // 패링 자세 중에 닿으면 피해 없이 받아친다 (05 7.1)
             if (parry != null && parry.TryParry(info)) return false;
 
-            if (controller.IsDashInvulnerable)
+            if (controller.IsDashInvulnerable && !info.undodgeable)
             {
                 // 판정이 닿기 직전(0.15초 이내)에 대시를 시작했다면 저스트 회피
                 if (controller.TimeSinceDashStart <= stats.config.justDodgeWindow

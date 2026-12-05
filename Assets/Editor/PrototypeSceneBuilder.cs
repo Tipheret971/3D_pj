@@ -119,6 +119,11 @@ public static class PrototypeSceneBuilder
         magePrefab.aoeMaterial = aoeMat;
         magePrefab.projectileMaterial = MakeMaterial("MageOrb", new Color(0.75f, 0.4f, 1f));
         PrefabUtility.SavePrefabAsset(magePrefab.gameObject);
+        // 5층 보스 문지기 골렘 (04 3.3, 7.5): 크기 2.2배
+        var golemMat = MakeMaterial("BossGolem", new Color(0.45f, 0.42f, 0.38f));
+        var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘");
+        golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
+        PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -132,6 +137,7 @@ public static class PrototypeSceneBuilder
         runner.bomberPrefab = bomberPrefab;
         runner.berserkerPrefab = berserkerPrefab;
         runner.magePrefab = magePrefab;
+        runner.golemPrefab = golemPrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

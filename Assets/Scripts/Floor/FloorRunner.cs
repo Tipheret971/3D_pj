@@ -19,6 +19,8 @@ namespace TowerClimb
         public Enemy bomberPrefab;
         public Enemy berserkerPrefab;
         public Enemy magePrefab;
+        public Boss golemPrefab;
+        [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
         public float waveDelay = 1.5f;
@@ -42,6 +44,10 @@ namespace TowerClimb
         public bool Cleared { get; private set; }
         public string FailReason { get; private set; } = "";
         public float StateTime { get; private set; }
+        /// <summary>보스 층의 보스 (HUD가 이름·체력·그로기 게이지를 그린다). 없으면 null.</summary>
+        public Boss CurrentBoss { get; private set; }
+        /// <summary>이번 층의 보스 프리팹 (시작 연출에 이름 표시)</summary>
+        public Boss BossPrefab { get; private set; }
 
         /// <summary>이번 도전의 몬스터 HP·공격력 보정 배율 (02 2.4). 1이면 보정 없음.</summary>
         public float FailMultiplier { get; private set; } = 1f;
@@ -78,8 +84,10 @@ namespace TowerClimb
             hpMul = (1f + 0.15f * (Floor - 1)) * FailMultiplier;
             atkMul = (1f + 0.10f * (Floor - 1)) * FailMultiplier;
 
-            if (Type == FloorType.Elite) PlanEliteFloor();
-            else PlanMinionFloor();   // 보스 층은 M5-2에서 만든다. 그때까지는 잡몹 층으로 처리한다.
+            BossPrefab = Type == FloorType.Boss ? BossFor(Floor) : null;
+            if (BossPrefab != null) waves.Add(new List<Enemy> { BossPrefab });
+            else if (Type == FloorType.Elite) PlanEliteFloor();
+            else PlanMinionFloor();   // 아직 보스를 만들지 않은 보스 층(10층~)은 잡몹 층으로 처리한다
             TotalEnemies = 0;
             foreach (var w in waves) TotalEnemies += w.Count;
 
@@ -93,6 +101,7 @@ namespace TowerClimb
             controller = FindAnyObjectByType<PlayerController>();
             health = FindAnyObjectByType<PlayerHealth>();
             controller.InputBlocked = true;
+            if (BossPrefab != null) PrepareBossArena();
             State = FloorState.Intro;
             Time.timeScale = 1f;
         }
@@ -190,6 +199,24 @@ namespace TowerClimb
             }
         }
 
+        /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
+        Boss BossFor(int floor) => floor == 5 ? golemPrefab : null;
+
+        /// <summary>보스 층: 아레나를 지름 40 m로 넓히고 플레이어를 남쪽 끝 가까이 세운다 (04 4장)</summary>
+        void PrepareBossArena()
+        {
+            var arena = GameObject.Find("Arena");
+            if (arena != null)
+            {
+                float s = bossArenaDiameter / 30f;
+                arena.transform.localScale = new Vector3(s, 1f, s);   // 가로만 넓힌다 (벽·기둥 높이는 그대로)
+            }
+            var cc = controller.GetComponent<CharacterController>();
+            cc.enabled = false;
+            controller.transform.position = new Vector3(0f, 0.1f, -14f);
+            cc.enabled = true;
+        }
+
         /// <summary>잡몹 종류 순서 (04 7.2): 2층부터 3번째마다 투척병, 6층부터 그 밖의 5번째마다 자폭체, 나머지는 돌격병</summary>
         Enemy MinionAt(int index)
         {
@@ -269,7 +296,13 @@ namespace TowerClimb
                 pos.y = prefab.transform.localScale.y;
 
                 Vector3 facing = new Vector3(-pos.x, 0f, -pos.z);
+                    if (prefab.kind == EnemyKind.Boss)
+                {
+                    pos = new Vector3(0f, prefab.transform.localScale.y, 8f);
+                    facing = Vector3.back;
+                }
                 Enemy e = Instantiate(prefab, pos, Quaternion.LookRotation(facing.sqrMagnitude > 0.01f ? facing : Vector3.back));
+                if (e is Boss boss) CurrentBoss = boss;
                 e.ApplyScaling(hpMul, atkMul);
                 e.BeginAfter(spawnIdleTime);
                 e.Died += _ => Kills++;

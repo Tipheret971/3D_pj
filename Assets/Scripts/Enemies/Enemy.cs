@@ -55,6 +55,8 @@ namespace TowerClimb
 
         float frozenUntil, staggerUntil, flashUntil, attackFlashUntil, respawnAt, knockEnd, activeAt;
         float telegraphDuration, telegraphElapsed;
+        Color telegraphColor = Color.red;
+        bool telegraphInstant;
         Vector3 knockVelocity;
         static GUIStyle nameStyle;
 
@@ -120,6 +122,30 @@ namespace TowerClimb
 
         protected virtual void OnRespawned() { }
 
+        /// <summary>받는 피해를 바꾼다(보스의 그로기·페이즈 전환 배율).</summary>
+        protected virtual int ModifyIncomingDamage(in DamageInfo info, int amount) => amount;
+
+        /// <summary>피해를 받고 아직 살아 있을 때, 경직 처리 전에 부른다.</summary>
+        protected virtual void OnDamaged(in DamageInfo info) { }
+
+        protected bool IsStaggered => Time.time < staggerUntil;
+
+        /// <summary>경직 규칙과 관계없이 seconds 동안 멈추게 한다(보스 그로기). 예고 중이면 끊는다.</summary>
+        protected void ForceStagger(float seconds)
+        {
+            staggerUntil = Mathf.Max(staggerUntil, Mathf.Max(Time.time, frozenUntil) + seconds);
+            if (Telegraphing)
+            {
+                Telegraphing = false;
+                OnInterrupted();
+            }
+        }
+
+        protected void ClearStagger() => staggerUntil = 0f;
+
+        /// <summary>하던 예고를 조용히 취소한다(OnInterrupted를 부르지 않음).</summary>
+        protected void CancelTelegraph() => Telegraphing = false;
+
         /// <summary>경직에 걸렸을 때 부른다. strong이면 일격·패링에 의한 경직이다.</summary>
         protected virtual void OnStaggered(bool strong) { }
 
@@ -143,8 +169,21 @@ namespace TowerClimb
 
         // ---- 공격 예고 ----
 
+        /// <summary>
+        /// 공격 예고를 시작한다. 몸 색이 color로 점점 바뀐다(instant면 처음부터 그 색).
+        /// 보스는 패링 불가 공격에만 빨강을 쓰고 그 밖의 예고는 주황을 쓴다 (04 3.3).
+        /// </summary>
+        protected void BeginTelegraph(float duration, Color color, bool instant = false)
+        {
+            BeginTelegraph(duration);
+            telegraphColor = color;
+            telegraphInstant = instant;
+        }
+
         protected void BeginTelegraph(float duration)
         {
+            telegraphColor = Color.red;
+            telegraphInstant = false;
             Telegraphing = true;
             telegraphDuration = Mathf.Max(0.01f, duration);
             telegraphElapsed = 0f;
@@ -189,7 +228,7 @@ namespace TowerClimb
         {
             if (IsDead) return false;
 
-            Hp -= info.amount;
+            Hp -= ModifyIncomingDamage(info, info.amount);
             flashUntil = Time.time + 0.08f;
             frozenUntil = Mathf.Max(frozenUntil, Time.time + info.hitStop);
 
@@ -200,7 +239,8 @@ namespace TowerClimb
                 return true;
             }
 
-            ApplyStagger(info);
+            OnDamaged(info);
+            if (!IsDead) ApplyStagger(info);
             return true;
         }
 
@@ -216,7 +256,7 @@ namespace TowerClimb
             {
                 case EnemyKind.Minion: stagger = strong ? StrongStagger(info, 0.3f) : 0.3f; break;
                 case EnemyKind.Elite: stagger = strong ? StrongStagger(info) : info.kind == HitKind.Combo3 ? 0.4f : 0f; break;
-                case EnemyKind.Boss: stagger = strong ? StrongStagger(info) : 0f; break;
+                case EnemyKind.Boss: stagger = 0f; break;   // 보스는 그로기로만 멈춘다 (05 8.4)
             }
 
             bool interrupts = kind == EnemyKind.Minion || strong;
@@ -275,15 +315,18 @@ namespace TowerClimb
         void UpdateColor()
         {
             Color c = baseColor;
-            if (Telegraphing) c = Color.Lerp(baseColor, Color.red, telegraphElapsed / telegraphDuration);
+            if (Telegraphing) c = telegraphInstant ? telegraphColor : Color.Lerp(baseColor, telegraphColor, telegraphElapsed / telegraphDuration);
             if (Time.time < attackFlashUntil) c = Color.yellow;
             if (Time.time < flashUntil) c = Color.white;
             body.material.SetColor(colorProperty, c);
         }
 
+        /// <summary>false면 머리 위 HP 바를 그리지 않는다 (보스는 화면 위 HUD에 그린다)</summary>
+        protected virtual bool ShowHeadBar => true;
+
         void OnGUI()
         {
-            if (IsDead) return;
+            if (IsDead || !ShowHeadBar) return;
             Camera cam = Camera.main;
             if (cam == null) return;
 
