@@ -124,6 +124,15 @@ public static class PrototypeSceneBuilder
         var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘");
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
+
+        // 10층 보스 쌍검 기사 (04 3.3, 7.7): 크기 1.5배, 2페이즈는 HP 25%
+        var knightMat = MakeMaterial("BossKnight", new Color(0.25f, 0.28f, 0.4f));
+        var knightPrefab = MakeEnemyPrefab<Knight>("Boss_Knight", knightMat, 800, 14, null, EnemyKind.Boss, 1.5f, "쌍검 기사");
+        knightPrefab.phase2Threshold = 0.25f;
+        knightPrefab.swordMaterial = MakeMaterial("KnightSword", new Color(0.85f, 0.85f, 0.9f));
+        knightPrefab.markerMaterial = MakeTransparentMaterial("KnightMarker", new Color(0.9f, 0.85f, 1f, 0.35f));
+        knightPrefab.markerFillMaterial = MakeMaterial("KnightMarkerFill", new Color(0.25f, 0.1f, 0.45f));
+        PrefabUtility.SavePrefabAsset(knightPrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -138,6 +147,7 @@ public static class PrototypeSceneBuilder
         runner.berserkerPrefab = berserkerPrefab;
         runner.magePrefab = magePrefab;
         runner.golemPrefab = golemPrefab;
+        runner.knightPrefab = knightPrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);
@@ -324,6 +334,27 @@ public static class PrototypeSceneBuilder
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         mat = new Material(shader);
+        mat.SetColor("_BaseColor", color);
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
+    /// <summary>반투명 재질 (URP Unlit, 알파 블렌딩). 쌍검 기사의 따라다니는 장판 등.</summary>
+    static Material MakeTransparentMaterial(string name, Color color)
+    {
+        string path = "Assets/Materials/" + name + ".mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat != null) return mat;
+
+        mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+        mat.SetFloat("_Surface", 1f);   // Transparent
+        mat.SetFloat("_Blend", 0f);     // Alpha
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetInt("_ZWrite", 0);
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         mat.SetColor("_BaseColor", color);
         AssetDatabase.CreateAsset(mat, path);
         return mat;

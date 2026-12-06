@@ -14,7 +14,7 @@ namespace TowerClimb
     public abstract class Boss : Enemy
     {
         [Header("그로기 (05 8.4, 초안)")]
-        public float groggyMax = 100f;
+        [Tooltip("플레이테스트: 패링으로 너무 빨리 차서 100 → 500 (5배)")] public float groggyMax = 500f;
         public float groggyCombo3 = 8f;
         public float groggyStrike = 25f;
         public float groggyParry = 35f;

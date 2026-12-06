@@ -157,6 +157,16 @@ namespace TowerClimb
             Die();
         }
 
+        /// <summary>
+        /// 맵에서 사라지거나(hidden) 다시 나타난다. 사라진 동안은 보이지 않고 콜라이더도 꺼져 맞지 않는다 (쌍검 기사).
+        /// </summary>
+        protected void SetHidden(bool hidden)
+        {
+            if (IsDead) return;
+            SetVisible(!hidden);
+            col.enabled = !hidden;
+        }
+
         /// <summary>CharacterController를 잠깐 꺼서 그 자리로 순간이동한다 (마법사).</summary>
         protected void TeleportTo(Vector3 position)
         {

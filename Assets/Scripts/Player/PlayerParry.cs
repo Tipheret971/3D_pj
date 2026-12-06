@@ -6,6 +6,7 @@ namespace TowerClimb
     /// 패링 (05_Combat 7.1, 03 4.3). 마우스 오른쪽을 누르면 판정 시간 동안 패링 자세를 취한다.
     /// 그 사이 적의 근접 공격·투사체가 닿으면 피해를 무효로 하고 적을 경직시킨다(Lv3은 반격 150%).
     /// 아무것도 막지 못하면 0.3초 동안 다른 행동을 못 하고, 재사용 대기 5초는 실패했을 때만 적용한다.
+    /// 정 후방 120° 안에서 온 공격은 패링할 수 없다(일반 피격). 바로 위에서 내려오는 공격은 막을 수 있다.
     /// </summary>
     public class PlayerParry : MonoBehaviour
     {
@@ -72,9 +73,24 @@ namespace TowerClimb
                            && (strike == null || !strike.IsBusy);
 
         /// <summary>PlayerHealth가 피해를 받기 직전에 부른다. 패링에 성공하면 true(피해 없음).</summary>
+        /// <summary>
+        /// 공격이 온 곳이 플레이어가 바라보는 방향(수평)의 정 후방 120° 안이면 true.
+        /// 수평으로 거의 같은 자리(바로 위에서 내려오는 공격)는 후방으로 치지 않는다.
+        /// </summary>
+        bool FromBehind(Vector3 source)
+        {
+            Vector3 to = source - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.5f * 0.5f) return false;
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            return Vector3.Angle(fwd, to) > 180f - AbilityRules.ParryRearBlindAngle * 0.5f;
+        }
+
         public bool TryParry(in DamageInfo info)
         {
             if (!IsActive || info.unparryable) return false;
+            if (FromBehind(info.sourcePosition)) return false;   // 등 뒤에서 온 공격은 막지 못한다 (패링 자세는 유지)
 
             windowOpen = false;
             activeUntil = -1f;

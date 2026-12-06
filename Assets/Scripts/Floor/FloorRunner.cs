@@ -20,6 +20,7 @@ namespace TowerClimb
         public Enemy berserkerPrefab;
         public Enemy magePrefab;
         public Boss golemPrefab;
+        public Boss knightPrefab;
         [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
@@ -200,7 +201,7 @@ namespace TowerClimb
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
-        Boss BossFor(int floor) => floor == 5 ? golemPrefab : null;
+        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : null;
 
         /// <summary>보스 층: 아레나를 지름 40 m로 넓히고 플레이어를 남쪽 끝 가까이 세운다 (04 4장)</summary>
         void PrepareBossArena()

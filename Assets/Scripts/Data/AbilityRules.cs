@@ -30,6 +30,7 @@ namespace TowerClimb
         public const float ParryCounterMultiplier = 1.5f;   // Lv3 성공 시 반격
         public const float ParryFailLockTime = 0.3f;
         public const float ParryFailCooldown = 5f;
+        public const float ParryRearBlindAngle = 120f;   // 정 후방 기준 이 각도(좌우 60°씩) 안에서 온 공격은 패링할 수 없다 (플레이테스트)
 
         // 일격 (03 4.3, 05 7.2)
         public static readonly float[] StrikeMultiplier = { 4f, 5.5f, 7f };

@@ -135,7 +135,7 @@ MonoBehaviour:
   baseMaxHp: 900
   baseAttackDamage: 20
   respawnDelay: 0
-  groggyMax: 100
+  groggyMax: 500
   groggyCombo3: 8
   groggyStrike: 25
   groggyParry: 35
