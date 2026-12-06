@@ -236,11 +236,13 @@ public static class PrototypeSceneBuilder
         inst.transform.localRotation = Quaternion.identity;
         inst.transform.localScale = Vector3.one;
 
+        // 키를 CharacterController 높이(로컬 2 m)에 맞춘다. RendererBounds는 월드 크기라 부모 배율(자폭체 0.8 등)로 나눠 로컬로 바꾼다
+        float s = go.transform.lossyScale.y;
         Bounds b = RendererBounds(inst);
-        float k = b.size.y > 0.01f ? CharacterHeight / b.size.y : 1f;
+        float k = b.size.y > 0.01f ? CharacterHeight * s / b.size.y : 1f;
         inst.transform.localScale = Vector3.one * k;
         b = RendererBounds(inst);
-        inst.transform.localPosition = new Vector3(0f, -CharacterHeight * 0.5f - (b.min.y - go.transform.position.y), 0f);
+        inst.transform.localPosition = new Vector3(0f, -CharacterHeight * 0.5f - (b.min.y - go.transform.position.y) / s, 0f);
         var skinMat = MakeCharacterMaterial(model);
         foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
         {

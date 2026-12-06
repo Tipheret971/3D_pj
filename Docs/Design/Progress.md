@@ -23,7 +23,9 @@
 | M4-3 | 공격 범위 증가·이중 도약·흡혈, 능력 분류 변경(액티브 3·패시브 6), 시선 방향 공격 판정, 2단 점프 공중 공격 재충전 | efe31d4 |
 | M5-1 | 자폭체, 엘리트 광전사·마법사, 엘리트 층 구성, 강공격 콤보 초기화 | 04c6892 |
 | M5-2 | 보스 공통(그로기 게이지·페이즈 전환·보스 HUD·40 m 아레나), 5층 문지기 골렘 | 7be7687 |
-| M5-3 | 10층 쌍검 기사, 보스 그로기 최대 500, 후방 패링 불가 | "Add floor 10 Twin-Blade Knight boss (M5-3)" 커밋 |
+| M5-3 | 10층 쌍검 기사, 보스 그로기 최대 500, 후방 패링 불가 | 76df9ac |
+| M6-1 | 돌격병 3D 모델·애니메이션(`EnemyAnimator`), Git LFS | a950834 |
+| M6-2 | 투척병·자폭체 3D 모델·애니메이션, 화살 투사체 | 1241a61 |
 
 ## 3. 남은 작업
 
@@ -52,9 +54,10 @@
 ### 3.4 M6 — 에셋 교체
 
 - **M6-1 돌격병 3D 모델 시범 (구현함, 플레이 확인)**: 세계관·잡몹 외형 콘셉트는 04 0.1(흑마법 탑, 언데드, 로우폴리 판타지). 돌격병 = 망가진 갑옷의 좀비 병사. VARCO 3D로 이미지 → 메시(8천 폴리곤, T포즈) → 리깅(humanoid) → 동작 6종(`standing_idle_1_looping`, `run`, `two_hand_attack` 중 내려치기 구간, `light_hit_forward`, `heavy_hit_back`, `hit_fall`). 빈손으로 내려치는 좀비다(칼 없음). 연결 방식은 05 12.6. 다음: 투척병·자폭체(M6-2).
-- **M6-2 투척병·자폭체 3D 모델 (구현함, 플레이 확인)**: 투척병 = 해골 궁수(활 쏘기 `shoot_bow`, 뒷걸음·옆걸음 클립 포함, 투사체는 화살). 자폭체 = 몸이 부푼 작은 좀비(좀비 달리기, 예고 때 몸을 떨며 1.3배로 부풀고 폭발하면 바로 사라짐). 연결 방식은 05 12.6. 플레이테스트 반영: 궁수가 움직일 때 대기 동작으로 미끄러지던 문제 → 걷기 클립의 앞뒤 서 있는 구간을 잘라 냄, 걷기 재생 속도 기준 2 m/s. 맞을 때 몸이 옆으로 돌아가던 문제 → 경직·사망 동작은 첫 자세로 방향을 맞춤. 다음: 플레이 확인 → 골렘(외형은 사용자에게 묻기) → 플레이어 1인칭 검.
+- **M6-2 투척병·자폭체 3D 모델 (구현함, 플레이 확인)**: 투척병 = 해골 궁수(활 쏘기 `shoot_bow`, 뒷걸음·옆걸음 클립 포함, 투사체는 화살). 자폭체 = 몸이 부푼 작은 좀비(좀비 달리기, 예고 때 몸을 떨며 1.3배로 부풀고 폭발하면 바로 사라짐). 연결 방식은 05 12.6. 플레이테스트 반영: 궁수가 움직일 때 대기 동작으로 미끄러지던 문제 → 걷기 클립의 앞뒤 서 있는 구간을 잘라 냄, 걷기 재생 속도 기준 2 m/s. 맞을 때 몸이 옆으로 돌아가던 문제 → 경직·사망 동작은 첫 자세로 방향을 맞춤. 다음: 골렘(외형은 사용자에게 묻기) → 플레이어 1인칭 검.
 - VARCO 3D 작업 메모: 생성물은 VARCO 3D 웹의 플로우에 남는다(돌격병은 고양이 예제 플로우 아래쪽). 다운로드는 `get_output_downloads`(FBX), 상대 경로 URL은 `https://3d.varco.ai` 기준. 비용은 이미지 생성 장당 약 50포인트(기본 모델), 메시 200포인트, 리깅·애니메이션 0. 포인트는 사용자가 필요할 때 충전하므로 필요한 만큼 써도 된다(사용자 2026-12-07). 플로우를 새로 만드는 도구는 커넥터에 없으므로 필요하면 사용자에게 만들어 달라고 한다.
 - 엘리트·보스 외형은 만들 때마다 사용자에게 묻는다(04 0.1).
+- **문서 점검 (2026-12-07)**: 코드와 기획서 대조. 코드 수정 2건 — 자폭체 모델이 2 m로 커져 0.8배 크기가 무시되던 문제(05 12.6), 마법사 순간이동이 끊기면 장판이 늦춰지던 문제(04 7.3). 나머지는 기획서를 실제 값에 맞춤: 결과 화면 Enter, 보스 근접 사거리, 일격·패링 경직·넉백, 투사체 패링 게이지, HUD 위치, 코드에만 있던 값(04 7.8, 05 12.7).
 - 플레이테스트 반영: 달리기 동작이 옆을 보고, 공격 준비 동작이 반대로 돌아가던 문제 → 매 프레임 골반 방향을 정면으로 고정(05 12.6). 돌려 베기는 잡몹에 번거로워 단순한 내려치기로 교체(사용자 의견).
 - **Git LFS:** FBX·PNG·JPG·TGA·PSD·EXR·GLB·OBJ·WAV·MP3·OGG는 LFS로 올린다(`.gitattributes`). FBX 하나가 약 10 MB(모델·텍스처가 동작 파일마다 들어 있음)라서다.
 - 프리미티브 도형을 VARCO 3D 모델로, 효과음·음악은 VARCO Sound로 교체. 패링 성공 문구는 모션·이펙트로 대체한다.
@@ -76,7 +79,8 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `Berserker`, `Mage`, `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `ThrownSword`, `Projectile`, `TestEnemy` |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `Berserker`, `Mage`, `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |
 | 저장 | `Assets/Scripts/Core/SaveManager.cs` (`save.json`은 `Application.persistentDataPath`) |

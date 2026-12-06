@@ -133,8 +133,9 @@ namespace TowerClimb
 
         protected override void OnInterrupted()
         {
+            // 끊긴 패턴만 재사용 대기의 절반을 기다린다. 순간이동은 대기 없이 다시 쓸 수 있다(04 7.3)
             if (action == Action.Fire) nextFire = Now + fireCooldown * 0.5f;
-            else nextCast = Now + castCooldown * 0.5f;
+            else if (action == Action.Cast) nextCast = Now + castCooldown * 0.5f;
             action = Action.None;
         }
 
