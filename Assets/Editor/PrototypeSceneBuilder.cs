@@ -109,7 +109,9 @@ public static class PrototypeSceneBuilder
         var mageMat = MakeMaterial("EliteMage", new Color(0.4f, 0.25f, 0.7f));
         var aoeMat = MakeMaterial("AoeZone", new Color(0.6f, 0.3f, 0.9f));
 
-        var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null, displayName: "돌격병");
+        var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null, displayName: "돌격병", model: "Charger",
+            // 공격 = VARCO two_hand_attack(32초) 중 양손을 머리 위로 들었다 앞으로 내려치는 4.1~4.7초 구간 (05 12.6)
+            attackStart: 4.1f, attackSearchEnd: 4.9f, attackFollowThrough: 0.35f);
         var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, projectileMat, displayName: "투척병");
         // 자폭체 (04 3.1, 05 6.3): HP 15, 폭발 20. 작게 만든다
         var bomberPrefab = MakeEnemyPrefab<Bomber>("Enemy_Bomber", bomberMat, 15, 20, null, scale: 0.8f, displayName: "자폭체");
@@ -155,7 +157,8 @@ public static class PrototypeSceneBuilder
     }
 
     static T MakeEnemyPrefab<T>(string name, Material mat, int hp, int damage, Material projectileMat,
-        EnemyKind kind = EnemyKind.Minion, float scale = 1f, string displayName = "") where T : Enemy
+        EnemyKind kind = EnemyKind.Minion, float scale = 1f, string displayName = "", string model = null,
+        float attackStart = 0f, float attackSearchEnd = -1f, float attackFollowThrough = 0.6f) where T : Enemy
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         go.name = name;
@@ -183,11 +186,185 @@ public static class PrototypeSceneBuilder
         enemy.kind = kind;
         enemy.displayName = displayName;
         if (enemy is Thrower thrower) thrower.projectileMaterial = projectileMat;
+        if (model != null) AttachCharacterModel(go, model, attackStart, attackSearchEnd, attackFollowThrough);
 
         string path = "Assets/Prefabs/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         Object.DestroyImmediate(go);
         return prefab.GetComponent<T>();
+    }
+
+    // ---- 3D 캐릭터 모델 (M6, 05 12.6) ----
+
+    const string CharacterRoot = "Assets/Art/Characters/";
+    const float CharacterHeight = 2f;   // CharacterController 높이에 맞춘다
+
+    /// <summary>
+    /// Assets/Art/Characters/{model}/{model}_Idle.fbx가 있으면 캡슐 대신 그 모델을 붙이고 EnemyAnimator에 클립을 넣는다.
+    /// 동작 파일: _Idle, _Run, _Attack, _HitLight, _HitStrong, _Death. 없으면 캡슐 그대로 둔다.
+    /// 모델 키는 CharacterController 높이(2 m)에 맞추고 발을 바닥에 둔다(캡슐 중심이 원점이라 y = -1).
+    /// </summary>
+    static void AttachCharacterModel(GameObject go, string model, float attackStart, float attackSearchEnd, float attackFollowThrough)
+    {
+        string dir = CharacterRoot + model + "/" + model;
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "_Idle.fbx");
+        if (source == null)
+        {
+            Debug.LogWarning("[PrototypeSceneBuilder] 모델 없음, 캡슐 사용: " + dir + "_Idle.fbx");
+            return;
+        }
+
+        // 캡슐 모양과 코를 없애고 모델만 보이게 한다
+        Object.DestroyImmediate(go.GetComponent<MeshRenderer>());
+        Object.DestroyImmediate(go.GetComponent<MeshFilter>());
+        var nose = go.transform.Find("Nose");
+        if (nose != null) Object.DestroyImmediate(nose.gameObject);
+
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = "Model";
+        inst.transform.SetParent(go.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = Quaternion.identity;
+        inst.transform.localScale = Vector3.one;
+
+        Bounds b = RendererBounds(inst);
+        float k = b.size.y > 0.01f ? CharacterHeight / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        inst.transform.localPosition = new Vector3(0f, -CharacterHeight * 0.5f - (b.min.y - go.transform.position.y), 0f);
+        var skinMat = MakeCharacterMaterial(model);
+        foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            smr.updateWhenOffscreen = true;
+            if (skinMat != null)
+            {
+                var ms = new Material[smr.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = skinMat;
+                smr.sharedMaterials = ms;
+            }
+        }
+
+        var animator = inst.GetComponent<Animator>();
+        if (animator == null) animator = inst.AddComponent<Animator>();
+        animator.runtimeAnimatorController = null;
+        animator.applyRootMotion = false;
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+        var anim = inst.AddComponent<EnemyAnimator>();
+        anim.idle = LoadClip(dir + "_Idle.fbx");
+        anim.move = LoadClip(dir + "_Run.fbx");
+        anim.attack = LoadClip(dir + "_Attack.fbx");
+        anim.hitLight = LoadClip(dir + "_HitLight.fbx");
+        anim.hitStrong = LoadClip(dir + "_HitStrong.fbx");
+        anim.death = LoadClip(dir + "_Death.fbx");
+        if (anim.attack != null)
+        {
+            // 공격 클립의 쓸 구간: attackStart부터 재생하고, 그 뒤 attackSearchEnd까지에서 손이 가장 빠른 순간을 타격으로 본다
+            anim.attackStartTime = Mathf.Clamp(attackStart, 0f, anim.attack.length);
+            float end = attackSearchEnd > attackStart ? Mathf.Min(attackSearchEnd, anim.attack.length) : anim.attack.length * 0.85f;
+            float from = attackSearchEnd > attackStart ? attackStart : anim.attack.length * 0.15f;
+            anim.attackHitTime = FindStrikeTime(inst, anim.attack, from, end);
+            anim.attackFollowThrough = attackFollowThrough;
+        }
+
+        // 몸 방향 고정용 기준: 대기 동작 첫 프레임의 골반 회전(모델 기준). 05 12.6
+        anim.hips = FindNamed(inst.transform, "Hips");
+        if (anim.hips != null && anim.idle != null)
+        {
+            anim.idle.SampleAnimation(inst, 0f);
+            anim.idleHipsRelative = Quaternion.Inverse(inst.transform.rotation) * anim.hips.rotation;
+        }
+        float YawOf(AnimationClip c, float t)
+        {
+            if (c == null || anim.hips == null) return 0f;
+            c.SampleAnimation(inst, t);
+            return EnemyAnimator.BodyYaw(inst.transform, anim.hips, anim.idleHipsRelative, out _);
+        }
+        float runYaw = anim.move != null ? YawOf(anim.move, anim.move.length * 0.5f) : 0f;
+        float atkStart = YawOf(anim.attack, anim.attackStartTime), atkHit = YawOf(anim.attack, anim.attackHitTime);
+        anim.idle?.SampleAnimation(inst, 0f);
+        Debug.Log($"[PrototypeSceneBuilder] 모델 연결: {model} 배율 {k:0.###}, 공격 구간 {anim.attackStartTime:0.00}~{anim.attackHitTime:0.00}s / {(anim.attack != null ? anim.attack.length : 0f):0.00}s, " +
+                  $"골반 방향(대기 대비) 달리기 {runYaw:0}° 공격 시작 {atkStart:0}° 타격 {atkHit:0}° — 게임에서는 매 프레임 이만큼 반대로 돌린다");
+    }
+
+    /// <summary>{model}_BaseColor.png(필수)와 {model}_Normal.png로 URP Lit 재질을 만든다. Materials/Char_{model}.mat</summary>
+    static Material MakeCharacterMaterial(string model)
+    {
+        string dir = CharacterRoot + model + "/" + model;
+        var baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "_BaseColor.png");
+        if (baseTex == null) return null;
+        var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "_Normal.png");
+        var mat = MakeMaterial("Char_" + model, Color.white);
+        mat.SetTexture("_BaseMap", baseTex);
+        mat.SetFloat("_Smoothness", 0.25f);
+        if (normal != null)
+        {
+            mat.SetTexture("_BumpMap", normal);
+            mat.EnableKeyword("_NORMALMAP");
+        }
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    static Transform FindNamed(Transform root, string name)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>())
+            if (t.name == name) return t;
+        return null;
+    }
+
+    static Bounds RendererBounds(GameObject root)
+    {
+        var rs = root.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) return new Bounds(root.transform.position, Vector3.zero);
+        Bounds b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        return b;
+    }
+
+    static AnimationClip LoadClip(string path)
+    {
+        foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
+            if (o is AnimationClip c && !c.name.StartsWith("__preview__")) return c;
+        if (File.Exists(path)) Debug.LogWarning("[PrototypeSceneBuilder] 클립 없음: " + path);
+        return null;
+    }
+
+    /// <summary>
+    /// 공격 클립에서 오른손(없으면 왼손)이 가장 빨리 움직이는 시점을 타격 시점으로 본다.
+    /// 클립 앞 15%와 뒤 15%는 빼고 찾는다.
+    /// </summary>
+    static float FindStrikeTime(GameObject inst, AnimationClip clip, float from, float to)
+    {
+        Transform hand = FindBone(inst.transform, "right", "hand") ?? FindBone(inst.transform, "r_", "hand")
+                      ?? FindBone(inst.transform, "hand", "r") ?? FindBone(inst.transform, "hand", "");
+        if (hand == null) return (from + to) * 0.5f;
+
+        const float step = 1f / 60f;
+        float best = (from + to) * 0.5f, bestSpeed = -1f;
+        clip.SampleAnimation(inst, from);
+        Vector3 prev = hand.position;
+        for (float t = from + step; t <= to; t += step)
+        {
+            clip.SampleAnimation(inst, t);
+            float speed = (hand.position - prev).magnitude;
+            prev = hand.position;
+            if (speed > bestSpeed) { bestSpeed = speed; best = t; }
+        }
+        clip.SampleAnimation(inst, 0f);
+        return best;
+    }
+
+    static Transform FindBone(Transform root, string a, string b)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>())
+        {
+            string n = t.name.ToLowerInvariant();
+            if (n.Contains(a) && n.Contains(b) && !n.Contains("index") && !n.Contains("thumb") && !n.Contains("middle")
+                && !n.Contains("ring") && !n.Contains("pinky") && !n.Contains("left") && !n.Contains("l_")) return t;
+        }
+        return null;
     }
 
     static void BuildArena()

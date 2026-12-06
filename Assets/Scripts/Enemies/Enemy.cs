@@ -45,12 +45,15 @@ namespace TowerClimb
         /// <summary>적의 행동용 시계. TimeScale을 반영해 흐른다. 종류별 행동의 타이머는 Time.time 대신 이것을 쓴다.</summary>
         protected float Now { get; private set; }
 
-        Renderer body;
         Renderer[] renderers;
+        Material[] tintMaterials;   // 예고 색을 입힐 재질(모든 렌더러의 재질 인스턴스)
+        string[] colorProperties;
+        Color[] baseColors;
         Collider col;
         CharacterController controller;
-        string colorProperty;
-        Color baseColor;
+        /// <summary>3D 모델이 붙은 적이면 애니메이션 재생기 (M6). 프리미티브 도형 적은 null.</summary>
+        protected EnemyAnimator Anim { get; private set; }
+        static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         Vector3 spawnPos;
 
         float frozenUntil, staggerUntil, flashUntil, attackFlashUntil, respawnAt, knockEnd, activeAt;
@@ -63,14 +66,23 @@ namespace TowerClimb
         protected virtual void Awake()
         {
             renderers = GetComponentsInChildren<Renderer>();
-            body = renderers[0];
             col = GetComponent<Collider>();
             controller = GetComponent<CharacterController>();
+            Anim = GetComponentInChildren<EnemyAnimator>();
             spawnPos = transform.position;
 
-            Material m = body.sharedMaterial;
-            colorProperty = m.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
-            baseColor = m.GetColor(colorProperty);
+            var mats = new System.Collections.Generic.List<Material>();
+            foreach (Renderer r in renderers) mats.AddRange(r.materials);
+            tintMaterials = mats.ToArray();
+            colorProperties = new string[tintMaterials.Length];
+            baseColors = new Color[tintMaterials.Length];
+            for (int i = 0; i < tintMaterials.Length; i++)
+            {
+                Material m = tintMaterials[i];
+                colorProperties[i] = m.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
+                baseColors[i] = m.HasProperty(colorProperties[i]) ? m.GetColor(colorProperties[i]) : Color.white;
+                if (m.HasProperty(EmissionId)) { m.EnableKeyword("_EMISSION"); m.SetColor(EmissionId, Color.black); }
+            }
             Hp = MaxHp;
         }
 
@@ -137,6 +149,7 @@ namespace TowerClimb
             if (Telegraphing)
             {
                 Telegraphing = false;
+                Anim?.OnInterrupted();
                 OnInterrupted();
             }
         }
@@ -197,6 +210,7 @@ namespace TowerClimb
             Telegraphing = true;
             telegraphDuration = Mathf.Max(0.01f, duration);
             telegraphElapsed = 0f;
+            Anim?.OnTelegraph(telegraphDuration);
         }
 
         /// <summary>예고 시간이 끝나면 true.</summary>
@@ -205,6 +219,7 @@ namespace TowerClimb
             telegraphElapsed += dt;
             if (telegraphElapsed < telegraphDuration) return false;
             Telegraphing = false;
+            Anim?.OnStrike();
             return true;
         }
 
@@ -277,8 +292,10 @@ namespace TowerClimb
             if (Telegraphing)
             {
                 Telegraphing = false;
+                Anim?.OnInterrupted();
                 OnInterrupted();
             }
+            Anim?.OnStagger(strong, stagger);
             OnStaggered(strong);
 
             if (kind == EnemyKind.Minion && info.knockbackDistance > 0f)
@@ -297,12 +314,15 @@ namespace TowerClimb
         {
             IsDead = true;
             Telegraphing = false;
-            SetVisible(false);
             col.enabled = false;
+            ResetTint();
+            // 3D 모델이 있으면 쓰러지는 동작을 보여 준 뒤 사라진다 (M6)
+            float deathTime = Anim != null ? Anim.OnDeath() : 0f;
+            if (deathTime <= 0f) SetVisible(false);
             Died?.Invoke(this);
 
-            if (respawnDelay > 0f) respawnAt = Time.time + respawnDelay;
-            else Destroy(gameObject, 0.1f);
+            if (respawnDelay > 0f) respawnAt = Time.time + Mathf.Max(respawnDelay, deathTime + 0.5f);
+            else Destroy(gameObject, deathTime > 0f ? deathTime + 0.5f : 0.1f);
         }
 
         void Respawn()
@@ -314,6 +334,7 @@ namespace TowerClimb
             col.enabled = true;
             staggerUntil = 0f;
             knockEnd = 0f;
+            Anim?.OnRespawn();
             OnRespawned();
         }
 
@@ -322,13 +343,30 @@ namespace TowerClimb
             foreach (Renderer r in renderers) r.enabled = visible;
         }
 
+        // 예고 중에는 몸 색을 예고 색으로 물들이고, 맞은 순간(흰색)·공격 순간(노랑)은 발광으로 번쩍인다.
+        // 텍스처를 입힌 3D 모델은 기본 색이 흰색이라 흰색으로 물들여도 보이지 않으므로 발광을 함께 쓴다.
         void UpdateColor()
         {
-            Color c = baseColor;
-            if (Telegraphing) c = telegraphInstant ? telegraphColor : Color.Lerp(baseColor, telegraphColor, telegraphElapsed / telegraphDuration);
-            if (Time.time < attackFlashUntil) c = Color.yellow;
-            if (Time.time < flashUntil) c = Color.white;
-            body.material.SetColor(colorProperty, c);
+            float t = Telegraphing ? (telegraphInstant ? 1f : telegraphElapsed / telegraphDuration) : 0f;
+            Color glow = Time.time < flashUntil ? new Color(0.6f, 0.6f, 0.6f)
+                       : Time.time < attackFlashUntil ? new Color(0.6f, 0.55f, 0f) : Color.black;
+            for (int i = 0; i < tintMaterials.Length; i++)
+            {
+                Color c = Color.Lerp(baseColors[i], telegraphColor, t);
+                if (Time.time < attackFlashUntil) c = Color.yellow;
+                if (Time.time < flashUntil) c = Color.white;
+                tintMaterials[i].SetColor(colorProperties[i], c);
+                tintMaterials[i].SetColor(EmissionId, glow);
+            }
+        }
+
+        void ResetTint()
+        {
+            for (int i = 0; i < tintMaterials.Length; i++)
+            {
+                tintMaterials[i].SetColor(colorProperties[i], baseColors[i]);
+                tintMaterials[i].SetColor(EmissionId, Color.black);
+            }
         }
 
         /// <summary>false면 머리 위 HP 바를 그리지 않는다 (보스는 화면 위 HUD에 그린다)</summary>

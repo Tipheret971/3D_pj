@@ -1,0 +1,145 @@
+using System.IO;
+using TowerClimb;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// <summary>
+/// 3D 모델이 붙은 적 프리팹을 동작별로 몇 장면씩 렌더링해 PNG로 저장한다(M6 확인용).
+/// 모델 폴더에 Candidates/*.fbx를 두면 후보 동작도 0.15초 간격으로 그리고, 손 궤적(모델 기준 높이·앞뒤)을
+/// {이름}_hands.txt로 남긴다. 긴 VARCO 클립에서 쓸 구간(내려치는 순간 등)을 고를 때 쓴다.
+/// 결과: 프로젝트 폴더/Library/CharacterPreview/*.png (Library는 git에 올라가지 않는다. Temp는 Unity가 종료할 때 지운다)
+/// 에디터: Tools > TowerClimb > Render Character Previews
+/// batchmode: -executeMethod CharacterPreview.RenderAll (-nographics 없이)
+/// </summary>
+public static class CharacterPreview
+{
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab" };
+
+    [MenuItem("Tools/TowerClimb/Render Character Previews")]
+    public static void RenderAll()
+    {
+        string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/CharacterPreview"));
+        Directory.CreateDirectory(outDir);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var lightGo = new GameObject("Light");
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.3f;
+        lightGo.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+        RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+
+        var camGo = new GameObject("Cam");
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.25f, 0.27f, 0.3f);
+        cam.fieldOfView = 35f;
+        var rt = new RenderTexture(512, 512, 24);
+        cam.targetTexture = rt;
+
+        foreach (string path in Prefabs)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) continue;
+            var go = Object.Instantiate(prefab);
+            go.transform.position = Vector3.zero;
+            go.transform.rotation = Quaternion.identity;
+            var anim = go.GetComponentInChildren<EnemyAnimator>();
+            if (anim == null) { Object.DestroyImmediate(go); continue; }
+            GameObject model = anim.gameObject;
+
+            void Shot(string label, AnimationClip clip, float t, float yaw)
+            {
+                if (clip == null) return;
+                // 게임과 같이 골반 방향을 정면으로 고정한다(대기·달리기·공격만)
+                model.transform.localRotation = Quaternion.identity;
+                clip.SampleAnimation(model, t);
+                if (anim.hips != null && (clip == anim.idle || clip == anim.move || clip == anim.attack))
+                {
+                    float y = EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok);
+                    if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
+                }
+                Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                cam.transform.position = new Vector3(0f, 0.2f, 0f) + dir * 4.5f + Vector3.up * 0.4f;
+                cam.transform.LookAt(new Vector3(0f, 0f, 0f));
+                // 편집 모드에서 SampleAnimation으로 뼈만 옮기면 스키닝이 갱신되지 않을 때가 있어 렌더마다 다시 계산하게 한다
+                foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.forceMatrixRecalculationPerRender = true;
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(outDir, $"{prefab.name}_{label}.png"), tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+            }
+
+            Shot("idle_front", anim.idle, 0f, 0f);
+            Shot("idle_side", anim.idle, 0f, 90f);
+            if (anim.attack != null)
+            {
+                float L = anim.attack.length, h = anim.attackHitTime;
+                Shot("attack_hit", anim.attack, h, 35f);
+                // 공격 클립 전체를 0.25초 간격으로
+                float s0 = anim.attackStartTime;
+                for (int i = 0; s0 + i * 0.1f <= Mathf.Min(L, h + 0.5f); i++) { float tt = s0 + i * 0.1f; Shot($"attack_t{tt:00.00}_a", anim.attack, tt, 0f); Shot($"attack_t{tt:00.00}_b", anim.attack, tt, 90f); }
+            }
+            if (anim.move != null) for (int i = 0; i < 4; i++) Shot($"run_{i}", anim.move, anim.move.length * i / 4f, 0f);
+            if (anim.hitLight != null) Shot("hitlight", anim.hitLight, anim.hitLight.length * 0.3f, 35f);
+            if (anim.hitStrong != null) Shot("hitstrong", anim.hitStrong, anim.hitStrong.length * 0.3f, 35f);
+            if (anim.death != null) Shot("death_end", anim.death, anim.death.length, 60f);
+            // 후보 동작: 프리팹과 같은 모델 폴더의 Candidates/*.fbx를 0.15초 간격으로(골반 방향 고정 적용)
+            string modelDir = AssetDatabase.GetAssetPath(anim.idle);
+            if (!string.IsNullOrEmpty(modelDir))
+            {
+                string candDir = Path.GetDirectoryName(modelDir).Replace(Path.DirectorySeparatorChar, '/') + "/Candidates";
+                if (AssetDatabase.IsValidFolder(candDir))
+                    foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { candDir }))
+                    {
+                        string fbx = AssetDatabase.GUIDToAssetPath(guid);
+                        AnimationClip c = null;
+                        foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(fbx))
+                            if (o is AnimationClip ac && !ac.name.StartsWith("__preview__")) c = ac;
+                        if (c == null) continue;
+                        string label = "cand_" + Path.GetFileNameWithoutExtension(fbx);
+                        for (int i = 0; i * 0.15f <= c.length; i++)
+                        {
+                            model.transform.localRotation = Quaternion.identity;
+                            float tt = i * 0.15f;
+                            c.SampleAnimation(model, tt);
+                            float y = anim.hips != null ? EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok2) : 0f;
+                            Shot($"{label}_{tt:00.00}_side", c, tt, 90f + y);
+                        }
+                        // 손 궤적(모델 기준 높이·앞뒤, m): 오른손/왼손
+                        Transform rh = null, lh = null;
+                        foreach (Transform tr in model.GetComponentsInChildren<Transform>())
+                        {
+                            if (tr.name == "RightHand") rh = tr;
+                            if (tr.name == "LeftHand") lh = tr;
+                        }
+                        var sb = new System.Text.StringBuilder();
+                        for (float tt = 0f; tt <= c.length; tt += 0.1f)
+                        {
+                            model.transform.localRotation = Quaternion.identity;
+                            c.SampleAnimation(model, tt);
+                            if (anim.hips != null)
+                            {
+                                float y2 = EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok3);
+                                if (ok3) model.transform.localRotation = Quaternion.Euler(0f, -y2, 0f);
+                            }
+                            Vector3 r = rh != null ? go.transform.InverseTransformPoint(rh.position) : Vector3.zero;
+                            Vector3 l = lh != null ? go.transform.InverseTransformPoint(lh.position) : Vector3.zero;
+                            sb.Append($"{tt:0.0}: R({r.y:0.00},{r.z:0.00}) L({l.y:0.00},{l.z:0.00})").AppendLine();
+                        }
+                        File.WriteAllText(Path.Combine(outDir, label + "_hands.txt"), sb.ToString());
+                        Debug.Log($"[CharacterPreview] 후보 {label}: {c.length:0.00}s");
+                    }
+            }
+
+            Debug.Log($"[CharacterPreview] {prefab.name}: attack {anim.attack?.length:0.00}s hit {anim.attackHitTime:0.00}s, run {anim.move?.length:0.00}s, death {anim.death?.length:0.00}s, hitL {anim.hitLight?.length:0.00}s, hitS {anim.hitStrong?.length:0.00}s");
+            Object.DestroyImmediate(go);
+        }
+        Debug.Log("[CharacterPreview] 저장: " + outDir);
+    }
+}

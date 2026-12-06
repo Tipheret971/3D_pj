@@ -1,11 +1,11 @@
 # 진행 현황 (구현 로드맵)
 
-> 갱신: 2026-12-06 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
+> 갱신: 2026-12-07 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
 > 기획 내용은 [README](README.md)의 문서들이 기준이고, 이 문서는 "어디까지 만들었고 무엇이 남았나"만 적는다.
 
 ## 1. 이어서 작업하는 방법
 
-1. 저장소를 받고 Unity 6000.6.10f1로 프로젝트를 연다. 씬이 없거나 깨졌으면 `Tools > TowerClimb > Build All Scenes`(batchmode: `-executeMethod PrototypeSceneBuilder.BuildAll`)로 다시 만든다. batchmode는 에디터를 닫고 실행해야 한다.
+1. Git LFS를 설치하고(`git lfs install`) 저장소를 받는다. 3D 모델·텍스처는 LFS에 있어서 LFS 없이 받으면 모델이 깨진다. Unity 6000.6.10f1로 프로젝트를 연다. 씬이 없거나 깨졌으면 `Tools > TowerClimb > Build All Scenes`(batchmode: `-executeMethod PrototypeSceneBuilder.BuildAll`)로 다시 만든다. batchmode는 에디터를 닫고 실행해야 한다.
 2. 플레이는 `Assets/Scenes/Prepare.unity`에서 시작한다. 준비화면 개발용 키: F9 재화 지급, F10·F11 도전 층 ±1, F12 저장 삭제.
 3. MCP(`varco_sound`)는 서버를 허용하고 `/mcp`로 로그인한다. VARCO 3D는 claude.ai 커넥터로 계정에 연결돼 있다. (M6에서 쓴다)
 4. 작업 규칙은 루트 `CLAUDE.md`를 따른다. 수치·규칙을 바꾸면 해당 기획서의 버전과 변경 이력을 올리고 같은 커밋에 넣는다.
@@ -51,6 +51,11 @@
 
 ### 3.4 M6 — 에셋 교체
 
+- **M6-1 돌격병 3D 모델 시범 (구현함, 플레이 확인 전)**: 세계관·잡몹 외형 콘셉트는 04 0.1(흑마법 탑, 언데드, 로우폴리 판타지). 돌격병 = 망가진 갑옷의 좀비 병사. VARCO 3D로 이미지 → 메시(8천 폴리곤, T포즈) → 리깅(humanoid) → 동작 6종(`standing_idle_1_looping`, `run`, `two_hand_attack` 중 내려치기 구간, `light_hit_forward`, `heavy_hit_back`, `hit_fall`). 빈손으로 내려치는 좀비다(칼 없음). 연결 방식은 05 12.6. 다음: 플레이 확인 → 골렘(외형은 사용자에게 묻기) → 플레이어 1인칭 검.
+- VARCO 3D 작업 메모: 생성물은 VARCO 3D 웹의 플로우에 남는다(돌격병은 고양이 예제 플로우 아래쪽). 다운로드는 `get_output_downloads`(FBX), 상대 경로 URL은 `https://3d.varco.ai` 기준. 비용은 이미지 생성 장당 약 50포인트(기본 모델), 메시 200포인트, 리깅·애니메이션 0. 포인트는 사용자가 필요할 때 충전하므로 필요한 만큼 써도 된다(사용자 2026-12-07). 플로우를 새로 만드는 도구는 커넥터에 없으므로 필요하면 사용자에게 만들어 달라고 한다.
+- 엘리트·보스 외형은 만들 때마다 사용자에게 묻는다(04 0.1).
+- 플레이테스트 반영: 달리기 동작이 옆을 보고, 공격 준비 동작이 반대로 돌아가던 문제 → 매 프레임 골반 방향을 정면으로 고정(05 12.6). 돌려 베기는 잡몹에 번거로워 단순한 내려치기로 교체(사용자 의견).
+- **Git LFS:** FBX·PNG·JPG·TGA·PSD·EXR·GLB·OBJ·WAV·MP3·OGG는 LFS로 올린다(`.gitattributes`). FBX 하나가 약 10 MB(모델·텍스처가 동작 파일마다 들어 있음)라서다.
 - 프리미티브 도형을 VARCO 3D 모델로, 효과음·음악은 VARCO Sound로 교체. 패링 성공 문구는 모션·이펙트로 대체한다.
 - 임시 IMGUI HUD·준비화면을 실제 UI로 교체(한글 글꼴 결정 포함).
 
