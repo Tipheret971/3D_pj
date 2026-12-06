@@ -13,6 +13,10 @@ namespace TowerClimb
         [Tooltip("05_Combat 8.3: 잡몹 최소 예고 0.4초")] public float telegraphTime = 0.6f;
         public float blastRadius = 3f;
         public float knockback = 3f;
+        [Tooltip("폭발 구체의 재질. 비우면 몸 재질을 쓴다")] public Material blastMaterial;
+        [Tooltip("3D 모델일 때 폭발 예고 동안 몸이 이 배율까지 부풀어 오른다")] public float swellScale = 1.3f;
+        Vector3 modelScale;
+        bool modelScaleSaved;
 
         protected override void Think(float dt)
         {
@@ -21,13 +25,27 @@ namespace TowerClimb
             if (Telegraphing)
             {
                 if (TickTelegraph(dt)) Explode();
+                else Swell(1f - TelegraphRemaining / Mathf.Max(0.01f, telegraphTime));
                 return;
             }
+            Swell(0f);
 
             FaceTarget(Player.position);
             if (FlatDistanceTo(Player.position) <= triggerRange) BeginTelegraph(telegraphTime);
             else MoveBy(transform.forward * (moveSpeed * dt));
         }
+
+        // 터지기 직전 몸이 부풀어 오르며 떨린다(3D 모델일 때)
+        void Swell(float t)
+        {
+            if (Anim == null) return;
+            Transform m = Anim.transform;
+            if (!modelScaleSaved) { modelScale = m.localScale; modelScaleSaved = true; }
+            float k = t <= 0f ? 1f : Mathf.Lerp(1f, swellScale, t) * (1f + 0.04f * Mathf.Sin(Time.time * 60f) * t);
+            m.localScale = modelScale * k;
+        }
+
+        protected override void OnInterrupted() => Swell(0f);
 
         void Explode()
         {
@@ -50,7 +68,7 @@ namespace TowerClimb
                     });
                 }
             }
-            Kill();
+            Kill(vanish: true);
         }
 
         void SpawnBlast()
@@ -61,7 +79,8 @@ namespace TowerClimb
             go.transform.position = transform.position;
             go.transform.localScale = Vector3.one * (blastRadius * 2f);
             var r = GetComponentInChildren<Renderer>();
-            if (r != null) go.GetComponent<Renderer>().sharedMaterial = r.sharedMaterial;
+            Material m = blastMaterial != null ? blastMaterial : r != null ? r.sharedMaterial : null;
+            if (m != null) go.GetComponent<Renderer>().sharedMaterial = m;
             Destroy(go, 0.15f);
         }
     }

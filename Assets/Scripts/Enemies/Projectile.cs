@@ -27,6 +27,7 @@ namespace TowerClimb
         {
             direction = dir.normalized;
             damage = dmg;
+            if (direction.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(direction);   // 화살처럼 긴 모양은 날아가는 방향을 본다
             Active.Add(this);
         }
 

@@ -15,6 +15,9 @@ namespace TowerClimb
     {
         public AnimationClip idle;
         public AnimationClip move;
+        [Tooltip("뒤로 물러날 때(없으면 move)")] public AnimationClip moveBack;
+        [Tooltip("왼쪽으로 게걸음(없으면 move)")] public AnimationClip moveLeft;
+        [Tooltip("오른쪽으로 게걸음(없으면 move)")] public AnimationClip moveRight;
         public AnimationClip attack;
         [Tooltip("attack 클립에서 재생을 시작하는 시점(초). 긴 클립의 일부 구간만 쓸 때")] public float attackStartTime = 0f;
         [Tooltip("attack 클립 안에서 타격이 들어가는 시점(초, 원래 속도 기준)")] public float attackHitTime = 0.5f;
@@ -23,12 +26,15 @@ namespace TowerClimb
         public AnimationClip hitStrong;
         public AnimationClip death;
         [Tooltip("move 클립이 원래 속도로 재생될 때의 이동 속도(m/s). 실제 속도에 맞춰 재생 속도를 바꾼다")] public float moveClipSpeed = 4.5f;
+        [Tooltip("moveBack/Left/Right 클립이 원래 속도로 재생될 때의 이동 속도(m/s). 걷기 동작이라 달리기보다 느리다")] public float moveDirClipSpeed = 2f;
         [Tooltip("이 속도(m/s)보다 빠르면 이동 클립")] public float moveThreshold = 0.3f;
         public float fadeTime = 0.12f;
         [Header("몸 방향 고정: VARCO 동작은 몸 전체가 옆으로 돌아가 있거나(달리기) 크게 도는(공격) 경우가 있어,")]
         [Header("매 프레임 골반(Hips)이 대기 동작과 같은 방향을 보도록 모델을 반대로 돌린다. 씬 빌더가 채운다")]
         public Transform hips;
         [Tooltip("대기 동작 첫 프레임에서 모델 기준 골반 회전")] public Quaternion idleHipsRelative = Quaternion.identity;
+        [Tooltip("공격 중에도 골반을 정면에 고정한다. 몸을 옆으로 틀고 쏘는 활 쏘기처럼 클립의 앞쪽을 겨누는 동작은 끈다")]
+        public bool attackLocksHips = true;
 
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
@@ -41,9 +47,11 @@ namespace TowerClimb
         bool dead;
         Vector3 lastPos;
         float speedSmoothed;
+        Vector3 localVelSmoothed;   // 적 기준(앞 = +z) 이동 방향
         Transform root;
         Quaternion baseRotation;
         float yaw;
+        bool captureYaw;      // 경직·사망 동작이 섞여 들어오면 그 동작의 첫 자세로 방향을 한 번 잡는다
 
         void Awake()
         {
@@ -73,7 +81,9 @@ namespace TowerClimb
             {
                 Vector3 d = root.position - lastPos;
                 d.y = 0f;
-                speedSmoothed = Mathf.Lerp(speedSmoothed, d.magnitude / dt, 1f - Mathf.Exp(-12f * dt));
+                float a = 1f - Mathf.Exp(-12f * dt);
+                speedSmoothed = Mathf.Lerp(speedSmoothed, d.magnitude / dt, a);
+                localVelSmoothed = Vector3.Lerp(localVelSmoothed, root.InverseTransformDirection(d / dt), a);
             }
             lastPos = root.position;
 
@@ -90,21 +100,51 @@ namespace TowerClimb
             if (dead || Time.time < lockUntil) return;
 
             bool moving = speedSmoothed > moveThreshold && move != null;
-            AnimationClip want = moving ? move : idle;
+            AnimationClip want = moving ? MoveClip() : idle;
             if (want != currentClip || !currentLoops) Play(want, true, 1f, fadeTime);
-            if (moving && moveClipSpeed > 0f)
-                current.SetSpeed(Mathf.Clamp(speedSmoothed / moveClipSpeed, 0.5f, 2f) * Enemy.TimeScale);
+            float clipSpeed = currentClip == move ? moveClipSpeed : moveDirClipSpeed;
+            if (moving && clipSpeed > 0f)
+                current.SetSpeed(Mathf.Clamp(speedSmoothed / clipSpeed, 0.5f, 2f) * Enemy.TimeScale);
             else if (hasCurrent)
                 current.SetSpeed(Enemy.TimeScale);
         }
 
+        // 이동 방향(적 기준)에 맞는 이동 동작. 앞 성분이 크면 move, 뒤면 moveBack, 옆이면 moveLeft/Right
+        AnimationClip MoveClip()
+        {
+            Vector3 v = localVelSmoothed;
+            AnimationClip c;
+            if (Mathf.Abs(v.x) > Mathf.Abs(v.z)) c = v.x < 0f ? moveLeft : moveRight;
+            else c = v.z < 0f ? moveBack : move;
+            if (c == null) c = move;
+            // 같은 축에서 방향이 바뀌는 순간 깜빡이지 않도록, 지금 이동 동작이면 우세 축이 확실할 때만 바꾼다
+            if (IsMoveClip(currentClip) && currentClip != c && Mathf.Abs(Mathf.Abs(v.x) - Mathf.Abs(v.z)) < 0.3f) return currentClip;
+            return c;
+        }
+
+        bool IsMoveClip(AnimationClip c) => c != null && (c == move || c == moveBack || c == moveLeft || c == moveRight);
+
         // 애니메이션이 뼈를 움직인 뒤(LateUpdate) 골반 방향을 보고 모델을 돌린다.
-        // 경직·사망 동작은 몸이 눕거나 크게 젖혀져 방향이 튀므로, 그 동안은 직전 각도를 그대로 둔다.
+        // 경직·사망 동작은 몸이 눕거나 크게 젖혀져 방향이 튀므로 매 프레임 고정하지 않는다.
+        // 대신 섞기가 끝난 첫 프레임(아직 서 있는 자세)에서 한 번만 방향을 잡고 끝까지 유지한다.
+        // 직전 각도를 그대로 쓰면 이동 동작의 보정 각도(투척병 약 86°)가 남아 옆으로 돌아간다(플레이테스트).
         void LateUpdate()
         {
             if (hips == null) return;
-            bool locks = currentClip == idle || currentClip == move || currentClip == attack;
-            if (locks)
+            if (captureYaw)
+            {
+                if (!hasPrevious)
+                {
+                    float hy = BodyYaw(transform, hips, idleHipsRelative, out bool ok);
+                    if (ok) yaw = -hy;
+                    captureYaw = false;
+                }
+                transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * baseRotation;
+                return;
+            }
+            bool locks = currentClip == idle || IsMoveClip(currentClip) || (currentClip == attack && attackLocksHips);
+            if (currentClip == attack && !attackLocksHips) yaw = Mathf.MoveTowardsAngle(yaw, 0f, 720f * Time.deltaTime);   // 클립 그대로(앞쪽을 겨눔)
+            else if (locks)
             {
                 float y = BodyYaw(transform, hips, idleHipsRelative, out bool valid);
                 if (valid) yaw = -y;
@@ -154,6 +194,7 @@ namespace TowerClimb
             AnimationClip clip = strong && hitStrong != null ? hitStrong : hitLight;
             if (clip == null) return;
             Play(clip, false, 1f, 0.04f);
+            captureYaw = true;
             lockUntil = Time.time + Mathf.Max(seconds, Mathf.Min(clip.length, seconds + 0.25f));
         }
 
@@ -163,6 +204,7 @@ namespace TowerClimb
             dead = true;
             if (death == null) return 0f;
             Play(death, false, 1f, 0.06f);
+            captureYaw = true;
             return death.length;
         }
 
@@ -176,6 +218,7 @@ namespace TowerClimb
         void Play(AnimationClip clip, bool loop, float speed, float fade)
         {
             if (clip == null) return;
+            captureYaw = false;
             if (hasPrevious) DropPrevious();
 
             if (hasCurrent)

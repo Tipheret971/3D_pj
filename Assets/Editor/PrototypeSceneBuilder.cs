@@ -112,9 +112,17 @@ public static class PrototypeSceneBuilder
         var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null, displayName: "돌격병", model: "Charger",
             // 공격 = VARCO two_hand_attack(32초) 중 양손을 머리 위로 들었다 앞으로 내려치는 4.1~4.7초 구간 (05 12.6)
             attackStart: 4.1f, attackSearchEnd: 4.9f, attackFollowThrough: 0.35f);
-        var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, projectileMat, displayName: "투척병");
+        // 투척병 = 해골 궁수(04 0.1). 투사체는 화살 모양(뼈 색)
+        var arrowMat = MakeMaterial("Arrow", new Color(0.85f, 0.78f, 0.6f));
+        var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, arrowMat, displayName: "투척병", model: "Thrower",
+            // 공격 = shoot_bow(5.1초) 중 활을 들어 당기는 0.5초부터 시위를 놓는 순간(약 1.55초)까지. 몸을 틀고 쏘므로 골반 고정은 끈다
+            attackStart: 0.5f, attackSearchEnd: 1.7f, attackFollowThrough: 0.4f, attackLocksHips: false);
         // 자폭체 (04 3.1, 05 6.3): HP 15, 폭발 20. 작게 만든다
-        var bomberPrefab = MakeEnemyPrefab<Bomber>("Enemy_Bomber", bomberMat, 15, 20, null, scale: 0.8f, displayName: "자폭체");
+        var bomberPrefab = MakeEnemyPrefab<Bomber>("Enemy_Bomber", bomberMat, 15, 20, null, scale: 0.8f, displayName: "자폭체", model: "Bomber",
+            // 공격(폭발 예고) = hit_body_shake(6.4초) 중 팔을 들며 몸을 떠는 0.5~1.3초. 코드가 몸을 부풀린다. 터지면 바로 사라지므로 여운 없음
+            attackStart: 0.5f, attackSearchEnd: 1.3f, attackFollowThrough: 0f);
+        bomberPrefab.blastMaterial = bomberMat;   // 폭발 구체는 예전 몸 색(노랑)
+        PrefabUtility.SavePrefabAsset(bomberPrefab.gameObject);
         // 엘리트 (04 3.2, 05 6.3): 잡몹 기본 HP의 9배, 공격력 12~15
         var berserkerPrefab = MakeEnemyPrefab<Berserker>("Elite_Berserker", berserkerMat, 270, 14, null, EnemyKind.Elite, 1.3f, "광전사");
         var magePrefab = MakeEnemyPrefab<Mage>("Elite_Mage", mageMat, 180, 12, null, EnemyKind.Elite, 1.3f, "마법사");
@@ -158,7 +166,7 @@ public static class PrototypeSceneBuilder
 
     static T MakeEnemyPrefab<T>(string name, Material mat, int hp, int damage, Material projectileMat,
         EnemyKind kind = EnemyKind.Minion, float scale = 1f, string displayName = "", string model = null,
-        float attackStart = 0f, float attackSearchEnd = -1f, float attackFollowThrough = 0.6f) where T : Enemy
+        float attackStart = 0f, float attackSearchEnd = -1f, float attackFollowThrough = 0.6f, bool attackLocksHips = true) where T : Enemy
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         go.name = name;
@@ -186,7 +194,7 @@ public static class PrototypeSceneBuilder
         enemy.kind = kind;
         enemy.displayName = displayName;
         if (enemy is Thrower thrower) thrower.projectileMaterial = projectileMat;
-        if (model != null) AttachCharacterModel(go, model, attackStart, attackSearchEnd, attackFollowThrough);
+        if (model != null) AttachCharacterModel(go, model, attackStart, attackSearchEnd, attackFollowThrough, attackLocksHips);
 
         string path = "Assets/Prefabs/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -201,10 +209,10 @@ public static class PrototypeSceneBuilder
 
     /// <summary>
     /// Assets/Art/Characters/{model}/{model}_Idle.fbx가 있으면 캡슐 대신 그 모델을 붙이고 EnemyAnimator에 클립을 넣는다.
-    /// 동작 파일: _Idle, _Run, _Attack, _HitLight, _HitStrong, _Death. 없으면 캡슐 그대로 둔다.
+    /// 동작 파일: _Idle, _Run, _Attack, _HitLight, _HitStrong, _Death, (선택) _Back·_Left·_Right(뒷걸음·게걸음). 없으면 캡슐 그대로 둔다.
     /// 모델 키는 CharacterController 높이(2 m)에 맞추고 발을 바닥에 둔다(캡슐 중심이 원점이라 y = -1).
     /// </summary>
-    static void AttachCharacterModel(GameObject go, string model, float attackStart, float attackSearchEnd, float attackFollowThrough)
+    static void AttachCharacterModel(GameObject go, string model, float attackStart, float attackSearchEnd, float attackFollowThrough, bool attackLocksHips)
     {
         string dir = CharacterRoot + model + "/" + model;
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "_Idle.fbx");
@@ -254,6 +262,9 @@ public static class PrototypeSceneBuilder
         var anim = inst.AddComponent<EnemyAnimator>();
         anim.idle = LoadClip(dir + "_Idle.fbx");
         anim.move = LoadClip(dir + "_Run.fbx");
+        anim.moveBack = LoadClip(dir + "_Back.fbx");
+        anim.moveLeft = LoadClip(dir + "_Left.fbx");
+        anim.moveRight = LoadClip(dir + "_Right.fbx");
         anim.attack = LoadClip(dir + "_Attack.fbx");
         anim.hitLight = LoadClip(dir + "_HitLight.fbx");
         anim.hitStrong = LoadClip(dir + "_HitStrong.fbx");
@@ -266,6 +277,7 @@ public static class PrototypeSceneBuilder
             float from = attackSearchEnd > attackStart ? attackStart : anim.attack.length * 0.15f;
             anim.attackHitTime = FindStrikeTime(inst, anim.attack, from, end);
             anim.attackFollowThrough = attackFollowThrough;
+            anim.attackLocksHips = attackLocksHips;
         }
 
         // 몸 방향 고정용 기준: 대기 동작 첫 프레임의 골반 회전(모델 기준). 05 12.6

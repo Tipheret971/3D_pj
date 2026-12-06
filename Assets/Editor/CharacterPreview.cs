@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public static class CharacterPreview
 {
-    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab" };
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab" };
 
     [MenuItem("Tools/TowerClimb/Render Character Previews")]
     public static void RenderAll()
@@ -55,9 +55,17 @@ public static class CharacterPreview
                 // 게임과 같이 골반 방향을 정면으로 고정한다(대기·달리기·공격만)
                 model.transform.localRotation = Quaternion.identity;
                 clip.SampleAnimation(model, t);
-                if (anim.hips != null && (clip == anim.idle || clip == anim.move || clip == anim.attack))
+                if (anim.hips != null && (clip == anim.idle || clip == anim.move || clip == anim.moveBack || clip == anim.moveLeft || clip == anim.moveRight || (clip == anim.attack && anim.attackLocksHips)))
                 {
                     float y = EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok);
+                    if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
+                }
+                else if (anim.hips != null && (clip == anim.hitLight || clip == anim.hitStrong || clip == anim.death))
+                {
+                    // 게임과 같이 경직·사망 동작은 첫 자세의 골반 방향으로 한 번 잡고 유지한다
+                    clip.SampleAnimation(model, 0f);
+                    float y = EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok);
+                    clip.SampleAnimation(model, t);
                     if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
                 }
                 Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
@@ -86,8 +94,13 @@ public static class CharacterPreview
                 for (int i = 0; s0 + i * 0.1f <= Mathf.Min(L, h + 0.5f); i++) { float tt = s0 + i * 0.1f; Shot($"attack_t{tt:00.00}_a", anim.attack, tt, 0f); Shot($"attack_t{tt:00.00}_b", anim.attack, tt, 90f); }
             }
             if (anim.move != null) for (int i = 0; i < 4; i++) Shot($"run_{i}", anim.move, anim.move.length * i / 4f, 0f);
+            if (anim.moveBack != null) for (int i = 0; i < 4; i++) Shot($"back_{i}", anim.moveBack, anim.moveBack.length * i / 4f, 0f);
+            if (anim.moveLeft != null) for (int i = 0; i < 4; i++) Shot($"left_{i}", anim.moveLeft, anim.moveLeft.length * i / 4f, 0f);
+            if (anim.moveRight != null) for (int i = 0; i < 4; i++) Shot($"right_{i}", anim.moveRight, anim.moveRight.length * i / 4f, 0f);
             if (anim.hitLight != null) Shot("hitlight", anim.hitLight, anim.hitLight.length * 0.3f, 35f);
             if (anim.hitStrong != null) Shot("hitstrong", anim.hitStrong, anim.hitStrong.length * 0.3f, 35f);
+            if (anim.hitLight != null) Shot("hitlight_front", anim.hitLight, anim.hitLight.length * 0.3f, 0f);
+            if (anim.hitStrong != null) Shot("hitstrong_front", anim.hitStrong, anim.hitStrong.length * 0.3f, 0f);
             if (anim.death != null) Shot("death_end", anim.death, anim.death.length, 60f);
             // 후보 동작: 프리팹과 같은 모델 폴더의 Candidates/*.fbx를 0.15초 간격으로(골반 방향 고정 적용)
             string modelDir = AssetDatabase.GetAssetPath(anim.idle);
@@ -137,7 +150,7 @@ public static class CharacterPreview
                     }
             }
 
-            Debug.Log($"[CharacterPreview] {prefab.name}: attack {anim.attack?.length:0.00}s hit {anim.attackHitTime:0.00}s, run {anim.move?.length:0.00}s, death {anim.death?.length:0.00}s, hitL {anim.hitLight?.length:0.00}s, hitS {anim.hitStrong?.length:0.00}s");
+            Debug.Log($"[CharacterPreview] {prefab.name}: attack {anim.attack?.length:0.00}s hit {anim.attackHitTime:0.00}s, run {anim.move?.length:0.00}s, back {(anim.moveBack != null ? anim.moveBack.length : 0f):0.00}s, left {(anim.moveLeft != null ? anim.moveLeft.length : 0f):0.00}s, right {(anim.moveRight != null ? anim.moveRight.length : 0f):0.00}s, death {anim.death?.length:0.00}s, hitL {anim.hitLight?.length:0.00}s, hitS {anim.hitStrong?.length:0.00}s");
             Object.DestroyImmediate(go);
         }
         Debug.Log("[CharacterPreview] 저장: " + outDir);

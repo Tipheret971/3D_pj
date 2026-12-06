@@ -162,12 +162,12 @@ namespace TowerClimb
         /// <summary>경직에 걸렸을 때 부른다. strong이면 일격·패링에 의한 경직이다.</summary>
         protected virtual void OnStaggered(bool strong) { }
 
-        /// <summary>스스로 사라진다(자폭체의 폭발). 처치로 친다.</summary>
-        protected void Kill()
+        /// <summary>스스로 사라진다(자폭체의 폭발). 처치로 친다. vanish면 쓰러지는 동작 없이 바로 사라진다.</summary>
+        protected void Kill(bool vanish = false)
         {
             if (IsDead) return;
             Hp = 0;
-            Die();
+            Die(vanish);
         }
 
         /// <summary>
@@ -310,14 +310,14 @@ namespace TowerClimb
             }
         }
 
-        void Die()
+        void Die(bool vanish = false)
         {
             IsDead = true;
             Telegraphing = false;
             col.enabled = false;
             ResetTint();
             // 3D 모델이 있으면 쓰러지는 동작을 보여 준 뒤 사라진다 (M6)
-            float deathTime = Anim != null ? Anim.OnDeath() : 0f;
+            float deathTime = Anim != null && !vanish ? Anim.OnDeath() : 0f;
             if (deathTime <= 0f) SetVisible(false);
             Died?.Invoke(this);
 

@@ -166,6 +166,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.EnemyAnimator
   idle: {fileID: 1827226128182048838, guid: 6a3fc466196dcb545b777dfa8d97ff8b, type: 3}
   move: {fileID: 1827226128182048838, guid: f66168ed95b983848a3a50902912fe1e, type: 3}
+  moveBack: {fileID: 0}
+  moveLeft: {fileID: 0}
+  moveRight: {fileID: 0}
   attack: {fileID: 1827226128182048838, guid: 1a1a50eaa72b0e04db3ba43787c55148, type: 3}
   attackStartTime: 4.1
   attackHitTime: 4.6000066
@@ -174,10 +177,12 @@ MonoBehaviour:
   hitStrong: {fileID: 1827226128182048838, guid: 56f1e2c51c20b8e4abd3861f9b294325, type: 3}
   death: {fileID: 1827226128182048838, guid: 82d25dd0d221e9b4682ebd4d75399096, type: 3}
   moveClipSpeed: 4.5
+  moveDirClipSpeed: 2
   moveThreshold: 0.3
   fadeTime: 0.12
   hips: {fileID: 7625856366137991485}
   idleHipsRelative: {x: -0.7195829, y: 0.0057924213, z: 0.013982712, w: 0.69424176}
+  attackLocksHips: 1
 --- !u!1 &2923999865111770932
 GameObject:
   m_ObjectHideFlags: 0

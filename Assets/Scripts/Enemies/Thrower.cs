@@ -71,13 +71,15 @@ namespace TowerClimb
             Vector3 muzzle = transform.position + Vector3.up * 0.4f + transform.forward * 0.8f;
             Vector3 aim = Player.position + Vector3.up * 1.2f;
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Projectile";
-            Destroy(go.GetComponent<Collider>());
+            // 해골 궁수의 화살(M6, 04 0.1): 길쭉한 막대. 판정은 예전 구슬과 같다(Projectile.radius 0.2)
+            var go = new GameObject("Arrow");
             go.transform.position = muzzle;
-            go.transform.localScale = Vector3.one * 0.35f;
-            if (projectileMaterial != null) go.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
-
+            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shaft.name = "Shaft";
+            Destroy(shaft.GetComponent<Collider>());
+            shaft.transform.SetParent(go.transform, false);
+            shaft.transform.localScale = new Vector3(0.07f, 0.07f, 0.9f);
+            if (projectileMaterial != null) shaft.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
             var p = go.AddComponent<Projectile>();
             p.speed = projectileSpeed;
             p.Launch(aim - muzzle, AttackDamage);

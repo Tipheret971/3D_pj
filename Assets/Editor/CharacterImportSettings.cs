@@ -1,14 +1,25 @@
 using UnityEditor;
+using UnityEngine;
 
 /// <summary>
 /// Assets/Art/Characters 아래 VARCO 3D FBX의 임포트 설정(M6).
 /// 파일 하나에 모델과 애니메이션 하나가 들어 있다(VARCO Animate 결과). 이름 규칙: {적}_{동작}.fbx, 예: Charger_Idle.fbx.
 /// 같은 리그라 Generic으로 가져와도 뼈 경로가 같아 다른 파일의 클립을 그대로 틀 수 있다.
-/// 이름에 Idle·Run·Walk가 들어간 클립은 반복 재생한다. 위치 이동은 코드가 하므로 루트 모션은 쓰지 않는다.
+/// 이름이 _Idle·_Run·_Walk·_Back·_Left·_Right로 끝나는 클립은 반복 재생한다. 위치 이동은 코드가 하므로 루트 모션은 쓰지 않는다.
 /// </summary>
 public class CharacterImportSettings : AssetPostprocessor
 {
     const string Root = "Assets/Art/Characters/";
+    const float Fps = 30f;   // VARCO FBX 프레임 속도
+
+    // 반복 클립 중 앞뒤에 서 있는 구간이 있는 것(서 있다 → 걷기 → 멈춤)은 걷는 구간만 잘라 쓴다(초, 원본 기준).
+    // 시작과 끝의 발 자세가 같아지도록 걸음 주기 단위로 골랐다(05 12.6). 파일 이름 → (시작, 끝)
+    static readonly System.Collections.Generic.Dictionary<string, (float start, float end)> LoopRanges = new()
+    {
+        { "Thrower_Back", (1.1f, 3.9f) },
+        { "Thrower_Left", (1.1f, 2.55f) },
+        { "Thrower_Right", (1.9f, 4.0f) },
+    };
 
     void OnPreprocessModel()
     {
@@ -34,12 +45,19 @@ public class CharacterImportSettings : AssetPostprocessor
         if (!assetPath.StartsWith(Root)) return;
         var importer = (ModelImporter)assetImporter;
         string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-        bool loop = file.EndsWith("_Idle") || file.EndsWith("_Run") || file.EndsWith("_Walk");
+        bool loop = file.EndsWith("_Idle") || file.EndsWith("_Run") || file.EndsWith("_Walk")
+                 || file.EndsWith("_Back") || file.EndsWith("_Left") || file.EndsWith("_Right");
 
         ModelImporterClipAnimation[] clips = importer.clipAnimations;
         if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+        bool trim = LoopRanges.TryGetValue(file, out var range);
         foreach (var c in clips)
         {
+            if (trim)
+            {
+                c.firstFrame = Mathf.Round(range.start * Fps);
+                c.lastFrame = Mathf.Round(range.end * Fps);
+            }
             c.loopTime = loop;
             c.loopPose = false;
             c.lockRootRotation = true;
