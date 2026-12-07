@@ -162,7 +162,7 @@ MonoBehaviour:
   arrowRecover: 0.5
   meteorCooldown: 10
   meteorCast: 0.5
-  meteorRadius: 7.5
+  meteorRadius: 9
   meteorDelay: 2
   meteorDamageMultiplier: 2
   meteorHitHeight: 6
@@ -180,9 +180,9 @@ MonoBehaviour:
   waveCooldown: 12
   waveTelegraph: 0.8
   waveCount: 3
-  waveCountPhase2: 5
+  waveCountPhase2: 6
   waveInterval: 0.8
-  waveIntervalPhase2: 0.5
+  waveIntervalPhase2: 0.65
   waveSpeed: 8
   waveThickness: 0.8
   waveHitHeight: 0.6

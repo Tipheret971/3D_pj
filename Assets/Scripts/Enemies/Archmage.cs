@@ -5,7 +5,7 @@ namespace TowerClimb
     /// <summary>
     /// 25층 보스 마법사 (04 8.3, 7.12). HP 35% 미만에서 2페이즈.
     /// - 마법 화살: 정면 부채꼴 화살. 패링할 수 있다(투사체라 그로기 게이지 없음).
-    /// - 메테오: 플레이어 위치에 지름 15 m 메테오. 2페이즈는 작은 메테오 여러 개가 함께 떨어진다. 회피·패링 불가.
+    /// - 메테오: 플레이어 위치에 지름 18 m 메테오. 2페이즈는 작은 메테오 여러 개가 함께 떨어진다. 회피·패링 불가.
     /// - 배리어: 5초 동안 피해를 받지 않는다. 일격을 맞히면 깨진다. 깨지 못하면 1페이즈는 그동안 받은 피해만큼 회복,
     ///   2페이즈는 맵 전체 폭발(회피·패링 불가). 배리어 동안은 다른 패턴을 쓰지 않는다(B15).
     /// - 파동: 발밑에서 퍼지는 고리. 점프로 넘는다. 회피·패링 불가.
@@ -37,7 +37,7 @@ namespace TowerClimb
         [Header("메테오")]
         public float meteorCooldown = 10f;
         [Tooltip("시전 예고(붉게, 패링 불가)")] public float meteorCast = 0.5f;
-        [Tooltip("사용자 결정: 지름 15 m")] public float meteorRadius = 7.5f;
+        [Tooltip("사용자 결정: 지름 15 m → 18 m(플레이테스트)")] public float meteorRadius = 9f;
         public float meteorDelay = 2f;
         public float meteorDamageMultiplier = 2f;
         [Tooltip("바닥에서 이 높이 아래면 맞는다(점프로 못 피함)")] public float meteorHitHeight = 6f;
@@ -59,9 +59,9 @@ namespace TowerClimb
         public float waveCooldown = 12f;
         public float waveTelegraph = 0.8f;
         public int waveCount = 3;
-        public int waveCountPhase2 = 5;
+        [Tooltip("플레이테스트: 5 → 6")] public int waveCountPhase2 = 6;
         public float waveInterval = 0.8f;
-        public float waveIntervalPhase2 = 0.5f;
+        [Tooltip("플레이테스트: 0.5 → 0.65초 (고리 간격 4 m → 약 5.2 m)")] public float waveIntervalPhase2 = 0.65f;
         public float waveSpeed = 8f;
         public float waveThickness = 0.8f;
         [Tooltip("발이 바닥에서 이 높이 아래면 맞는다(점프로 넘음)")] public float waveHitHeight = 0.6f;
