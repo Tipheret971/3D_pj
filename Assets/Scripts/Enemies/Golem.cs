@@ -10,6 +10,8 @@ namespace TowerClimb
     ///   대시 무적으로도 피할 수 없고, 터질 때 점프 최대 높이보다 높이 떠 있어야(2단 점프) 피한다.
     ///   2페이즈에서는 내려찍은 1초 뒤 바닥이 한 번 더 터진다.
     /// 펀치 범위 안에서는 펀치와 돌 던지기를 무작위로 고른다. 내려찍기는 재사용 대기가 끝나면 가장 먼저 쓴다.
+    /// 30층 골렘(re)은 같은 클래스에 강화 옵션을 켠 프리팹이다(04 8.4, 7.13): 펀치 2연타, 폭발하는 흑마법 돌,
+    /// 내려찍기 1페이즈 2회·2페이즈 3회, 흑마법 사슬(맞으면 끌려와 속박 + 펀치 2연타), 2페이즈 어둠의 균열.
     /// </summary>
     public class Golem : Boss
     {
@@ -47,11 +49,51 @@ namespace TowerClimb
         [Tooltip("2페이즈: 내려찍은 뒤 바닥이 다시 터지기까지")] public float secondBurstDelay = 1f;
         public float slamRecover = 1.2f;
         [Tooltip("점프 최대 높이보다 이만큼 높이 떠 있어야 피한다")] public float slamHeightMargin = 0.3f;
+        [Tooltip("1페이즈 내려찍기 폭발 횟수 (30층 골렘(re)은 2)")] public int slamBurstsPhase1 = 1;
+        [Tooltip("2페이즈 내려찍기 폭발 횟수 (30층 골렘(re)은 3). 폭발 사이 간격은 secondBurstDelay")] public int slamBurstsPhase2 = 2;
 
-        enum State { Idle, PunchWindup, ThrowWindup, SlamWindup, SlamAfter, Recover }
+        // ---- 30층 골렘(re) 흑마법 강화 (04 8.4, 7.13). 5층 골렘은 모두 꺼 둔다 ----
+        [Header("30층 강화: 펀치 2연타")]
+        [Tooltip("1이면 단발, 2면 좌우 2연타")] public int punchHits = 1;
+        [Tooltip("두 번째 펀치의 예고(주황, 패링 가능)")] public float punchSecondDelay = 0.4f;
+
+        [Header("30층 강화: 흑마법 돌")]
+        [Tooltip("0보다 크면 돌이 땅·벽에 닿을 때 이 반지름으로 폭발한다")] public float rockBlastRadius = 0f;
+        public float rockBlastDamageMultiplier = 0.8f;
+        public Material darkMaterial;
+
+        [Header("30층 강화: 흑마법 사슬")]
+        public bool chainEnabled;
+        public float chainTelegraph = 0.8f;
+        public float chainSpeed = 25f;
+        public float chainMaxDistance = 20f;
+        public float chainCooldown = 9f;
+        [Tooltip("싸움 시작 뒤 첫 사슬까지")] public float chainFirstDelay = 4f;
+        public float chainDamageMultiplier = 0.4f;
+        [Tooltip("사슬에 맞은 플레이어가 끌려오는 데 걸리는 시간")] public float chainPullTime = 0.3f;
+        public float chainRootTime = 1f;
+        [Tooltip("끌려온 뒤 바로 이어지는 펀치 2연타의 첫 예고")] public float chainPunchTelegraph = 0.6f;
+
+        [Header("30층 강화: 어둠의 균열 (2페이즈)")]
+        public bool riftEnabled;
+        public float riftTelegraph = 0.8f;
+        public int riftCount = 3;
+        public float riftRadius = 4f;
+        public float riftLifetime = 12f;
+        public float riftTick = 0.5f;
+        public float riftDamageMultiplier = 0.15f;
+        public float riftCooldown = 16f;
+        [Tooltip("균열을 놓는 아레나 중심 반지름")] public float riftSpread = 15f;
+
+        enum State { Idle, PunchWindup, PunchSecond, ThrowWindup, SlamWindup, SlamAfter, ChainWindup, ChainFly, RiftWindup, Recover }
 
         State state;
         float idleUntil, recoverUntil, slamReadyAt, secondBurstAt;
+        int burstsLeft;
+        float chainReadyAt, riftReadyAt;
+        Vector3 chainDir, chainHead;
+        float chainTraveled;
+        LineRenderer chainLine;
         GameObject slamIndicator;
         Renderer slamIndicatorRenderer;
 
@@ -66,6 +108,7 @@ namespace TowerClimb
             base.Start();
             idleUntil = Now + 1f;
             slamReadyAt = Now + slamFirstDelay;
+            chainReadyAt = Now + chainFirstDelay;
         }
 
         protected override void Think(float dt)
@@ -92,7 +135,37 @@ namespace TowerClimb
                     if (TickTelegraph(dt))
                     {
                         Punch();
+                        if (punchHits >= 2)
+                        {
+                            // 좌우 2연타: 두 번째는 0.4초 뒤. 그동안 플레이어 쪽으로 다시 돌아선다
+                            FaceTarget(Player.position);
+                            state = State.PunchSecond;
+                            BeginTelegraph(punchSecondDelay, NormalTelegraph);
+                        }
+                        else EnterRecover(punchRecover);
+                    }
+                    break;
+
+                case State.PunchSecond:
+                    if (TickTelegraph(dt))
+                    {
+                        Punch();
                         EnterRecover(punchRecover);
+                    }
+                    break;
+
+                case State.ChainWindup:
+                    if (TelegraphRemaining > 0.2f) FaceTarget(Player.position);
+                    if (TickTelegraph(dt)) LaunchChain();
+                    break;
+
+                case State.ChainFly: UpdateChain(dt); break;
+
+                case State.RiftWindup:
+                    if (TickTelegraph(dt))
+                    {
+                        PlaceRifts();
+                        EnterRecover(slamRecover);
                     }
                     break;
 
@@ -110,7 +183,8 @@ namespace TowerClimb
                     {
                         SlamBurst();
                         slamReadyAt = Now + slamCooldown;
-                        if (Phase >= 2)
+                        burstsLeft = (Phase >= 2 ? slamBurstsPhase2 : slamBurstsPhase1) - 1;
+                        if (burstsLeft > 0)
                         {
                             state = State.SlamAfter;
                             secondBurstAt = Now + secondBurstDelay;
@@ -128,6 +202,7 @@ namespace TowerClimb
                     if (Now >= secondBurstAt)
                     {
                         SlamBurst();
+                        if (--burstsLeft > 0) { secondBurstAt = Now + secondBurstDelay; break; }
                         HideIndicator();
                         EnterRecover(slamRecover);
                     }
@@ -150,6 +225,22 @@ namespace TowerClimb
                 state = State.SlamWindup;
                 BeginTelegraph(slamTelegraph, UnparryableTelegraph, instant: true);
                 ShowIndicator();
+                return;
+            }
+
+            // 30층: 2페이즈 균열 → 펀치 범위 밖이면 사슬 (재사용이 끝났을 때)
+            if (riftEnabled && Phase >= 2 && Now >= riftReadyAt)
+            {
+                riftReadyAt = Now + riftCooldown;
+                state = State.RiftWindup;
+                BeginTelegraph(riftTelegraph, UnparryableTelegraph, instant: true);
+                return;
+            }
+            if (chainEnabled && distance > PunchRange && Now >= chainReadyAt)
+            {
+                chainReadyAt = Now + chainCooldown;
+                state = State.ChainWindup;
+                BeginTelegraph(chainTelegraph, NormalTelegraph);
                 return;
             }
 
@@ -215,7 +306,109 @@ namespace TowerClimb
             p.speed = rockSpeed;
             p.radius = size * 0.5f;
             p.lifetime = 6f;
+            if (rockBlastRadius > 0f)
+            {
+                // 흑마법 돌: 땅·벽에 닿으면 폭발. 패링하면 폭발 없이 사라진다 (04 8.4)
+                p.blastRadius = rockBlastRadius;
+                p.blastDamage = PhaseDamage(rockBlastDamageMultiplier);
+                p.blastMaterial = darkMaterial;
+                if (darkMaterial != null) go.GetComponent<Renderer>().sharedMaterial = darkMaterial;
+            }
             p.Launch(aim - muzzle, PhaseDamage(rockDamageMultiplier));
+        }
+
+        // ---- 흑마법 사슬 (30층) ----
+
+        Vector3 ChainOrigin => transform.position + Vector3.up * (transform.localScale.y * 0.3f) + transform.forward * (transform.localScale.x * 0.5f);
+
+        void LaunchChain()
+        {
+            FlashAttack();
+            chainDir = transform.forward;
+            chainHead = ChainOrigin;
+            chainTraveled = 0f;
+            if (chainLine == null)
+            {
+                var go = new GameObject("GolemChain");
+                chainLine = go.AddComponent<LineRenderer>();
+                chainLine.positionCount = 2;
+                chainLine.widthMultiplier = 0.25f;
+                if (darkMaterial != null) chainLine.sharedMaterial = darkMaterial;
+            }
+            chainLine.gameObject.SetActive(true);
+            state = State.ChainFly;
+        }
+
+        void UpdateChain(float dt)
+        {
+            float step = chainSpeed * dt;
+            chainHead += chainDir * step;
+            chainTraveled += step;
+            chainLine.SetPosition(0, ChainOrigin);
+            chainLine.SetPosition(1, chainHead);
+
+            // 사슬 머리가 플레이어 몸에 닿았나 (수평 0.9 m, 높이는 발~머리)
+            Vector3 p = Player.position;
+            Vector3 flat = new Vector3(p.x - chainHead.x, 0f, p.z - chainHead.z);
+            float h = chainHead.y - p.y;
+            if (flat.magnitude <= 0.9f && h > -0.5f && h < 2.2f)
+            {
+                var parry = Player.GetComponent<PlayerParry>();
+                var health = Player.GetComponent<PlayerHealth>();
+                bool hit = health != null && health.TakeDamage(new DamageInfo
+                {
+                    amount = PhaseDamage(chainDamageMultiplier),
+                    kind = HitKind.Normal,
+                    sourcePosition = chainHead - chainDir,
+                    knockbackDistance = 0.01f,
+                    projectile = true,   // 패링하면 튕겨 나간다(게이지 없음)
+                });
+                bool parried = parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time);
+                if (hit) { PullPlayer(); return; }
+                if (parried) { EndChain(); EnterRecover(throwRecover); return; }
+                // 대시 무적으로 피했다: 그대로 지나간다
+            }
+
+            if (chainTraveled >= chainMaxDistance)
+            {
+                EndChain();
+                EnterRecover(throwRecover);
+            }
+        }
+
+        /// <summary>사슬에 맞으면 골렘 앞으로 끌려와 속박되고 곧바로 펀치 2연타가 이어진다</summary>
+        void PullPlayer()
+        {
+            EndChain();
+            var pc = Player.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                Vector3 front = transform.position + transform.forward * (transform.localScale.x * 0.5f + PunchRange * 0.5f);
+                Vector3 delta = front - Player.position;
+                delta.y = 0f;
+                pc.PushOver(delta, chainPullTime);
+                pc.Root(chainRootTime);
+            }
+            state = State.PunchWindup;
+            BeginTelegraph(chainPunchTelegraph, NormalTelegraph);
+        }
+
+        void EndChain()
+        {
+            if (chainLine != null) chainLine.gameObject.SetActive(false);
+        }
+
+        // ---- 어둠의 균열 (30층 2페이즈) ----
+
+        void PlaceRifts()
+        {
+            FlashAttack();
+            for (int i = 0; i < riftCount; i++)
+            {
+                Vector2 o = Random.insideUnitCircle * riftSpread;
+                DarkRift.Spawn(new Vector3(o.x, 0f, o.y), riftRadius, riftLifetime, riftTick,
+                               Mathf.Max(1, Mathf.RoundToInt(AttackDamage * riftDamageMultiplier)), darkMaterial);
+            }
         }
 
         Vector3 Feet => transform.position - Vector3.up * transform.localScale.y;   // 캡슐 높이 2 × 배율의 절반
@@ -289,12 +482,13 @@ namespace TowerClimb
             slamIndicatorRenderer = null;
         }
 
-        void OnDisable() => HideIndicator();
-        void OnDestroy() => HideIndicator();
+        void OnDisable() { HideIndicator(); EndChain(); }
+        void OnDestroy() { HideIndicator(); if (chainLine != null) Destroy(chainLine.gameObject); }
 
         protected override void OnAttackCancelled()
         {
             HideIndicator();
+            EndChain();
             state = State.Idle;
             idleUntil = Now + idleTime;
         }
@@ -303,6 +497,7 @@ namespace TowerClimb
         {
             // 페이즈 전환 뒤 내려찍기 재사용 대기를 초기화한다 → 전환 동작이 끝나면 바로 쓸 수 있다 (플레이테스트)
             slamReadyAt = Now + transitionTime;
+            riftReadyAt = Now + transitionTime + 3f;   // 30층: 전환 뒤 내려찍기 다음에 균열
         }
     }
 }

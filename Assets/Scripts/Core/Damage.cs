@@ -26,6 +26,8 @@ namespace TowerClimb
         public bool heavy;
         /// <summary>대시 무적으로 피할 수 없는 공격 (골렘의 땅 내려찍기 등). 2단 점프처럼 범위를 벗어나야 피한다</summary>
         public bool undodgeable;
+        /// <summary>지속 피해(장판 틱)처럼 피해만 주고 경직·넉백·공격 취소를 일으키지 않는다</summary>
+        public bool noStun;
     }
 
     public interface IDamageable

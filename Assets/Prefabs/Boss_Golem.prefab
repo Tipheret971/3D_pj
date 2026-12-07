@@ -169,6 +169,32 @@ MonoBehaviour:
   secondBurstDelay: 1
   slamRecover: 1.2
   slamHeightMargin: 0.3
+  slamBurstsPhase1: 1
+  slamBurstsPhase2: 2
+  punchHits: 1
+  punchSecondDelay: 0.4
+  rockBlastRadius: 0
+  rockBlastDamageMultiplier: 0.8
+  darkMaterial: {fileID: 0}
+  chainEnabled: 0
+  chainTelegraph: 0.8
+  chainSpeed: 25
+  chainMaxDistance: 20
+  chainCooldown: 9
+  chainFirstDelay: 4
+  chainDamageMultiplier: 0.4
+  chainPullTime: 0.3
+  chainRootTime: 1
+  chainPunchTelegraph: 0.6
+  riftEnabled: 0
+  riftTelegraph: 0.8
+  riftCount: 3
+  riftRadius: 4
+  riftLifetime: 12
+  riftTick: 0.5
+  riftDamageMultiplier: 0.15
+  riftCooldown: 16
+  riftSpread: 15
 --- !u!1 &8868241708539955952
 GameObject:
   m_ObjectHideFlags: 0

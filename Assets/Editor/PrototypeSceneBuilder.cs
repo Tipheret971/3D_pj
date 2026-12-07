@@ -175,6 +175,20 @@ public static class PrototypeSceneBuilder
         archmagePrefab.arrowMaterial = MakeMaterial("MagicArrow", new Color(0.8f, 0.45f, 1f));
         archmagePrefab.rockMaterial = MakeMaterial("MeteorRock", new Color(0.45f, 0.18f, 0.1f));
         PrefabUtility.SavePrefabAsset(archmagePrefab.gameObject);
+
+        // 30층 보스 골렘(re) (04 8.4, 7.13): 5층 골렘과 같은 클래스에 흑마법 강화 옵션을 켠다. 크기 2.4배, 2페이즈 HP 50%
+        var golemReMat = MakeMaterial("BossGolemRe", new Color(0.25f, 0.2f, 0.3f));
+        var golemRePrefab = MakeEnemyPrefab<Golem>("Boss_GolemRe", golemReMat, 1400, 22, null, EnemyKind.Boss, 2.4f, "흑마법 골렘");
+        golemRePrefab.phase2Threshold = 0.5f;
+        golemRePrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
+        golemRePrefab.darkMaterial = MakeMaterial("GolemDark", new Color(0.35f, 0.1f, 0.5f));
+        golemRePrefab.punchHits = 2;
+        golemRePrefab.rockBlastRadius = 2.5f;
+        golemRePrefab.slamBurstsPhase1 = 2;
+        golemRePrefab.slamBurstsPhase2 = 3;
+        golemRePrefab.chainEnabled = true;
+        golemRePrefab.riftEnabled = true;
+        PrefabUtility.SavePrefabAsset(golemRePrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -195,6 +209,7 @@ public static class PrototypeSceneBuilder
         runner.summonerPrefab = summonerPrefab;
         runner.ghostPrefab = ghostPrefab;
         runner.archmagePrefab = archmagePrefab;
+        runner.golemRePrefab = golemRePrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

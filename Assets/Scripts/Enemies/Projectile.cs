@@ -76,7 +76,36 @@ namespace TowerClimb
                     projectile = true,
                 });
             }
+            else if (blastRadius > 0f)
+            {
+                // 땅·벽에 닿으면 폭발한다 (30층 골렘의 흑마법 돌). 플레이어에게 직접 맞거나 패링되면 폭발하지 않는다
+                Blast(hits[index].point);
+            }
             Destroy(gameObject);
+        }
+
+        [Tooltip("0보다 크면 땅·벽에 닿을 때 이 반지름으로 폭발한다")] public float blastRadius;
+        public int blastDamage;
+        public Material blastMaterial;
+
+        void Blast(Vector3 point)
+        {
+            var flash = AoeZone.MakeDisc(null, "RockBlast", 0f, blastRadius * 2f, blastMaterial, new Color(0.7f, 0.25f, 1f, 0.6f));
+            flash.transform.position = new Vector3(point.x, 0.05f, point.z);
+            Destroy(flash.gameObject, 0.3f);
+
+            var player = FindAnyObjectByType<PlayerHealth>();
+            if (player == null) return;
+            Vector3 to = player.transform.position + Vector3.up * 0.9f - point;   // 몸 가운데 기준
+            if (to.magnitude > blastRadius + 0.5f) return;
+            player.TakeDamage(new DamageInfo
+            {
+                amount = blastDamage,
+                kind = HitKind.Normal,
+                sourcePosition = point,
+                knockbackDistance = 1.5f,
+                unparryable = true,
+            });
         }
     }
 }
