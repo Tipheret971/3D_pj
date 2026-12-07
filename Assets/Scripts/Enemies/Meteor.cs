@@ -12,6 +12,7 @@ namespace TowerClimb
         static readonly List<Meteor> Active = new List<Meteor>();
 
         float radius, delay, elapsed, hitHeight, knockback;
+        bool dodgeable;   // true면 대시 무적으로 피한다 (35층 드래곤 화염구)
         int damage;
         bool exploded;
         Transform fill, rock;
@@ -26,7 +27,7 @@ namespace TowerClimb
         }
 
         public static Meteor Spawn(Vector3 groundPoint, float radius, float delay, int damage, float hitHeight, float knockback,
-                                   Material zoneMat, Material rockMat)
+                                   Material zoneMat, Material rockMat, bool dodgeable = false)
         {
             var root = new GameObject("Meteor");
             root.transform.position = groundPoint;
@@ -36,6 +37,7 @@ namespace TowerClimb
             m.damage = damage;
             m.hitHeight = hitHeight;
             m.knockback = knockback;
+            m.dodgeable = dodgeable;
 
             AoeZone.MakeDisc(root.transform, "Ring", 0.02f, radius * 2f, zoneMat, new Color(0.9f, 0.25f, 0.15f, 0.35f));
             m.fillRenderer = AoeZone.MakeDisc(root.transform, "Fill", 0.03f, 0.01f, zoneMat, new Color(1f, 0.45f, 0.2f, 0.55f));
@@ -91,7 +93,7 @@ namespace TowerClimb
                 sourcePosition = transform.position,
                 knockbackDistance = knockback,
                 unparryable = true,
-                undodgeable = true,
+                undodgeable = !dodgeable,
                 heavy = true,
             });
         }

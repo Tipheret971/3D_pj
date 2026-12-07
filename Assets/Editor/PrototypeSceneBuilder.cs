@@ -189,6 +189,14 @@ public static class PrototypeSceneBuilder
         golemRePrefab.chainEnabled = true;
         golemRePrefab.riftEnabled = true;
         PrefabUtility.SavePrefabAsset(golemRePrefab.gameObject);
+
+        // 35층 보스 드래곤 (04 8.5, 7.14): 플레이어의 약 3배, 2페이즈 HP 50%
+        var dragonPrefab = MakeEnemyPrefab<Dragon>("Boss_Dragon", MakeMaterial("BossDragon", new Color(0.45f, 0.1f, 0.08f)),
+            1600, 24, null, EnemyKind.Boss, 3f, "드래곤");
+        dragonPrefab.phase2Threshold = 0.5f;
+        dragonPrefab.effectMaterial = MakeTransparentMaterial("DragonEffect", new Color(1f, 1f, 1f, 0.45f));
+        dragonPrefab.fireMaterial = MakeMaterial("DragonFireball", new Color(1f, 0.45f, 0.1f));
+        PrefabUtility.SavePrefabAsset(dragonPrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -210,6 +218,7 @@ public static class PrototypeSceneBuilder
         runner.ghostPrefab = ghostPrefab;
         runner.archmagePrefab = archmagePrefab;
         runner.golemRePrefab = golemRePrefab;
+        runner.dragonPrefab = dragonPrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);
