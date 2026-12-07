@@ -222,11 +222,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Commander
   kind: 1
   displayName: "\uC9C0\uD718\uAD00"
-  baseMaxHp: 200
+  baseMaxHp: 120
   baseAttackDamage: 0
   respawnDelay: 0
   moveSpeed: 2
   preferredMin: 10
   preferredMax: 15
-  buffRadius: 10
+  buffRadius: 13
   scanInterval: 0.25

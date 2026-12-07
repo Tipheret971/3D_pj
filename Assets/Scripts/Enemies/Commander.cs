@@ -4,7 +4,7 @@ namespace TowerClimb
 {
     /// <summary>
     /// 지휘관(엘리트, 04 8.10): 공격하지 않는다. 느리게 움직이며 플레이어와 10~15 m 거리를 유지하고,
-    /// 반경 10 m 안의 잡몹을 강화한다(공격력 +30%, 걷기 속도 +20%, Enemy.CommandAttackBonus·CommandSpeedBonus).
+    /// 반경 13 m 안의 잡몹을 강화한다(공격력 +30%, 걷기 속도 +20%, Enemy.CommandAttackBonus·CommandSpeedBonus).
     /// 강화는 짧게 계속 갱신하는 방식이라 지휘관이 죽거나 멀어지면 곧 풀린다. 강화받은 적은 HP 바에 주황 표시가 붙는다.
     /// </summary>
     public class Commander : Enemy
@@ -12,7 +12,7 @@ namespace TowerClimb
         public float moveSpeed = 2f;
         [Tooltip("이보다 가까우면 물러난다")] public float preferredMin = 10f;
         [Tooltip("이보다 멀면 다가간다")] public float preferredMax = 15f;
-        [Tooltip("강화 반경")] public float buffRadius = 10f;
+        [Tooltip("강화 반경")] public float buffRadius = 13f;
         [Tooltip("강화 대상 목록을 다시 찾는 간격(초)")] public float scanInterval = 0.25f;
 
         Enemy[] cached = new Enemy[0];

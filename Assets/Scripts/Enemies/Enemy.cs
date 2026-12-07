@@ -285,8 +285,12 @@ namespace TowerClimb
         // 엘리트와 보스는 공격 예고 중에 일격·패링으로만 끊긴다.
         static float StrongStagger(in DamageInfo info, float fallback = 0.6f) => info.staggerDuration > 0f ? info.staggerDuration : fallback;
 
+        /// <summary>true를 돌려주면 이 공격으로는 경직·넉백을 받지 않는다 (방패병 정면 방어).</summary>
+        protected virtual bool BlocksStagger(in DamageInfo info) => false;
+
         void ApplyStagger(in DamageInfo info)
         {
+            if (BlocksStagger(info)) return;
             bool strong = info.kind == HitKind.Strike || info.kind == HitKind.Parry;
             float stagger = 0f;
             switch (kind)

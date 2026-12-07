@@ -4,7 +4,7 @@ namespace TowerClimb
 {
     /// <summary>
     /// 방패병(잡몹, 04 8.10): 정면에 방패를 들고 느리게 다가온다. 다른 잡몹과 달리 천천히 돌아서므로 옆·뒤로 돌아가 치면 된다.
-    /// 정면 120°에서 받는 피해는 60% 줄인다(일격·검기 포함, 패링 반격은 제외).
+    /// 정면 120°에서 받는 피해는 60% 줄이고 경직·넉백도 받지 않는다(일격·검기 포함, 패링 반격은 제외).
     /// 정면 3 m 안에 플레이어가 있으면 0.5초 예고 뒤 3 m 방패 돌진. 닿으면 피해와 2 m 넉백, 패링할 수 있다.
     /// </summary>
     public class ShieldBearer : Enemy
@@ -36,15 +36,21 @@ namespace TowerClimb
             base.Awake();
         }
 
-        protected override int ModifyIncomingDamage(in DamageInfo info, int amount)
+        /// <summary>방패로 막는 공격인가: 출발점이 정면 부채꼴 안이고 패링 반격이 아니다</summary>
+        bool IsShielded(in DamageInfo info)
         {
-            if (info.kind == HitKind.Parry) return amount;
+            if (info.kind == HitKind.Parry) return false;
             Vector3 to = info.sourcePosition - transform.position;
             to.y = 0f;
-            if (to.sqrMagnitude < 0.0001f) return amount;
-            if (Vector3.Angle(transform.forward, to) > frontHalfAngle) return amount;
-            return Mathf.Max(1, Mathf.RoundToInt(amount * (1f - frontReduction)));
+            if (to.sqrMagnitude < 0.0001f) return false;
+            return Vector3.Angle(transform.forward, to) <= frontHalfAngle;
         }
+
+        protected override int ModifyIncomingDamage(in DamageInfo info, int amount)
+            => IsShielded(info) ? Mathf.Max(1, Mathf.RoundToInt(amount * (1f - frontReduction))) : amount;
+
+        // 정면에서 막은 공격으로는 경직되지도 밀려나지도 않는다 (사용자 결정 2026-12-07)
+        protected override bool BlocksStagger(in DamageInfo info) => IsShielded(info);
 
         protected override void Think(float dt)
         {
