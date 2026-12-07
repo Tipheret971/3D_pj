@@ -42,11 +42,11 @@ namespace TowerClimb
             float d = FlatDistanceTo(Player.position);
             if (d < preferredMin)
             {
-                MoveBy(-transform.forward * (moveSpeed * dt));
+                MoveBy(-transform.forward * (moveSpeed * SpeedMul * dt));
             }
             else if (d > preferredMax)
             {
-                MoveBy(transform.forward * (moveSpeed * dt));
+                MoveBy(transform.forward * (moveSpeed * SpeedMul * dt));
             }
             else
             {
@@ -55,7 +55,7 @@ namespace TowerClimb
                     strafeDir = -strafeDir;
                     strafeFlipAt = Now + 3f;
                 }
-                MoveBy(transform.right * (strafeDir * moveSpeed * 0.6f * dt));
+                MoveBy(transform.right * (strafeDir * moveSpeed * SpeedMul * 0.6f * dt));
             }
 
             if (Now >= nextFireTime) BeginTelegraph(telegraphTime);

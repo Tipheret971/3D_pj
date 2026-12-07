@@ -32,7 +32,7 @@ namespace TowerClimb
 
             FaceTarget(Player.position);
             if (FlatDistanceTo(Player.position) <= triggerRange) BeginTelegraph(telegraphTime);
-            else MoveBy(transform.forward * (moveSpeed * dt));
+            else MoveBy(transform.forward * (moveSpeed * SpeedMul * dt));
         }
 
         // 터지기 직전 몸이 부풀어 오르며 떨린다(3D 모델일 때)

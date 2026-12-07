@@ -22,7 +22,19 @@ namespace TowerClimb
         public float HpMultiplier { get; private set; } = 1f;
         public float AttackMultiplier { get; private set; } = 1f;
         public int MaxHp => Mathf.Max(1, Mathf.RoundToInt(baseMaxHp * HpMultiplier));
-        public int AttackDamage => Mathf.Max(1, Mathf.RoundToInt(baseAttackDamage * AttackMultiplier));
+        public int AttackDamage => Mathf.Max(1, Mathf.RoundToInt(baseAttackDamage * AttackMultiplier * (Commanded ? CommandAttackBonus : 1f)));
+
+        // ---- 지휘관 강화 (04 8.10) ----
+        /// <summary>지휘관 강화를 받은 적의 공격력 배율</summary>
+        public const float CommandAttackBonus = 1.3f;
+        /// <summary>지휘관 강화를 받은 적의 걷기 속도 배율</summary>
+        public const float CommandSpeedBonus = 1.2f;
+        float commandedUntil;
+        /// <summary>지휘관이 매 프레임 갱신한다. 지휘관이 죽거나 멀어지면 곧 풀린다.</summary>
+        public bool Commanded => Time.time < commandedUntil;
+        public void RefreshCommand(float seconds) => commandedUntil = Mathf.Max(commandedUntil, Time.time + seconds);
+        /// <summary>잡몹의 걷기 속도에 곱한다(돌진·넉백에는 쓰지 않는다)</summary>
+        protected float SpeedMul => Commanded ? CommandSpeedBonus : 1f;
         public int Hp { get; private set; }
 
         public Team Team => Team.Enemy;
@@ -61,7 +73,7 @@ namespace TowerClimb
         Color telegraphColor = Color.red;
         bool telegraphInstant;
         Vector3 knockVelocity;
-        static GUIStyle nameStyle;
+        static GUIStyle nameStyle, commandStyle;
 
         protected virtual void Awake()
         {
@@ -387,6 +399,12 @@ namespace TowerClimb
             float y = Screen.height - sp.y;
 
             Color old = GUI.color;
+            if (Commanded)
+            {
+                // 지휘관 강화 중이면 HP 바 테두리가 주황색이다 (04 8.10)
+                GUI.color = new Color(1f, 0.6f, 0.1f);
+                GUI.DrawTexture(new Rect(x - 3, y - 3, w + 6, 12), Texture2D.whiteTexture);
+            }
             GUI.color = new Color(0f, 0f, 0f, 0.7f);
             GUI.DrawTexture(new Rect(x - 1, y - 1, w + 2, 8), Texture2D.whiteTexture);
             GUI.color = Telegraphing ? Color.yellow : new Color(0.85f, 0.2f, 0.2f);
@@ -395,6 +413,16 @@ namespace TowerClimb
             string label = string.IsNullOrEmpty(displayName) ? kind.ToString() : displayName;
             if (nameStyle == null) nameStyle = UiFont.Make(14, TextAnchor.LowerLeft);
             GUI.Label(new Rect(x, y - 20, w + 80, 20), label + " " + Hp + "/" + MaxHp, nameStyle);
+            if (Commanded)
+            {
+                // 지휘관 강화 표시: HP 바 왼쪽의 주황 삼각형 (04 8.10)
+                if (commandStyle == null)
+                {
+                    commandStyle = UiFont.Make(16, TextAnchor.MiddleRight, FontStyle.Bold);
+                    commandStyle.normal.textColor = new Color(1f, 0.6f, 0.1f);
+                }
+                GUI.Label(new Rect(x - 26, y - 8, 24, 20), "▲", commandStyle);
+            }
         }
     }
 }

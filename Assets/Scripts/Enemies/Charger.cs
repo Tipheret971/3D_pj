@@ -40,7 +40,7 @@ namespace TowerClimb
             if (FlatDistanceTo(Player.position) <= attackStartRange)
                 BeginTelegraph(telegraphTime);
             else
-                MoveBy(transform.forward * (moveSpeed * dt));
+                MoveBy(transform.forward * (moveSpeed * SpeedMul * dt));
         }
 
         void Strike()

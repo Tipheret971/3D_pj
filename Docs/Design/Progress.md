@@ -32,6 +32,7 @@
 ### 다음 작업 (2026-12-07 기준)
 
 - **보스 기획 정리 (완료 2026-12-07):** 15층~옥상 보스 9종과 방패병·지휘관을 04 8장에 정리하고 확인 질문 B1~B27을 결정 사항으로 옮겼다. 15층 소환사를 만들려면 방패병·지휘관(04 8.10)이 먼저 있어야 한다. 25층·50층·옥상은 일격이 필수라 준비화면 보스 예고에 추천 능력 표시가 필요하다(04 8.0, 미구현).
+- **방패병·지휘관 (구현함 2026-12-07, 플레이 확인 전):** `ShieldBearer`(잡몹)·`Commander`(엘리트, 주변 잡몹 강화). 11층부터 잡몹 순서에 방패병, 보스 층이 아닌 층의 마지막 웨이브에 지휘관 1체(04 7.2, 7.4). 구현값은 04 7.9. 외형은 임시 프리미티브(방패 판자·깃발). 준비화면 F11로 11층 이상에 들어가 확인한다. 다음은 15층 소환사(04 8.1).
 
 그날 작업 환경에 따라 둘 중 하나를 먼저 한다(사용자 결정 2026-12-07).
 
@@ -89,7 +90,7 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `Berserker`, `Mage`, `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

@@ -19,6 +19,8 @@ namespace TowerClimb
         public Enemy bomberPrefab;
         public Enemy berserkerPrefab;
         public Enemy magePrefab;
+        public Enemy shieldBearerPrefab;
+        public Enemy commanderPrefab;
         public Boss golemPrefab;
         public Boss knightPrefab;
         [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
@@ -87,8 +89,12 @@ namespace TowerClimb
 
             BossPrefab = Type == FloorType.Boss ? BossFor(Floor) : null;
             if (BossPrefab != null) waves.Add(new List<Enemy> { BossPrefab });
-            else if (Type == FloorType.Elite) PlanEliteFloor();
-            else PlanMinionFloor();   // 아직 보스를 만들지 않은 보스 층(10층~)은 잡몹 층으로 처리한다
+            else
+            {
+                if (Type == FloorType.Elite) PlanEliteFloor();
+                else PlanMinionFloor();   // 아직 보스를 만들지 않은 보스 층(15층~)은 잡몹 층으로 처리한다
+                AddCommander();
+            }
             TotalEnemies = 0;
             foreach (var w in waves) TotalEnemies += w.Count;
 
@@ -218,12 +224,23 @@ namespace TowerClimb
             cc.enabled = true;
         }
 
-        /// <summary>잡몹 종류 순서 (04 7.2): 2층부터 3번째마다 투척병, 6층부터 그 밖의 5번째마다 자폭체, 나머지는 돌격병</summary>
+        /// <summary>
+        /// 잡몹 종류 순서 (04 7.2): 2층부터 3번째마다 투척병, 6층부터 그 밖의 5번째마다 자폭체,
+        /// 11층부터 그 밖의 4번째 중 1번(index % 4 == 1)마다 방패병, 나머지는 돌격병
+        /// </summary>
         Enemy MinionAt(int index)
         {
             if (Floor >= 2 && index % 3 == 2) return throwerPrefab;
             if (Floor >= 6 && index % 5 == 4 && bomberPrefab != null) return bomberPrefab;
+            if (Floor >= 11 && index % 4 == 1 && shieldBearerPrefab != null) return shieldBearerPrefab;
             return chargerPrefab;
+        }
+
+        /// <summary>11층부터 보스 층이 아닌 층은 마지막 웨이브에 지휘관 1체를 더한다 (04 7.2, 7.4)</summary>
+        void AddCommander()
+        {
+            if (Floor >= 11 && commanderPrefab != null && waves.Count > 0)
+                waves[waves.Count - 1].Add(commanderPrefab);
         }
 
         /// <summary>잡몹 층: 적 수 6 + N (상한 20), 8마리 이하면 2웨이브, 많으면 3웨이브 (04 2장, 7.2)</summary>

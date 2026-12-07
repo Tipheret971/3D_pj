@@ -129,6 +129,11 @@ public static class PrototypeSceneBuilder
         magePrefab.aoeMaterial = aoeMat;
         magePrefab.projectileMaterial = MakeMaterial("MageOrb", new Color(0.75f, 0.4f, 1f));
         PrefabUtility.SavePrefabAsset(magePrefab.gameObject);
+        // 11층부터 (04 8.10): 방패병(잡몹, HP 45·공격 10), 지휘관(엘리트, HP 200·공격 없음). 방패·깃발은 스크립트가 붙인다
+        var shieldBearerPrefab = MakeEnemyPrefab<ShieldBearer>("Enemy_ShieldBearer",
+            MakeMaterial("EnemyShieldBearer", new Color(0.35f, 0.45f, 0.6f)), 45, 10, null, displayName: "방패병");
+        var commanderPrefab = MakeEnemyPrefab<Commander>("Elite_Commander",
+            MakeMaterial("EliteCommander", new Color(0.75f, 0.65f, 0.3f)), 200, 0, null, EnemyKind.Elite, 1.3f, "지휘관");
         // 5층 보스 문지기 골렘 (04 3.3, 7.5): 크기 2.2배
         var golemMat = MakeMaterial("BossGolem", new Color(0.45f, 0.42f, 0.38f));
         var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘");
@@ -156,6 +161,8 @@ public static class PrototypeSceneBuilder
         runner.bomberPrefab = bomberPrefab;
         runner.berserkerPrefab = berserkerPrefab;
         runner.magePrefab = magePrefab;
+        runner.shieldBearerPrefab = shieldBearerPrefab;
+        runner.commanderPrefab = commanderPrefab;
         runner.golemPrefab = golemPrefab;
         runner.knightPrefab = knightPrefab;
         runnerGo.AddComponent<FloorHud>();
