@@ -215,6 +215,14 @@ public static class PrototypeSceneBuilder
         knightRePrefab.markerMaterial = knightPrefab.markerMaterial;
         knightRePrefab.markerFillMaterial = knightPrefab.markerFillMaterial;
         PrefabUtility.SavePrefabAsset(knightRePrefab.gameObject);
+
+        // 45층 보스 라이프코어 (04 8.7, 7.16): 맵 중앙 고정, 2페이즈 HP 25%. 패링할 공격이 없어 그로기 게이지를 작게
+        var lifeCorePrefab = MakeEnemyPrefab<LifeCore>("Boss_LifeCore", MakeMaterial("BossLifeCore", new Color(0.55f, 0.05f, 0.15f)),
+            2000, 24, null, EnemyKind.Boss, 2f, "라이프코어");
+        lifeCorePrefab.phase2Threshold = 0.25f;
+        lifeCorePrefab.groggyMax = 300f;
+        lifeCorePrefab.effectMaterial = MakeTransparentMaterial("LifeCoreEffect", new Color(1f, 1f, 1f, 0.45f));
+        PrefabUtility.SavePrefabAsset(lifeCorePrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -238,6 +246,7 @@ public static class PrototypeSceneBuilder
         runner.golemRePrefab = golemRePrefab;
         runner.dragonPrefab = dragonPrefab;
         runner.knightRePrefab = knightRePrefab;
+        runner.lifeCorePrefab = lifeCorePrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);
