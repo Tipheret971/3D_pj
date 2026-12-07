@@ -18,6 +18,9 @@ namespace TowerClimb
         static readonly Color WindLaneColor = new Color(0.65f, 0.45f, 1f, 0.25f);
         static readonly Color WindBlowColor = new Color(0.9f, 0.85f, 1f, 0.6f);
         static readonly Color HandLaneColor = new Color(1f, 0.55f, 0.1f, 0.3f);
+        static readonly Color WindArrowColor = new Color(0.92f, 0.85f, 1f, 0.75f);
+        static readonly Color HandArrowColor = new Color(1f, 0.8f, 0.35f, 0.85f);
+        const int LaneArrowCount = 6;
         static readonly Color TrackColor = new Color(0.7f, 0.3f, 1f, 0.4f);
         static readonly Color TrackReadyColor = new Color(0.9f, 0.5f, 1f, 0.7f);
         static readonly Color BigRingColor = new Color(0.55f, 0.2f, 0.85f, 0.3f);
@@ -39,7 +42,9 @@ namespace TowerClimb
         public float windDamageMultiplier = 0.8f;
 
         [Header("패턴 1 — 유령 손 돌진")]
-        public float handLaneWidth = 10f;
+        [Tooltip("플레이테스트: 10 m → 7 m (70%)")] public float handLaneWidth = 7f;
+        [Tooltip("손의 진행 방향 길이 (플레이테스트: 가로로 긴 벽 → 진행 방향으로 긴 거대한 손)")] public float handLength = 12f;
+        public float handHeight = 4.5f;
         public float handTelegraph = 1.5f;
         public float handSpeed = 30f;
         public float handDamageMultiplier = 1.2f;
@@ -272,8 +277,9 @@ namespace TowerClimb
             laneDir = RandomFlatDir();
             laneMid = LaneMid(PlayerFlat, laneDir);
             PlaceLane(handLane, handLaneR, laneMid, laneDir, handLaneWidth, HandLaneColor);
-            handPos = laneMid - laneDir * (laneLength * 0.5f);
-            ShowHand(handPos + Vector3.up * 1.5f, Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, 3f, 1f));
+            // 손 앞끝이 경로 시작점에 오도록 둔다
+            handPos = laneMid - laneDir * (laneLength * 0.5f + handLength * 0.5f);
+            ShowHand(handPos + Vector3.up * (handHeight * 0.5f), Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, handHeight, handLength));
             state = State.HandTele;
             timer = handTelegraph;
         }
@@ -283,14 +289,16 @@ namespace TowerClimb
             float step = handSpeed * dt;
             handPos += laneDir * step;
             handTraveled += step;
-            hand.transform.position = handPos + Vector3.up * 1.5f;
+            hand.transform.position = handPos + Vector3.up * (handHeight * 0.5f);
 
             if (!hitDone)
             {
+                // 손 몸통(진행 방향 길이 handLength) 안에 플레이어가 들어오면 맞는다
                 Vector3 p = Player.position;
                 Vector3 rel = new Vector3(p.x - handPos.x, 0f, p.z - handPos.z);
                 float along = Vector3.Dot(rel, laneDir);
-                if (along <= 0.8f && along > -1.5f && Lateral(p, laneMid, laneDir) <= handLaneWidth * 0.5f && p.y < 3.5f)
+                if (along <= handLength * 0.5f + 0.8f && along > -handLength * 0.5f
+                    && Lateral(p, laneMid, laneDir) <= handLaneWidth * 0.5f && p.y < handHeight)
                 {
                     hitDone = true;
                     health.TakeDamage(new DamageInfo
@@ -307,7 +315,7 @@ namespace TowerClimb
             }
 
             // 패링하지 못하고 끝까지 지나갔다: 딜 타임 없이 바람부터 다시 (B10)
-            if (handTraveled >= laneLength)
+            if (handTraveled >= laneLength + handLength)
             {
                 HideHand();
                 handLane.gameObject.SetActive(false);
@@ -429,8 +437,9 @@ namespace TowerClimb
                 // 손을 패링하면 땅에 떨어져 그로기
                 state = State.HandDown;
                 handDownUntil = Time.time + handGroggy;
-                hand.transform.position = handPos + Vector3.up * 0.5f;
-                hand.transform.localScale = new Vector3(handLaneWidth * 0.5f, 1f, 1.5f);
+                // 땅에 떨어져 납작하게 엎어진다
+                hand.transform.position = handPos + Vector3.up * 0.75f;
+                hand.transform.localScale = new Vector3(handLaneWidth, 1.5f, handLength);
             }
             else if (state == State.Rise && info.kind == HitKind.Strike && handGroggyUntil <= 0f)
             {
@@ -732,8 +741,8 @@ namespace TowerClimb
         void BuildFx()
         {
             fx = new GameObject("GhostFx").transform;
-            windLane = MakeBox("WindLane", out windLaneR);
-            handLane = MakeBox("HandLane", out handLaneR);
+            windLane = MakeLane("WindLane", windWidth, WindArrowColor, out windLaneR);
+            handLane = MakeLane("HandLane", handLaneWidth, HandArrowColor, out handLaneR);
             trackDisc = AoeZone.MakeDisc(fx, "TrackZone", 0.03f, trackRadius * 2f, markerMaterial, TrackColor);
             bigRing = AoeZone.MakeDisc(fx, "BigRing", 0.02f, bigRadius * 2f, markerMaterial, BigRingColor);
             bigFill = AoeZone.MakeDisc(fx, "BigFill", 0.03f, 0.05f, markerMaterial, BigFillColor);
@@ -751,15 +760,48 @@ namespace TowerClimb
             go.SetActive(false);
         }
 
-        Transform MakeBox(string name, out Renderer r)
+        /// <summary>
+        /// 경로 표시: 반투명 직사각형(폭 × laneLength) + 진행 방향을 가리키는 화살표(V자) 여러 개.
+        /// 묶음(Transform)의 +z가 진행 방향이다.
+        /// </summary>
+        Transform MakeLane(string name, float width, Color arrowColor, out Renderer area)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(fx, false);
+
+            Transform box = MakeFlat(root, "Area", Color.white);
+            box.localScale = new Vector3(width, 0.02f, laneLength);
+            area = box.GetComponent<Renderer>();
+
+            // 화살표: 길이 방향으로 고르게, 팔 길이는 폭에 비례
+            float arm = Mathf.Clamp(width * 0.3f, 1.5f, 4f);
+            const float halfAngle = 40f;
+            float s = Mathf.Sin(halfAngle * Mathf.Deg2Rad), c = Mathf.Cos(halfAngle * Mathf.Deg2Rad);
+            float spacing = laneLength / LaneArrowCount;
+            for (int i = 0; i < LaneArrowCount; i++)
+            {
+                float z = -laneLength * 0.5f + spacing * (i + 0.5f) + arm * c * 0.5f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Transform a = MakeFlat(root, "Arrow", arrowColor);
+                    a.localScale = new Vector3(0.45f, 0.03f, arm);
+                    a.localPosition = new Vector3(side * s * arm * 0.5f, 0.01f, z - c * arm * 0.5f);
+                    a.localRotation = Quaternion.Euler(0f, -side * halfAngle, 0f);
+                }
+            }
+            root.gameObject.SetActive(false);
+            return root;
+        }
+
+        Transform MakeFlat(Transform parent, string name, Color color)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
             Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(fx, false);
-            r = go.GetComponent<Renderer>();
+            go.transform.SetParent(parent, false);
+            var r = go.GetComponent<Renderer>();
             if (markerMaterial != null) r.sharedMaterial = markerMaterial;
-            go.SetActive(false);
+            SetColor(r, color);
             return go.transform;
         }
 
@@ -768,7 +810,6 @@ namespace TowerClimb
             lane.gameObject.SetActive(true);
             lane.position = mid + Vector3.up * 0.04f;
             lane.rotation = Quaternion.LookRotation(dir);
-            lane.localScale = new Vector3(width, 0.02f, laneLength);
             SetColor(r, color);
         }
 

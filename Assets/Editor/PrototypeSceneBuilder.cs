@@ -159,7 +159,7 @@ public static class PrototypeSceneBuilder
 
         // 20층 보스 고스트 (04 8.2, 7.11): 반투명 몸, 크기 1.3배. HP 30%에서 나타난다(페이즈 전환). 그로기 게이지 없음
         var ghostPrefab = MakeEnemyPrefab<Ghost>("Boss_Ghost", MakeTransparentMaterial("BossGhost", new Color(0.6f, 0.7f, 0.9f, 0.55f)),
-            600, 16, null, EnemyKind.Boss, 1.3f, "고스트");
+            1200, 16, null, EnemyKind.Boss, 1.3f, "고스트");   // 플레이테스트: HP 600 → 1200
         ghostPrefab.phase2Threshold = 0.3f;
         ghostPrefab.markerMaterial = MakeTransparentMaterial("GhostMarker", new Color(1f, 1f, 1f, 0.4f));
         ghostPrefab.handMaterial = MakeTransparentMaterial("GhostHand", new Color(0.85f, 0.9f, 1f, 0.75f));

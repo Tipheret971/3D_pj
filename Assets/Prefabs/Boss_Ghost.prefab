@@ -132,7 +132,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Ghost
   kind: 2
   displayName: "\uACE0\uC2A4\uD2B8"
-  baseMaxHp: 600
+  baseMaxHp: 1200
   baseAttackDamage: 16
   respawnDelay: 0
   groggyMax: 500
@@ -155,7 +155,9 @@ MonoBehaviour:
   windKnockback: 4
   windHeight: 4
   windDamageMultiplier: 0.8
-  handLaneWidth: 10
+  handLaneWidth: 7
+  handLength: 12
+  handHeight: 4.5
   handTelegraph: 1.5
   handSpeed: 30
   handDamageMultiplier: 1.2
