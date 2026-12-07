@@ -197,6 +197,24 @@ public static class PrototypeSceneBuilder
         dragonPrefab.effectMaterial = MakeTransparentMaterial("DragonEffect", new Color(1f, 1f, 1f, 0.45f));
         dragonPrefab.fireMaterial = MakeMaterial("DragonFireball", new Color(1f, 0.45f, 0.1f));
         PrefabUtility.SavePrefabAsset(dragonPrefab.gameObject);
+
+        // 40층 보스 쌍검 기사(re) (04 8.6, 7.15): 10층 기사와 같은 클래스에 강화 옵션. 2페이즈 HP 50%, 전환 4초 검무
+        var knightRePrefab = MakeEnemyPrefab<Knight>("Boss_KnightRe", MakeMaterial("BossKnightRe", new Color(0.12f, 0.08f, 0.18f)),
+            1800, 28, null, EnemyKind.Boss, 1.5f, "흑염 쌍검 기사");
+        knightRePrefab.phase2Threshold = 0.5f;
+        knightRePrefab.transitionTime = 4f;
+        knightRePrefab.phase2Multiplier = 1.3f;
+        knightRePrefab.backSlashCount = 3;
+        knightRePrefab.markerFillTime = 1.5f;
+        knightRePrefab.twinSwords = true;
+        knightRePrefab.crossWaveEnabled = true;
+        knightRePrefab.spinEnabled = true;
+        knightRePrefab.swordDance = true;
+        knightRePrefab.swordMaterial = MakeMaterial("KnightReSword", new Color(0.35f, 0.15f, 0.5f));
+        knightRePrefab.crossMaterial = MakeMaterial("KnightCross", new Color(0.3f, 0.05f, 0.45f));
+        knightRePrefab.markerMaterial = knightPrefab.markerMaterial;
+        knightRePrefab.markerFillMaterial = knightPrefab.markerFillMaterial;
+        PrefabUtility.SavePrefabAsset(knightRePrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -219,6 +237,7 @@ public static class PrototypeSceneBuilder
         runner.archmagePrefab = archmagePrefab;
         runner.golemRePrefab = golemRePrefab;
         runner.dragonPrefab = dragonPrefab;
+        runner.knightRePrefab = knightRePrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

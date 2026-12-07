@@ -9,6 +9,8 @@ namespace TowerClimb
     ///   칼을 패링하면 칼이 사라지고 돌진하지 않는다.
     /// - 순간이동 연쇄 낙하: 예고 → 플레이어 뒤로 순간이동해 내려치기 ×2(패링·회피 가능) → 사라진 뒤 플레이어를 따라다니는 장판이 차오르고,
     ///   다 차면 그 자리에 내려찍는다(회피 불가, 패링으로만 막음).
+    /// 40층 쌍검 기사(re)는 같은 클래스에 강화 옵션을 켠 프리팹이다(04 8.6, 7.15): 칼 2자루 왕복 돌진, 흑염 X자 검기,
+    /// 2페이즈 쌍검 회오리, 페이즈 전환 검무(아레나 중앙, 반지름 10 m 지속 피해). 내려치기 3회·장판 1.5초는 인스펙터 값.
     /// </summary>
     public class Knight : Boss
     {
@@ -64,9 +66,54 @@ namespace TowerClimb
         public Material markerMaterial;       // 반투명 바깥 장판
         public Material markerFillMaterial;   // 불투명 진한 안쪽 장판
 
-        enum State { Chase, BasicWindup, Recover, ThrowWindup, SwordFlying, DashWindup, Dashing, ChainWindup, BackWindup, BackPause, Vanished }
+        // ---- 40층 쌍검 기사(re) 강화 (04 8.6, 7.15). 10층 기사는 모두 꺼 둔다 ----
+        [Header("40층 강화: 칼 2자루 왕복 돌진")]
+        [Tooltip("칼 하나는 플레이어 등 뒤로, 하나는 머리 위로 던져 제자리에 떨어뜨리고 뒤 → 처음 위치로 왕복 돌진")] public bool twinSwords;
+        [Tooltip("플레이어 쪽 칼이 플레이어보다 이만큼 뒤에 떨어진다")] public float twinBehindDistance = 4f;
+        [Tooltip("머리 위로 던진 칼의 최고 높이")] public float upSwordHeight = 6f;
+        [Tooltip("돌아오는 돌진의 예고(빨강)")] public float returnDashTelegraph = 0.5f;
+
+        [Header("40층 강화: 흑염 X자 검기")]
+        public bool crossWaveEnabled;
+        [Tooltip("이 거리 이상 떨어져 있을 때만 쓴다")] public float crossMinDistance = 6f;
+        public float crossTelegraph = 0.6f;
+        public float crossWidth = 4f;
+        public float crossSpeed = 18f;
+        public float crossDistance = 25f;
+        [Tooltip("X 교차점 높이(가슴)")] public float crossHeight = 1.2f;
+        [Tooltip("팔이 수평과 이루는 각도. 클수록 양옆 빈 곳(X자 사이)이 넓다")] public float crossArmAngle = 60f;
+        public float crossDamageMultiplier = 0.8f;
+        public float crossCooldown = 6f;
+        public float crossRecover = 0.5f;
+        public Material crossMaterial;
+
+        [Header("40층 강화: 쌍검 회오리 (2페이즈)")]
+        public bool spinEnabled;
+        public float spinTelegraph = 1f;
+        public float spinDuration = 3f;
+        public float spinSpeed = 4.5f;
+        public float spinRadius = 2.5f;
+        public float spinTick = 0.5f;
+        public float spinDamageMultiplier = 0.5f;
+        [Tooltip("회오리가 끝나고 어지러워 멈추는 시간(반격 기회)")] public float spinDizzy = 1.5f;
+        public float spinCooldown = 14f;
+
+        [Header("40층 강화: 페이즈 전환 검무")]
+        [Tooltip("페이즈 전환 동안 아레나 중앙에서 검무. 전환 시간(transitionTime)이 검무 시간이다")] public bool swordDance;
+        public float danceRadius = 10f;
+        public float danceTick = 0.5f;
+        public float danceDamageMultiplier = 0.3f;
+
+        enum State { Chase, BasicWindup, Recover, ThrowWindup, SwordFlying, DashWindup, Dashing, ChainWindup, BackWindup, BackPause, Vanished,
+                     CrossWindup, SpinWindup, Spinning }
 
         State state;
+        // 40층 강화 상태
+        Transform upSword;
+        Vector3 upSwordBase, dashTarget;
+        float upSwordTime, upSwordDuration, crossReadyAt, spinReadyAt, spinUntil, nextTick;
+        bool upSwordLanded, returning;
+        Renderer spinDisc, danceDisc;
         bool thrust;
         float recoverUntil, throwReadyAt, chainReadyAt, pauseUntil, markerElapsed, dashTravel, dashLimit;
         int backIndex;
@@ -84,12 +131,19 @@ namespace TowerClimb
             base.Start();
             throwReadyAt = Now + 3f;
             chainReadyAt = Now + chainFirstDelay;
+            crossReadyAt = Now + 2f;
+            spinReadyAt = float.MaxValue;
         }
 
         protected override void Think(float dt)
         {
             if (Player == null) return;
-            if (Transitioning) return;
+            if (Transitioning)
+            {
+                if (swordDance) UpdateDance(dt);
+                return;
+            }
+            if (danceDisc != null) { Destroy(danceDisc.gameObject); danceDisc = null; }
 
             switch (state)
             {
@@ -117,35 +171,42 @@ namespace TowerClimb
                     {
                         FlashAttack();
                         Vector3 from = transform.position + transform.forward * (transform.localScale.x * 0.5f + 0.8f);
-                        sword = ThrownSword.Spawn(this, from, Player.position - transform.position, swordDistance, swordSpeed,
+                        // 40층: 플레이어 등 뒤에 떨어지게 멀리 던진다 (벽에 닿으면 그 앞에서 멈춤)
+                        float distance = twinSwords ? FlatDistanceTo(Player.position) + twinBehindDistance : swordDistance;
+                        sword = ThrownSword.Spawn(this, from, Player.position - transform.position, distance, swordSpeed,
                                                   Damage(swordDamageMultiplier), 0.8f, swordMaterial);
+                        if (twinSwords) ThrowSwordUp(distance / swordSpeed);
                         throwReadyAt = Now + throwCooldown;
+                        returning = false;
                         state = State.SwordFlying;
                     }
                     break;
 
                 case State.SwordFlying:
                     FaceTarget(Player.position);
+                    UpdateUpSword(dt);
                     if (sword == null || sword.Parried)
                     {
-                        // 칼을 패링당하면 칼이 사라지고 돌진하지 않는다
+                        // 칼을 패링당하면 칼이 사라지고 돌진하지 않는다 (40층: 머리 위 칼도 거두고 패턴 끝)
                         sword = null;
+                        ClearUpSword();
                         EnterRecover(dashRecover);
                     }
-                    else if (sword.Landed)
+                    else if (sword.Landed && (!twinSwords || upSwordLanded))
                     {
-                        FaceTarget(sword.transform.position);
+                        dashTarget = sword.transform.position;
+                        FaceTarget(dashTarget);
                         state = State.DashWindup;
                         BeginTelegraph(dashTelegraph, UnparryableTelegraph, instant: true);
                     }
                     break;
 
                 case State.DashWindup:
-                    if (sword != null) FaceTarget(sword.transform.position);
+                    FaceTarget(dashTarget);
                     if (TickTelegraph(dt))
                     {
-                        if (sword == null) { EnterRecover(dashRecover); break; }
-                        Vector3 to = sword.transform.position - transform.position;
+                        if (!returning && sword == null) { EnterRecover(dashRecover); break; }
+                        Vector3 to = dashTarget - transform.position;
                         to.y = 0f;
                         dashDir = to.sqrMagnitude > 0.001f ? to.normalized : transform.forward;
                         dashLimit = to.magnitude;
@@ -169,11 +230,53 @@ namespace TowerClimb
                     bool blocked = step > 0.0001f && moved.magnitude < step * 0.3f;
                     if (dashTravel >= dashLimit - 0.01f || blocked)
                     {
+                        if (twinSwords && !returning && upSword != null)
+                        {
+                            // 40층: 플레이어 뒤의 칼을 회수하고 처음 위치(머리 위로 던진 칼)로 돌아오는 돌진
+                            RetrieveSword();
+                            returning = true;
+                            dashTarget = new Vector3(upSword.position.x, transform.position.y, upSword.position.z);
+                            FaceTarget(dashTarget);
+                            state = State.DashWindup;
+                            BeginTelegraph(returnDashTelegraph, UnparryableTelegraph, instant: true);
+                            break;
+                        }
                         RetrieveSword();
+                        ClearUpSword();
                         EnterRecover(dashRecover);
                     }
                     break;
                 }
+
+                // ---- 40층: 흑염 X자 검기 ----
+                case State.CrossWindup:
+                    FaceTarget(Player.position);
+                    if (TickTelegraph(dt))
+                    {
+                        FlashAttack();
+                        Vector3 from = Feet + transform.forward * (transform.localScale.x * 0.5f + 0.5f);
+                        CrossWave.Spawn(from, Player.position - transform.position, crossWidth, crossSpeed, crossDistance,
+                                        Damage(crossDamageMultiplier), crossHeight, crossArmAngle, crossMaterial);
+                        crossReadyAt = Now + crossCooldown;
+                        EnterRecover(crossRecover);
+                    }
+                    break;
+
+                // ---- 40층 2페이즈: 쌍검 회오리 ----
+                case State.SpinWindup:
+                    FaceTarget(Player.position);
+                    if (TickTelegraph(dt))
+                    {
+                        state = State.Spinning;
+                        spinUntil = Now + spinDuration;
+                        nextTick = Now;
+                        spinDisc = AoeZone.MakeDisc(null, "KnightSpin", 0f, spinRadius * 2f, markerMaterial, new Color(1f, 0.2f, 0.15f, 0.35f));
+                    }
+                    break;
+
+                case State.Spinning:
+                    UpdateSpin(dt);
+                    break;
 
                 // ---- 순간이동 연쇄 낙하 ----
                 case State.ChainWindup:
@@ -221,10 +324,23 @@ namespace TowerClimb
                 BeginTelegraph(chainTelegraph, ChainTelegraph);
                 return;
             }
+            if (spinEnabled && Phase >= 2 && Now >= spinReadyAt)
+            {
+                spinReadyAt = Now + spinCooldown;
+                state = State.SpinWindup;
+                BeginTelegraph(spinTelegraph, UnparryableTelegraph, instant: true);
+                return;
+            }
             if (Now >= throwReadyAt && d >= throwMinDistance)
             {
                 state = State.ThrowWindup;
                 BeginTelegraph(throwTelegraph, ThrowTelegraph);
+                return;
+            }
+            if (crossWaveEnabled && Now >= crossReadyAt && d >= crossMinDistance)
+            {
+                state = State.CrossWindup;
+                BeginTelegraph(crossTelegraph, NormalTelegraph);
                 return;
             }
             if (d <= basicStartRange)
@@ -422,11 +538,111 @@ namespace TowerClimb
             markerFill = null;
         }
 
+        // ---- 40층: 머리 위로 던진 칼 ----
+
+        void ThrowSwordUp(float flightTime)
+        {
+            ClearUpSword();
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "UpSword";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.localScale = new Vector3(0.15f, 0.15f, 1.4f);
+            if (swordMaterial != null) go.GetComponent<Renderer>().sharedMaterial = swordMaterial;
+            upSword = go.transform;
+            upSwordBase = new Vector3(transform.position.x, 0f, transform.position.z);
+            upSwordTime = 0f;
+            upSwordDuration = Mathf.Max(0.5f, flightTime);
+            upSwordLanded = false;
+            UpdateUpSword(0f);
+        }
+
+        void UpdateUpSword(float dt)
+        {
+            if (upSword == null || upSwordLanded) return;
+            upSwordTime += dt;
+            float t = Mathf.Clamp01(upSwordTime / upSwordDuration);
+            float start = transform.localScale.y * 2f;   // 머리 높이에서 출발
+            float h = Mathf.Lerp(start, 0.5f, t) + 4f * (upSwordHeight - start) * t * (1f - t);
+            upSword.position = upSwordBase + Vector3.up * Mathf.Max(0.5f, h);
+            upSword.rotation = Quaternion.Euler(-90f + 360f * t * 2f, transform.eulerAngles.y, 0f);   // 빙글빙글 돌며 떨어진다
+            if (t >= 1f)
+            {
+                upSwordLanded = true;
+                upSword.rotation = Quaternion.Euler(60f, transform.eulerAngles.y, 0f);   // 바닥에 꽂힌 모양
+            }
+        }
+
+        void ClearUpSword()
+        {
+            if (upSword != null) Destroy(upSword.gameObject);
+            upSword = null;
+            upSwordLanded = false;
+        }
+
+        // ---- 40층 2페이즈: 쌍검 회오리 ----
+
+        void UpdateSpin(float dt)
+        {
+            Vector3 to = Player.position - transform.position;
+            to.y = 0f;
+            float d = to.magnitude;
+            if (d > 0.5f) MoveBy(to / d * Mathf.Min(spinSpeed * dt, d - 0.5f));
+            transform.Rotate(0f, 900f * dt, 0f);   // 회전하는 모습
+            if (spinDisc != null) spinDisc.transform.position = new Vector3(transform.position.x, 0.03f, transform.position.z);
+
+            if (Now >= nextTick)
+            {
+                nextTick += spinTick;
+                FlashAttack();
+                if (d <= spinRadius + 0.4f && Player.position.y - Feet.y < 3f)
+                    Hit(Damage(spinDamageMultiplier), 2f, false, true, false);   // 패링 불가, 대시 가능
+            }
+
+            if (Now >= spinUntil)
+            {
+                ClearSpin();
+                FaceTarget(Player.position);
+                EnterRecover(spinDizzy);   // 어지러워 멈춘다 (반격 기회)
+            }
+        }
+
+        void ClearSpin()
+        {
+            if (spinDisc != null) Destroy(spinDisc.gameObject);
+            spinDisc = null;
+        }
+
+        // ---- 40층 페이즈 전환: 검무 ----
+
+        void UpdateDance(float dt)
+        {
+            transform.Rotate(0f, 720f * dt, 0f);
+            if (Now < nextTick) return;
+            nextTick += danceTick;
+            FlashAttack();
+            Vector3 to = Player.position - transform.position;
+            if (Player.position.y - Feet.y > 3f) return;
+            to.y = 0f;
+            if (to.magnitude > danceRadius) return;
+            Player.GetComponent<IDamageable>()?.TakeDamage(new DamageInfo
+            {
+                amount = Mathf.Max(1, Mathf.RoundToInt(AttackDamage * danceDamageMultiplier)),
+                kind = HitKind.Normal,
+                sourcePosition = transform.position,
+                unparryable = true,
+                undodgeable = true,
+                noStun = true,   // 지속 피해: 가장자리로 빠져나갈 수 있게 경직 없이
+            });
+        }
+
         void Cleanup()
         {
             ClearMarker();
             ClearRect();
             RetrieveSword();
+            ClearUpSword();
+            ClearSpin();
+            if (danceDisc != null) { Destroy(danceDisc.gameObject); danceDisc = null; }
         }
 
         void OnDisable() => Cleanup();
@@ -441,6 +657,7 @@ namespace TowerClimb
             if (wasChain) chainReadyAt = Now + chainCooldown;
             if (state == State.ThrowWindup || state == State.SwordFlying || state == State.DashWindup || state == State.Dashing)
                 throwReadyAt = Now + throwCooldown;
+            if (state == State.CrossWindup) crossReadyAt = Now + crossCooldown;
             state = State.Chase;
         }
 
@@ -448,6 +665,17 @@ namespace TowerClimb
         {
             // 전환 동작이 끝나면 바로 다시 몰아붙인다
             throwReadyAt = Mathf.Min(throwReadyAt, Now + transitionTime + 1f);
+            spinReadyAt = Now + transitionTime + 3f;   // 40층: 전환 뒤 조금 있다가 회오리
+
+            if (swordDance)
+            {
+                // 아레나 중앙으로 순간이동해 전환 시간 동안 검무 (04 8.6, 사용자 지정)
+                TeleportTo(new Vector3(0f, transform.localScale.y, 0f));
+                nextTick = Now + danceTick;
+                if (danceDisc != null) Destroy(danceDisc.gameObject);
+                danceDisc = AoeZone.MakeDisc(null, "KnightDance", 0f, danceRadius * 2f, markerMaterial, new Color(1f, 0.15f, 0.1f, 0.35f));
+                danceDisc.transform.position = new Vector3(0f, 0.03f, 0f);
+            }
         }
     }
 }
