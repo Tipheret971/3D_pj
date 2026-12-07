@@ -40,6 +40,9 @@ namespace TowerClimb
         float transitionUntil = -1f;
         bool groggyActive;
 
+        /// <summary>HUD 체력 바에 세로선으로 표시할 HP 비율들. 기본은 페이즈 전환 지점</summary>
+        public virtual float[] HpMarkers => phase2Threshold > 0f ? new[] { phase2Threshold } : System.Array.Empty<float>();
+
         /// <summary>true인 동안 그로기 게이지가 잠긴다(강력한 공격 중)</summary>
         protected virtual bool AttackLocksGroggy => false;
         protected override bool ShowHeadBar => false;

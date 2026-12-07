@@ -148,6 +148,14 @@ public static class PrototypeSceneBuilder
         knightPrefab.markerMaterial = MakeTransparentMaterial("KnightMarker", new Color(0.9f, 0.85f, 1f, 0.35f));
         knightPrefab.markerFillMaterial = MakeMaterial("KnightMarkerFill", new Color(0.25f, 0.1f, 0.45f));
         PrefabUtility.SavePrefabAsset(knightPrefab.gameObject);
+
+        // 15층 보스 소환사 (04 8.1, 7.10): 크기 1.4배, 페이즈 전환 없음. 패링할 공격이 없어 그로기 게이지를 작게(3타·일격만)
+        var summonerMat = MakeMaterial("BossSummoner", new Color(0.2f, 0.12f, 0.3f));
+        var summonerPrefab = MakeEnemyPrefab<Summoner>("Boss_Summoner", summonerMat, 700, 15, null, EnemyKind.Boss, 1.4f, "소환사");
+        summonerPrefab.phase2Threshold = 0f;
+        summonerPrefab.groggyMax = 200f;
+        summonerPrefab.aoeMaterial = aoeMat;
+        PrefabUtility.SavePrefabAsset(summonerPrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -165,6 +173,7 @@ public static class PrototypeSceneBuilder
         runner.commanderPrefab = commanderPrefab;
         runner.golemPrefab = golemPrefab;
         runner.knightPrefab = knightPrefab;
+        runner.summonerPrefab = summonerPrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

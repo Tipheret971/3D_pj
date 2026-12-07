@@ -183,6 +183,20 @@ namespace TowerClimb
         }
 
         /// <summary>
+        /// 처치로 치지 않고 바로 없앤다(Died를 부르지 않음). 소환사를 처치하면 남은 소환 적이 사라질 때 쓴다 (04 8.1, B6).
+        /// </summary>
+        public void Dismiss()
+        {
+            if (IsDead) return;
+            IsDead = true;
+            Telegraphing = false;
+            col.enabled = false;
+            SetVisible(false);
+            respawnDelay = 0f;
+            Destroy(gameObject, 0.1f);
+        }
+
+        /// <summary>
         /// 맵에서 사라지거나(hidden) 다시 나타난다. 사라진 동안은 보이지 않고 콜라이더도 꺼져 맞지 않는다 (쌍검 기사).
         /// </summary>
         protected void SetHidden(bool hidden)

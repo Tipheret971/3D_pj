@@ -84,8 +84,8 @@ namespace TowerClimb
             // 체력 바
             Fill(x - 2, y + 28, bw + 4, 18, new Color(0f, 0f, 0f, 0.75f));
             Fill(x, y + 30, bw * b.Hp / b.MaxHp, 14, b.Transitioning ? new Color(0.6f, 0.6f, 0.7f) : new Color(0.8f, 0.15f, 0.15f));
-            if (b.phase2Threshold > 0f)   // 페이즈 전환 지점 표시
-                Fill(x + bw * b.phase2Threshold - 1, y + 28, 2, 18, new Color(1f, 1f, 1f, 0.8f));
+            foreach (float mark in b.HpMarkers)   // 페이즈 전환·소환 지점 표시
+                Fill(x + bw * mark - 1, y + 28, 2, 18, new Color(1f, 1f, 1f, 0.8f));
 
             // 그로기 게이지: 잠기면 회색, 그로기 중이면 주황으로 줄어든다
             float gy = y + 50;

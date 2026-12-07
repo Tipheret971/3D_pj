@@ -23,6 +23,7 @@ namespace TowerClimb
         public Enemy commanderPrefab;
         public Boss golemPrefab;
         public Boss knightPrefab;
+        public Boss summonerPrefab;
         [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
@@ -176,6 +177,11 @@ namespace TowerClimb
             if (health.IsDead) { Finish(false, "쓰러짐", true); return; }
             if (TimeRemaining <= 0f) { Finish(false, "시간 초과", true); return; }
 
+            // 보스를 처치하면 남은 적(소환된 적)은 모두 사라지고 클리어한다 (04 8.1, B6)
+            if (CurrentBoss != null && CurrentBoss.IsDead)
+                foreach (Enemy e in spawned)
+                    if (e != null && !e.IsDead) e.Dismiss();
+
             EnemiesAlive = 0;
             foreach (Enemy e in spawned)
                 if (e != null && !e.IsDead) EnemiesAlive++;
@@ -207,7 +213,33 @@ namespace TowerClimb
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
-        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : null;
+        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : null;
+
+        /// <summary>
+        /// 싸움 중에 적을 더한다(소환사의 소환, 04 8.1). 이번 층 스케일링을 따르고 처치 수·남은 적에 들어간다.
+        /// </summary>
+        public Enemy Summon(Enemy prefab, Vector3 position, Vector3 facing)
+        {
+            if (prefab == null || State != FloorState.Combat) return null;
+            position.y = prefab.transform.localScale.y;   // 캡슐 중심 높이 = 크기 배율
+            facing.y = 0f;
+            Enemy e = Instantiate(prefab, position, Quaternion.LookRotation(facing.sqrMagnitude > 0.01f ? facing : Vector3.back));
+            e.ApplyScaling(hpMul, atkMul);
+            e.BeginAfter(spawnIdleTime);
+            e.Died += _ => Kills++;
+            spawned.Add(e);
+            TotalEnemies++;
+            return e;
+        }
+
+        /// <summary>살아 있는 적 중 kind인 것의 수</summary>
+        public int CountAlive(EnemyKind kind)
+        {
+            int n = 0;
+            foreach (Enemy e in spawned)
+                if (e != null && !e.IsDead && e.kind == kind) n++;
+            return n;
+        }
 
         /// <summary>보스 층: 아레나를 지름 40 m로 넓히고 플레이어를 남쪽 끝 가까이 세운다 (04 4장)</summary>
         void PrepareBossArena()
