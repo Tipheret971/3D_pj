@@ -36,7 +36,7 @@ namespace TowerClimb
             if (kb == null) return;
             SaveData d = SaveManager.Data;
             if (kb.f9Key.wasPressedThisFrame) { d.upgradeCurrency += 1000; d.unlockCurrency += 20; SaveManager.Save(); }
-            if (kb.f10Key.wasPressedThisFrame) { d.currentFloor++; d.highestFloor = Mathf.Max(d.highestFloor, d.currentFloor); d.currentFloorFailCount = 0; SaveManager.Save(); }
+            if (kb.f10Key.wasPressedThisFrame && d.currentFloor < ProgressionRules.RooftopFloor) { d.currentFloor++; d.highestFloor = Mathf.Max(d.highestFloor, d.currentFloor); d.currentFloorFailCount = 0; SaveManager.Save(); }
             if (kb.f11Key.wasPressedThisFrame && d.currentFloor > 1) { d.currentFloor--; d.currentFloorFailCount = 0; SaveManager.Save(); }
             if (kb.f12Key.wasPressedThisFrame) { SaveManager.DeleteAll(); practiceFloor = 1; }
 #endif
@@ -78,9 +78,12 @@ namespace TowerClimb
             // 도전 층 정보
             FloorType type = ProgressionRules.TypeOf(d.currentFloor);
             Fill(new Rect(left, top + 60, 1120, 110), new Color(1, 1, 1, 0.06f));
-            GUI.Label(new Rect(left + 20, top + 66, 500, 40), d.currentFloor + "층  (" + ProgressionRules.TypeName(type) + ")", big);
+            bool rooftop = ProgressionRules.IsRooftop(d.currentFloor);
+            GUI.Label(new Rect(left + 20, top + 66, 500, 40),
+                ProgressionRules.FloorName(d.currentFloor) + "  (" + (rooftop ? "최종 보스" : ProgressionRules.TypeName(type)) + ")", big);
             ProgressionRules.Reward(d.currentFloor, out int essence, out int sigil);
-            GUI.Label(new Rect(left + 20, top + 106, 760, 30), "첫 클리어 보상: 정수 " + essence + ", 각인석 " + sigil + "     최고 도달 층 " + d.highestFloor, small);
+            string rewardText = rooftop ? (d.gameCleared ? "게임 클리어 달성" : "클리어하면 게임 클리어") : "첫 클리어 보상: 정수 " + essence + ", 각인석 " + sigil;
+            GUI.Label(new Rect(left + 20, top + 106, 760, 30), rewardText + "     최고 도달 층 " + ProgressionRules.FloorName(Mathf.Min(d.highestFloor, ProgressionRules.RooftopFloor)), small);
             if (d.currentFloorFailCount > 0)
             {
                 int pct = 3 * Mathf.Min(d.currentFloorFailCount, 10);
@@ -116,7 +119,7 @@ namespace TowerClimb
             GUI.enabled = hasPractice;
             practiceFloor = Mathf.Clamp(practiceFloor, 1, Mathf.Max(1, d.highestFloor - 1));
             if (GUI.Button(new Rect(left + 260, y, 40, 34), "<", center)) practiceFloor = Mathf.Max(1, practiceFloor - 1);
-            GUI.Label(new Rect(left + 305, y, 110, 34), hasPractice ? practiceFloor + "층" : "-", center);
+            GUI.Label(new Rect(left + 305, y, 110, 34), hasPractice ? ProgressionRules.FloorName(practiceFloor) : "-", center);
             if (GUI.Button(new Rect(left + 420, y, 40, 34), ">", center)) practiceFloor = Mathf.Min(d.highestFloor - 1, practiceFloor + 1);
             if (GUI.Button(new Rect(left + 480, y, 140, 34), "연습 시작", small)) StartFloor(true);
             GUI.enabled = true;

@@ -237,6 +237,15 @@ public static class PrototypeSceneBuilder
         archmageRePrefab.rockMaterial = archmagePrefab.rockMaterial;
         archmageRePrefab.orbMaterial = MakeMaterial("DarkOrb", new Color(0.3f, 0.05f, 0.45f));
         PrefabUtility.SavePrefabAsset(archmageRePrefab.gameObject);
+
+        // 옥상 최종 보스 장검 기사 (04 8.9, 7.18): 3페이즈(HP 50% 공격력 +30%, 20% 모든 공격 패링 불가)
+        var longswordPrefab = MakeEnemyPrefab<LongswordKnight>("Boss_LongswordKnight", MakeMaterial("BossLongsword", new Color(0.55f, 0.55f, 0.6f)),
+            2500, 26, null, EnemyKind.Boss, 1.6f, "장검 기사");
+        longswordPrefab.phase2Threshold = 0.5f;
+        longswordPrefab.phase3Threshold = 0.2f;
+        longswordPrefab.swordMaterial = MakeMaterial("Longsword", new Color(0.9f, 0.9f, 0.95f));
+        longswordPrefab.effectMaterial = MakeTransparentMaterial("LongswordEffect", new Color(1f, 1f, 1f, 0.4f));
+        PrefabUtility.SavePrefabAsset(longswordPrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -262,6 +271,7 @@ public static class PrototypeSceneBuilder
         runner.knightRePrefab = knightRePrefab;
         runner.lifeCorePrefab = lifeCorePrefab;
         runner.archmageRePrefab = archmageRePrefab;
+        runner.longswordKnightPrefab = longswordPrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

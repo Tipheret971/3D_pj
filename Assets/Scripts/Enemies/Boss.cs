@@ -24,6 +24,8 @@ namespace TowerClimb
         [Header("페이즈")]
         [Tooltip("HP 비율이 이 값 아래로 떨어지면 2페이즈로 전환한다. 0이면 페이즈 전환 없음")]
         public float phase2Threshold = 0.35f;
+        [Tooltip("2페이즈에서 HP 비율이 이 값 아래로 떨어지면 3페이즈로 전환한다(옥상 장검 기사). 0이면 없음")]
+        public float phase3Threshold = 0f;
         public float transitionTime = 2.5f;
         [Tooltip("페이즈 전환 중 받는 피해 배율 (90% 감소)")] public float transitionDamageTaken = 0.1f;
 
@@ -52,7 +54,8 @@ namespace TowerClimb
         public virtual Boss HudBoss => this;
 
         /// <summary>HUD 체력 바에 세로선으로 표시할 HP 비율들. 기본은 페이즈 전환 지점</summary>
-        public virtual float[] HpMarkers => phase2Threshold > 0f ? new[] { phase2Threshold } : System.Array.Empty<float>();
+        public virtual float[] HpMarkers => phase2Threshold <= 0f ? System.Array.Empty<float>()
+            : phase3Threshold > 0f ? new[] { phase2Threshold, phase3Threshold } : new[] { phase2Threshold };
 
         /// <summary>true인 동안 그로기 게이지가 잠긴다(강력한 공격 중)</summary>
         protected virtual bool AttackLocksGroggy => false;
@@ -86,6 +89,11 @@ namespace TowerClimb
         protected override void OnDamaged(in DamageInfo info)
         {
             if (Phase == 1 && phase2Threshold > 0f && Hp <= MaxHp * phase2Threshold)
+            {
+                BeginTransition();
+                return;
+            }
+            if (Phase == 2 && phase3Threshold > 0f && Hp <= MaxHp * phase3Threshold)
             {
                 BeginTransition();
                 return;
@@ -145,7 +153,7 @@ namespace TowerClimb
 
         void BeginTransition()
         {
-            Phase = 2;
+            Phase++;
             // 그로기 중이었다면 끝내고 바로 전환 동작에 들어간다
             groggyActive = false;
             groggyUntil = -1f;

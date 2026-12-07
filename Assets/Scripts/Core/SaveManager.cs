@@ -15,10 +15,12 @@ namespace TowerClimb
         public int unlockCurrency;
         public int[] statLevels = new int[ProgressionRules.StatCount];
         public int[] abilityLevels = new int[ProgressionRules.AbilityCount];
+        /// <summary>옥상 최종 보스를 처치했다 (게임 클리어, 04 7.18)</summary>
+        public bool gameCleared;
 
         public void Fix()
         {
-            currentFloor = Mathf.Max(1, currentFloor);
+            currentFloor = Mathf.Clamp(currentFloor, 1, ProgressionRules.RooftopFloor);
             highestFloor = Mathf.Max(currentFloor, highestFloor);
             currentFloorFailCount = Mathf.Max(0, currentFloorFailCount);
             if (statLevels == null || statLevels.Length != ProgressionRules.StatCount)

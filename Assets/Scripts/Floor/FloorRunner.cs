@@ -31,6 +31,7 @@ namespace TowerClimb
         public Boss knightRePrefab;
         public Boss lifeCorePrefab;
         public Boss archmageRePrefab;
+        public Boss longswordKnightPrefab;
         [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
@@ -69,6 +70,8 @@ namespace TowerClimb
         public int RewardSigil { get; private set; }
         public int FailCountAfter { get; private set; }
         public int NextFloor { get; private set; }
+        /// <summary>이번 결과로 게임을 클리어했다(옥상 첫 클리어)</summary>
+        public bool GameClearedNow { get; private set; }
 
         /// <summary>웨이브별로 나올 적 (층 번호로 고정, F1)</summary>
         readonly List<List<Enemy>> waves = new List<List<Enemy>>();
@@ -225,7 +228,7 @@ namespace TowerClimb
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
-        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : floor == 20 ? ghostPrefab : floor == 25 ? archmagePrefab : floor == 30 ? golemRePrefab : floor == 35 ? dragonPrefab : floor == 40 ? knightRePrefab : floor == 45 ? lifeCorePrefab : floor == 50 ? archmageRePrefab : null;
+        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : floor == 20 ? ghostPrefab : floor == 25 ? archmagePrefab : floor == 30 ? golemRePrefab : floor == 35 ? dragonPrefab : floor == 40 ? knightRePrefab : floor == 45 ? lifeCorePrefab : floor == 50 ? archmageRePrefab : ProgressionRules.IsRooftop(floor) ? longswordKnightPrefab : null;
 
         /// <summary>
         /// 싸움 중에 적을 더한다(소환사의 소환, 04 8.1). 이번 층 스케일링을 따르고 처치 수·남은 적에 들어간다.
@@ -404,8 +407,19 @@ namespace TowerClimb
                 RewardSigil = sigil;
                 d.upgradeCurrency += essence;
                 d.unlockCurrency += sigil;
-                d.currentFloor = Floor + 1;
-                d.highestFloor = Mathf.Max(d.highestFloor, d.currentFloor);
+                if (ProgressionRules.IsRooftop(Floor))
+                {
+                    // 옥상 클리어 = 게임 클리어. 그 위로는 층이 없어 도전 층은 옥상에 머물고, 연습 모드로 옥상까지 고를 수 있게 한다
+                    GameClearedNow = !d.gameCleared;
+                    d.gameCleared = true;
+                    d.currentFloor = Floor;
+                    d.highestFloor = Mathf.Max(d.highestFloor, Floor + 1);
+                }
+                else
+                {
+                    d.currentFloor = Floor + 1;
+                    d.highestFloor = Mathf.Max(d.highestFloor, d.currentFloor);
+                }
                 d.currentFloorFailCount = 0;
             }
             else if (countFail)

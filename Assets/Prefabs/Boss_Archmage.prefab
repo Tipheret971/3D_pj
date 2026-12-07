@@ -142,6 +142,7 @@ MonoBehaviour:
   groggyDuration: 5
   groggyDamageTaken: 1.5
   phase2Threshold: 0.35
+  phase3Threshold: 0
   transitionTime: 2.5
   transitionDamageTaken: 0.1
   moveSpeed: 2.5

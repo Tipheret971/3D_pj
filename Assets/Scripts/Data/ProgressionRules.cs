@@ -10,6 +10,12 @@ namespace TowerClimb
     {
         public const int StatCount = 5;
         public const int AbilityCount = 9;
+        /// <summary>옥상(최종 보스) 층 번호. 50층 다음이다 (04 0장, 8.9). 그 위로는 층이 없다</summary>
+        public const int RooftopFloor = 51;
+
+        public static bool IsRooftop(int floor) => floor == RooftopFloor;
+        /// <summary>화면에 보일 층 이름: 51층은 "옥상"</summary>
+        public static string FloorName(int floor) => IsRooftop(floor) ? "옥상" : floor + "층";
 
         static readonly int[] maxLevels = { 30, 30, 20, 15, 20 };
         static readonly int[] baseCosts = { 15, 15, 20, 20, 20 };
@@ -46,7 +52,7 @@ namespace TowerClimb
         /// <summary>04 1장: 5의 배수는 보스, 6층부터 각 구간의 두 번째·네 번째 층은 엘리트</summary>
         public static FloorType TypeOf(int floor)
         {
-            if (floor % 5 == 0) return FloorType.Boss;
+            if (floor % 5 == 0 || IsRooftop(floor)) return FloorType.Boss;
             int pos = floor % 5;
             if (floor >= 6 && (pos == 2 || pos == 4)) return FloorType.Elite;
             return FloorType.Normal;
@@ -57,6 +63,8 @@ namespace TowerClimb
         /// <summary>03 1장 층별 지급량 (첫 클리어)</summary>
         public static void Reward(int floor, out int essence, out int sigil)
         {
+            // 옥상: 재화 없음. 재화 총량은 50층까지로 설계했고(03 1장) 옥상을 깨면 게임 클리어다 (04 7.18, 임의)
+            if (IsRooftop(floor)) { essence = 0; sigil = 0; return; }
             switch (TypeOf(floor))
             {
                 case FloorType.Boss: essence = 100 + 10 * floor; sigil = 3; break;

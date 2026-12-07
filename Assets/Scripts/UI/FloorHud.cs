@@ -47,7 +47,7 @@ namespace TowerClimb
             }
 
             float w = Screen.width, h = Screen.height;
-            string floorLabel = runner.Floor + "층" + (runner.IsPractice ? " (연습)" : "");
+            string floorLabel = ProgressionRules.FloorName(runner.Floor) + (runner.IsPractice ? " (연습)" : "");
 
             // 상단: 층·남은 시간
             if (runner.State != FloorState.Intro)
@@ -135,7 +135,10 @@ namespace TowerClimb
                 {
                     Text(new Rect(0, y + 134, w, 30),
                         "획득  정수 +" + runner.RewardEssence + "   각인석 +" + runner.RewardSigil, mid, new Color(0.6f, 0.9f, 1f));
-                    Text(new Rect(0, y + 168, w, 30), "다음 도전: " + runner.NextFloor + "층", mid, Color.white);
+                    if (ProgressionRules.IsRooftop(runner.Floor))
+                        Text(new Rect(0, y + 168, w, 30), runner.GameClearedNow ? "게임 클리어! 탑의 정상에 올랐습니다" : "게임 클리어", mid, new Color(1f, 0.85f, 0.4f));
+                    else
+                        Text(new Rect(0, y + 168, w, 30), "다음 도전: " + ProgressionRules.FloorName(runner.NextFloor), mid, Color.white);
                 }
             }
             else
