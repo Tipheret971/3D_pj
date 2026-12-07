@@ -16,6 +16,7 @@ namespace TowerClimb
     public class Golem : Boss
     {
         static readonly Color NormalTelegraph = new Color(1f, 0.55f, 0.1f);   // 패링 가능한 예고는 주황
+        static readonly Color ChainTelegraph = new Color(0.65f, 0.2f, 1f);   // 흑마법 사슬 예고는 보라 (플레이테스트)
         static readonly Color UnparryableTelegraph = Color.red;               // 패링 불가는 빨강 (04 3.3)
 
         public float moveSpeed = 2.5f;
@@ -240,7 +241,7 @@ namespace TowerClimb
             {
                 chainReadyAt = Now + chainCooldown;
                 state = State.ChainWindup;
-                BeginTelegraph(chainTelegraph, NormalTelegraph);
+                BeginTelegraph(chainTelegraph, ChainTelegraph);
                 return;
             }
 
