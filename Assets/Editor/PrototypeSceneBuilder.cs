@@ -165,6 +165,16 @@ public static class PrototypeSceneBuilder
         ghostPrefab.handMaterial = MakeTransparentMaterial("GhostHand", new Color(0.85f, 0.9f, 1f, 0.75f));
         ghostPrefab.cloneMaterial = MakeTransparentMaterial("GhostClone", new Color(0.85f, 0.95f, 1f, 0.6f));
         PrefabUtility.SavePrefabAsset(ghostPrefab.gameObject);
+
+        // 25층 보스 마법사 (04 8.3, 7.12): 크기 1.5배, 2페이즈 HP 35%. 화살 패링은 게이지가 없어 게이지를 작게
+        var archmagePrefab = MakeEnemyPrefab<Archmage>("Boss_Archmage", MakeMaterial("BossArchmage", new Color(0.18f, 0.08f, 0.28f)),
+            1000, 18, null, EnemyKind.Boss, 1.5f, "대마법사");
+        archmagePrefab.phase2Threshold = 0.35f;
+        archmagePrefab.groggyMax = 300f;
+        archmagePrefab.effectMaterial = MakeTransparentMaterial("ArchmageEffect", new Color(1f, 1f, 1f, 0.45f));
+        archmagePrefab.arrowMaterial = MakeMaterial("MagicArrow", new Color(0.8f, 0.45f, 1f));
+        archmagePrefab.rockMaterial = MakeMaterial("MeteorRock", new Color(0.45f, 0.18f, 0.1f));
+        PrefabUtility.SavePrefabAsset(archmagePrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -184,6 +194,7 @@ public static class PrototypeSceneBuilder
         runner.knightPrefab = knightPrefab;
         runner.summonerPrefab = summonerPrefab;
         runner.ghostPrefab = ghostPrefab;
+        runner.archmagePrefab = archmagePrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

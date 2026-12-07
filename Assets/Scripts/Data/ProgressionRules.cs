@@ -65,6 +65,13 @@ namespace TowerClimb
             }
         }
 
+        /// <summary>
+        /// 보스 층의 추천 능력 (04 8.0, B5). 일격으로만 파훼되는 패턴이 있는 25층·50층·옥상(51)은 일격.
+        /// 없으면 null. 준비화면 도전 층 정보에 표시한다.
+        /// </summary>
+        public static AbilityType? RecommendedAbility(int floor) =>
+            floor == 25 || floor == 50 || floor == 51 ? AbilityType.Strike : (AbilityType?)null;
+
         /// <summary>제한 시간 (04 1.1): 보스 층 7분, 그 외 5분</summary>
         public static float TimeLimit(int floor) => TypeOf(floor) == FloorType.Boss ? 420f : 300f;
     }

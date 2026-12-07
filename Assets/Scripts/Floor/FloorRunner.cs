@@ -25,6 +25,7 @@ namespace TowerClimb
         public Boss knightPrefab;
         public Boss summonerPrefab;
         public Boss ghostPrefab;
+        public Boss archmagePrefab;
         [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
@@ -209,12 +210,14 @@ namespace TowerClimb
                 Projectile.DestroyAll();
                 SwordWave.DestroyAll();
                 AoeZone.DestroyAll();
+                Meteor.DestroyAll();
+                ShockRing.DestroyAll();
                 SceneManager.LoadScene(prepareScene);
             }
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
-        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : floor == 20 ? ghostPrefab : null;
+        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : floor == 20 ? ghostPrefab : floor == 25 ? archmagePrefab : null;
 
         /// <summary>
         /// 싸움 중에 적을 더한다(소환사의 소환, 04 8.1). 이번 층 스케일링을 따르고 처치 수·남은 적에 들어간다.
@@ -376,6 +379,8 @@ namespace TowerClimb
             Projectile.DestroyAll();
             SwordWave.DestroyAll();
             AoeZone.DestroyAll();
+            Meteor.DestroyAll();
+            ShockRing.DestroyAll();
 
             // 결과 처리 (02 2.3). 연습 모드는 아무것도 바꾸지 않는다 (02 2.5).
             if (IsPractice) return;

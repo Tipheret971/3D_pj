@@ -95,6 +95,17 @@ namespace TowerClimb
                 GUI.color = Color.white;
             }
 
+            // 추천 능력 (04 8.0, B5): 일격으로만 파훼되는 패턴이 있는 보스 층
+            AbilityType? recommended = ProgressionRules.RecommendedAbility(d.currentFloor);
+            if (recommended.HasValue)
+            {
+                bool owned = SaveManager.AbilityLevel(recommended.Value) > 0;
+                GUI.color = owned ? new Color(1f, 0.85f, 0.4f) : new Color(1f, 0.35f, 0.3f);
+                GUI.Label(new Rect(left + 380, top + 134, 440, 30),
+                    "추천 능력: " + AbilityRules.Name(recommended.Value) + (owned ? "" : "  (아직 없음 — 필수)"), small);
+                GUI.color = Color.white;
+            }
+
             if (GUI.Button(new Rect(left + 840, top + 80, 260, 70), "도전 시작", center))
                 StartFloor(false);
 

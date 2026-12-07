@@ -35,10 +35,11 @@
 - **방패병·지휘관 (구현함 2026-12-07, 플레이 확인 전):** `ShieldBearer`(잡몹, 정면 피해 60% 감소·경직 없음)·`Commander`(엘리트, HP 120, 반경 13 m 잡몹 강화). 11층부터 잡몹 순서에 방패병, 보스 층이 아닌 층의 마지막 웨이브에 지휘관 1체(04 7.2, 7.4). 구현값은 04 7.9. 외형은 임시 프리미티브(방패 판자·깃발). 준비화면 F11로 11층 이상에 들어가 확인한다. 플레이테스트 반영: 지휘관 HP 120·반경 13 m, 방패병 정면 경직·넉백 없음.
 - **15층 소환사 (구현함 2026-12-07, 플레이 확인 전):** `Summoner`(`Boss` 상속). 주기 소환(30초)·장판·HP 구간 소환(04 8.1, 구현값 7.10). 플레이테스트로 소환 주기를 늘리고 구간 소환을 줄였다. 소환은 `FloorRunner.Summon`, 보스를 처치하면 남은 적은 `Enemy.Dismiss`로 사라진다(04 7.6). HP 700·그로기 게이지 200은 임의 값. 외형은 임시 프리미티브. 준비화면 F11로 15층에 들어가 확인한다. 다음 보스는 20층 고스트(04 8.2).
 - **20층 고스트 (구현함 2026-12-07, 플레이 확인 전):** `Ghost`(`Boss` 상속) + 손·분신 `GhostPart`. 1·2단계는 숨어서 바람·유령 손 돌진, 추적 장판·큰 장판·솟은 손, 30%에서 나타나 돌진·분신(04 8.2, 구현값 7.11). 그로기 게이지 없이 패턴 파훼로만 그로기(`Boss.EnterPatternGroggy`). 플레이어 속박 상태 `PlayerController.Root`를 새로 만들었다(05 12.5). HP 1200(플레이테스트로 2배)·공격력 16과 여러 속도·피해 배율은 임의 값. 준비화면 F11로 20층에 들어가 확인한다.
+- **25층 대마법사 (구현함 2026-12-07, 플레이 확인 전):** `Archmage`(`Boss` 상속) + 효과 `Meteor`·`ShockRing`. 마법 화살·메테오(지름 15 m, 사용자 결정)·배리어(일격으로 파괴)·파동(04 8.3, 구현값 7.12). 준비화면 "추천 능력: 일격"(`ProgressionRules.RecommendedAbility`, 25·50·옥상). HP 1000·공격력 18·그로기 게이지 300은 임의 값. 준비화면 F11로 25층에 들어가 확인한다.
 
 작업 순서 (사용자 결정 2026-12-07): **보스 기능 구현을 먼저 끝내고 3D 모델은 그 뒤에 한다.** 준비화면 "추천 능력: 일격" 표시(04 8.0)는 25층 보스를 만들 때 함께 넣는다.
 
-- **다음: 25층 마법사 보스 (04 8.3) + 추천 능력 표시.** 그 뒤 30층 골렘(re)부터 차례로(04 8.4~8.9). 새 보스는 `Boss`를 상속하고 `FloorRunner.BossFor`에 연결한다(05 12.5). 아직 만들지 않은 보스 층은 잡몹 층으로 나온다(04 7.2).
+- **다음: 30층 골렘(re) (04 8.4).** 그 뒤 35층 드래곤부터 차례로(04 8.5~8.9). 새 보스는 `Boss`를 상속하고 `FloorRunner.BossFor`에 연결한다(05 12.5). 아직 만들지 않은 보스 층은 잡몹 층으로 나온다(04 7.2).
 - **보스 기능을 마친 뒤 — 3D 모델 (M6 계속):** 5층 문지기 골렘부터. 외형을 사용자에게 묻고 VARCO 3D로 만든다(이미지 → 메시 → 리깅 → 애니메이션). 돌격병·투척병·자폭체와 같은 방식(05 12.6). 모델을 넣은 뒤 그로기 밸런싱(05 8.4).
 - 그 밖에 남은 M6 일: 플레이어 1인칭 검, 엘리트(광전사·마법사)와 쌍검 기사 모델(외형은 사용자에게 묻기), 효과음·UI 교체(3.4).
 
@@ -92,7 +93,7 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `Meteor`, `ShockRing`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

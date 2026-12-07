@@ -251,6 +251,15 @@ namespace TowerClimb
 
         protected void FlashAttack() => attackFlashUntil = Time.time + 0.1f;
 
+        /// <summary>HP를 회복한다(최대 HP를 넘지 않음). 실제로 회복한 양을 돌려준다. 25층 마법사 배리어.</summary>
+        protected int RestoreHp(int amount)
+        {
+            if (IsDead || amount <= 0) return 0;
+            int before = Hp;
+            Hp = Mathf.Min(MaxHp, Hp + amount);
+            return Hp - before;
+        }
+
         /// <summary>몸 색의 투명도를 바꾼다(반투명 재질일 때만 보인다). 고스트 분신이 사라질 때 쓴다.</summary>
         protected void SetBaseAlpha(float alpha)
         {
