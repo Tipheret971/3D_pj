@@ -6,11 +6,11 @@ namespace TowerClimb
     /// <summary>
     /// 20층 보스 고스트 (04 8.2, 7.11). 그로기 게이지가 없고 패턴 파훼로만 그로기에 빠진다(B14).
     /// - 1단계(HP 100~60%): 시작하자마자 숨는다. 패턴 1(바람 3~4번 → 유령 손 돌진)을 반복한다.
-    ///   손을 패링하면 손이 6초 그로기로 떨어지고, 손에 준 피해가 본체 HP로 들어간다. 놓치면 바로 바람부터 다시(B10).
+    ///   손을 패링하면 손이 4초 그로기로 떨어지고, 손에 준 피해가 본체 HP로 들어간다. 놓치면 바로 바람부터 다시(B10).
     /// - 2단계(60~30%): 패턴마다 패턴 2(70%)·패턴 1(30%)(B11). 패턴 2는 추적 장판 3~4번(맞으면 속박) → 큰 장판(회피·패링 불가)
-    ///   → 가운데에 손이 5초 솟음(피해 70% 감소, 일격을 맞히면 6초 그로기).
+    ///   → 가운데에 손이 5초 솟음(피해 70% 감소, 일격을 맞히면 4초 그로기, 큰 장판에 맞았으면 1초 만에 사라짐).
     /// - 3단계(30% 이하): 페이즈 전환으로 나타나 빠르게 움직이며 거리를 둔다. 돌진(패링 불가 3번 + 패링 가능 1번, 패링하면 4초 그로기)과
-    ///   분신(속박 + 분신 5·본체가 하나씩 돌진, 분신을 패링하면 폭발 함정, 본체를 패링하면 5초 그로기)을 번갈아 쓴다.
+    ///   분신(속박 + 분신 5·본체가 하나씩 돌진, 분신을 패링하면 폭발 함정, 본체를 패링하면 4초 그로기, 첫 돌진은 항상 분신)을 번갈아 쓴다.
     /// </summary>
     public class Ghost : Boss
     {
@@ -49,7 +49,7 @@ namespace TowerClimb
         public float handSpeed = 30f;
         public float handDamageMultiplier = 1.2f;
         public float handKnockback = 2.5f;
-        [Tooltip("손을 패링하면 떨어져 있는 시간(실제 시간)")] public float handGroggy = 6f;
+        [Tooltip("손을 패링하거나 솟은 손에 일격을 맞히면 그로기 시간(실제 시간). 플레이테스트: 6초 → 4초")] public float handGroggy = 4f;
         [Tooltip("손이 그로기일 때 받는 피해 배율(04 8.0 패턴 그로기)")] public float handGroggyDamageTaken = 1.5f;
 
         [Header("패턴 2 — 추적 장판·거대한 손")]
@@ -57,7 +57,7 @@ namespace TowerClimb
         [Tooltip("2단계에서 패턴 2를 고를 확률(B11)")] public float pattern2Chance = 0.7f;
         public float trackRadius = 2.5f;
         public float trackFollowTime = 1.6f;
-        [Tooltip("따라오기를 멈추고 터지기까지")] public float trackHoldTime = 0.5f;
+        [Tooltip("터지기 직전 이 시간 동안 밝아진다(그동안에도 계속 따라온다, 플레이테스트)")] public float trackHoldTime = 0.5f;
         public float trackSpeed = 6f;
         [Tooltip("바닥에서 이 높이 아래에 있으면 맞는다(일반 점프로 피함)")] public float trackHitHeight = 0.6f;
         public float trackDamageMultiplier = 0.5f;
@@ -67,6 +67,7 @@ namespace TowerClimb
         public float bigKnockback = 3f;
         public float bigHitHeight = 3f;
         [Tooltip("큰 장판 뒤 손이 솟아 있는 시간")] public float riseTime = 5f;
+        [Tooltip("큰 장판에 맞았으면 솟은 손이 이 시간 뒤 사라진다(플레이테스트)")] public float riseTimeWhenHit = 1f;
         [Tooltip("솟은 손이 받는 피해 배율(70% 감소)")] public float riseDamageTaken = 0.3f;
 
         [Header("3단계 — 본체")]
@@ -90,7 +91,7 @@ namespace TowerClimb
         public float cloneTelegraph = 0.8f;
         public float cloneSpeed = 25f;
         [Tooltip("한 명이 돌진을 마치고 다음 예고까지")] public float cloneGap = 0.3f;
-        [Tooltip("본체 돌진을 패링하면 그로기")] public float cloneGroggy = 5f;
+        [Tooltip("본체 돌진을 패링하면 그로기. 플레이테스트: 5초 → 4초")] public float cloneGroggy = 4f;
         public float cloneExplodeMultiplier = 1f;
         public float cloneBodyDamageMultiplier = 1.2f;
         public float cloneFadeTime = 0.4f;
@@ -345,8 +346,8 @@ namespace TowerClimb
         void UpdateTrack(float dt)
         {
             timer -= dt;
-            if (timer > trackHoldTime) trackPos = Vector3.MoveTowards(trackPos, PlayerFlat, trackSpeed * dt);
-            else SetColor(trackDisc, TrackReadyColor);
+            trackPos = Vector3.MoveTowards(trackPos, PlayerFlat, trackSpeed * dt);   // 터지는 순간까지 따라온다 (플레이테스트)
+            if (timer <= trackHoldTime) SetColor(trackDisc, TrackReadyColor);
             trackDisc.transform.position = trackPos + Vector3.up * 0.03f;
             if (timer > 0f) return;
 
@@ -392,9 +393,10 @@ namespace TowerClimb
             bigRing.gameObject.SetActive(false);
             bigFill.gameObject.SetActive(false);
             Vector3 p = Player.position;
+            bool bigHit = false;
             if (FlatDistance(p, bigPos) <= bigRadius && p.y < bigHitHeight)
             {
-                health.TakeDamage(new DamageInfo
+                bigHit = health.TakeDamage(new DamageInfo
                 {
                     amount = Dmg(bigDamageMultiplier),
                     kind = HitKind.Normal,
@@ -407,13 +409,13 @@ namespace TowerClimb
             }
             pc?.Unroot();
 
-            // 가운데에서 손이 솟아 5초 남는다
+            // 가운데에서 손이 솟아 5초 남는다. 큰 장판에 맞았으면 1초 만에 사라진다 (플레이테스트)
             Vector3 face = PlayerFlat - bigPos;
             ShowHand(bigPos + Vector3.up * 2f, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward),
                      new Vector3(2.5f, 4f, 1f));
             handGroggyUntil = -1f;
             state = State.Rise;
-            timer = riseTime;
+            timer = bigHit ? riseTimeWhenHit : riseTime;
         }
 
         // ================= 손·분신이 맞았을 때 =================
@@ -597,6 +599,12 @@ namespace TowerClimb
             {
                 int j = Random.Range(0, i + 1);
                 (cloneOrder[i], cloneOrder[j]) = (cloneOrder[j], cloneOrder[i]);
+            }
+            // 첫 돌진은 반드시 분신이 한다 (플레이테스트): 본체가 첫 순서면 뒤의 아무 분신과 바꾼다
+            if (cloneOrder[0] == cloneCount && cloneOrder.Count > 1)
+            {
+                int j = Random.Range(1, cloneOrder.Count);
+                (cloneOrder[0], cloneOrder[j]) = (cloneOrder[j], cloneOrder[0]);
             }
             cloneTurn = 0;
             state = State.Clone;

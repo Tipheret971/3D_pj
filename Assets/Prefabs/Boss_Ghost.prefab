@@ -162,7 +162,7 @@ MonoBehaviour:
   handSpeed: 30
   handDamageMultiplier: 1.2
   handKnockback: 2.5
-  handGroggy: 6
+  handGroggy: 4
   handGroggyDamageTaken: 1.5
   stage2Threshold: 0.6
   pattern2Chance: 0.7
@@ -178,6 +178,7 @@ MonoBehaviour:
   bigKnockback: 3
   bigHitHeight: 3
   riseTime: 5
+  riseTimeWhenHit: 1
   riseDamageTaken: 0.3
   moveSpeed: 7.5
   keepAway: 6
@@ -197,7 +198,7 @@ MonoBehaviour:
   cloneTelegraph: 0.8
   cloneSpeed: 25
   cloneGap: 0.3
-  cloneGroggy: 5
+  cloneGroggy: 4
   cloneExplodeMultiplier: 1
   cloneBodyDamageMultiplier: 1.2
   cloneFadeTime: 0.4
