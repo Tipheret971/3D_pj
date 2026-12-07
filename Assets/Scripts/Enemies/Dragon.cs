@@ -52,7 +52,7 @@ namespace TowerClimb
         public float breathAngle = 70f;
         public float breathDuration = 2f;
         public float breathTick = 0.5f;
-        public float breathDamageMultiplier = 0.35f;
+        public float breathDamageMultiplier = 0.7f;   // 플레이테스트: 0.35 → 0.7 (2배)
         public float breathCooldown = 9f;
         public float breathFirstDelay = 5f;
         public float breathRecover = 0.8f;
@@ -90,7 +90,7 @@ namespace TowerClimb
         public float rainCircleRadius = 12f;
         public float rainCooldown = 22f;
         public float landTelegraph = 1f;
-        public float landRadius = 8f;
+        [Tooltip("플레이테스트: 8 m → 맵 전체. 아레나(지름 40 m) 어디에 내려앉아도 끝까지 닿는다")] public float landRadius = 40f;
         public float landRingSpeed = 20f;
         [Tooltip("착지 충격은 바닥에서 이 높이 아래에 있으면 맞는다(일반 점프로 넘음)")] public float landHitHeight = 0.6f;
         public float landDamageMultiplier = 1f;

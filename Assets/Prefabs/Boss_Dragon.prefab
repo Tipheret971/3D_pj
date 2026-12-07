@@ -133,7 +133,7 @@ MonoBehaviour:
   kind: 2
   displayName: "\uB4DC\uB798\uACE4"
   baseMaxHp: 1600
-  baseAttackDamage: 24
+  baseAttackDamage: 31
   respawnDelay: 0
   groggyMax: 500
   groggyCombo3: 8
@@ -169,7 +169,7 @@ MonoBehaviour:
   breathAngle: 70
   breathDuration: 2
   breathTick: 0.5
-  breathDamageMultiplier: 0.35
+  breathDamageMultiplier: 0.7
   breathCooldown: 9
   breathFirstDelay: 5
   breathRecover: 0.8
@@ -201,7 +201,7 @@ MonoBehaviour:
   rainCircleRadius: 12
   rainCooldown: 22
   landTelegraph: 1
-  landRadius: 8
+  landRadius: 40
   landRingSpeed: 20
   landHitHeight: 0.6
   landDamageMultiplier: 1

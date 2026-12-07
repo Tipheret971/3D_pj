@@ -192,7 +192,7 @@ public static class PrototypeSceneBuilder
 
         // 35층 보스 드래곤 (04 8.5, 7.14): 플레이어의 약 3배, 2페이즈 HP 50%
         var dragonPrefab = MakeEnemyPrefab<Dragon>("Boss_Dragon", MakeMaterial("BossDragon", new Color(0.45f, 0.1f, 0.08f)),
-            1600, 24, null, EnemyKind.Boss, 3f, "드래곤");
+            1600, 31, null, EnemyKind.Boss, 3f, "드래곤");   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배)
         dragonPrefab.phase2Threshold = 0.5f;
         dragonPrefab.effectMaterial = MakeTransparentMaterial("DragonEffect", new Color(1f, 1f, 1f, 0.45f));
         dragonPrefab.fireMaterial = MakeMaterial("DragonFireball", new Color(1f, 0.45f, 0.1f));
