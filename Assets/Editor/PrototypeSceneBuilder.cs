@@ -218,9 +218,9 @@ public static class PrototypeSceneBuilder
 
         // 45층 보스 라이프코어 (04 8.7, 7.16): 맵 중앙 고정, 2페이즈 HP 25%. 패링할 공격이 없어 그로기 게이지를 작게
         var lifeCorePrefab = MakeEnemyPrefab<LifeCore>("Boss_LifeCore", MakeMaterial("BossLifeCore", new Color(0.55f, 0.05f, 0.15f)),
-            2000, 24, null, EnemyKind.Boss, 2f, "라이프코어");
+            2600, 24, null, EnemyKind.Boss, 2f, "라이프코어");   // 플레이테스트: HP 2000 → 2600 (×1.3)
         lifeCorePrefab.phase2Threshold = 0.25f;
-        lifeCorePrefab.groggyMax = 300f;
+        lifeCorePrefab.groggyMax = 240f;   // 플레이테스트: 300 → 240 (-20%)
         lifeCorePrefab.effectMaterial = MakeTransparentMaterial("LifeCoreEffect", new Color(1f, 1f, 1f, 0.45f));
         PrefabUtility.SavePrefabAsset(lifeCorePrefab.gameObject);
         AssetDatabase.SaveAssets();

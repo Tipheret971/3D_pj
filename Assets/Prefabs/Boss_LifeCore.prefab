@@ -132,10 +132,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.LifeCore
   kind: 2
   displayName: "\uB77C\uC774\uD504\uCF54\uC5B4"
-  baseMaxHp: 2000
+  baseMaxHp: 2600
   baseAttackDamage: 24
   respawnDelay: 0
-  groggyMax: 300
+  groggyMax: 240
   groggyCombo3: 8
   groggyStrike: 25
   groggyParry: 35
