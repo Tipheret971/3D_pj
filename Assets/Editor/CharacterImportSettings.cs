@@ -46,7 +46,7 @@ public class CharacterImportSettings : AssetPostprocessor
         var importer = (ModelImporter)assetImporter;
         string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
         bool loop = file.EndsWith("_Idle") || file.EndsWith("_Run") || file.EndsWith("_Walk")
-                 || file.EndsWith("_Back") || file.EndsWith("_Left") || file.EndsWith("_Right");
+                 || file.EndsWith("_Back") || file.EndsWith("_Left") || file.EndsWith("_Right") || file.EndsWith("_Charge");
 
         ModelImporterClipAnimation[] clips = importer.clipAnimations;
         if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;

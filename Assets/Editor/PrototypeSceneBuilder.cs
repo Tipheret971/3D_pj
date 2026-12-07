@@ -124,16 +124,30 @@ public static class PrototypeSceneBuilder
         bomberPrefab.blastMaterial = bomberMat;   // 폭발 구체는 예전 몸 색(노랑)
         PrefabUtility.SavePrefabAsset(bomberPrefab.gameObject);
         // 엘리트 (04 3.2, 05 6.3): 잡몹 기본 HP의 9배, 공격력 12~15
-        var berserkerPrefab = MakeEnemyPrefab<Berserker>("Elite_Berserker", berserkerMat, 270, 14, null, EnemyKind.Elite, 1.3f, "광전사");
-        var magePrefab = MakeEnemyPrefab<Mage>("Elite_Mage", mageMat, 180, 12, null, EnemyKind.Elite, 1.3f, "마법사");
+        // 광전사 = 양손 도끼를 든 언데드 거한(04 0.1). 공격 동작 셋: 정면 = two_hand_attack 내려찍기(돌격병과 같은 구간),
+        // 광역 = spinning_slash(Attack2), 돌진 준비 = stomp_angry(Attack3). Berserker가 SelectAttackAnim으로 고른다 (05 12.6)
+        var berserkerPrefab = MakeEnemyPrefab<Berserker>("Elite_Berserker", berserkerMat, 270, 14, null, EnemyKind.Elite, 1.3f, "광전사", model: "Berserker",
+            // 손이 가장 빠른 때(4.6초)보다 도끼날이 앞으로 내려오는 4.8초를 타격 시점으로 둔다
+            attackStart: 4.1f, attackSearchEnd: 5.0f, attackFollowThrough: 0.3f, attackHit: 4.8f,
+            // 광역 회전 베기는 뛰어올라 한 바퀴 도는 동작이라 골반 고정을 끈다(켜면 회전이 지워진다). 돌진 준비는 발을 들어 구르는 0~1.15초
+            extraAttacks: new[] { new AttackSpec("Attack2", 0.3f, 2.0f, 0.4f, locksHips: false), new AttackSpec("Attack3", 0f, 1.4f, 0f) });
+        // 마법사 = 떠다니는 망령 술사(04 0.1). 무릎 아래를 없애고 띄워 출렁인다(MakeFloating). 이동 동작 없이 대기 동작으로 떠다닌다.
+        // 공격 동작 셋: 마법탄 = palm_magic(기본), 장판 = magic_ground_attack_1(Attack2), 순간이동 = gather_hands_magic(Attack3). Mage가 SelectAttackAnim으로 고른다 (05 12.6)
+        var magePrefab = MakeEnemyPrefab<Mage>("Elite_Mage", mageMat, 180, 12, null, EnemyKind.Elite, 1.3f, "마법사", model: "Mage",
+            attackFollowThrough: 0.3f,
+            extraAttacks: new[] { new AttackSpec("Attack2", 0f, 0f, 0.3f), new AttackSpec("Attack3", 0f, 0f, 0.2f) });
         magePrefab.aoeMaterial = aoeMat;
         magePrefab.projectileMaterial = MakeMaterial("MageOrb", new Color(0.75f, 0.4f, 1f));
         PrefabUtility.SavePrefabAsset(magePrefab.gameObject);
         // 11층부터 (04 8.10): 방패병(잡몹, HP 45·공격 10), 지휘관(엘리트, HP 120·공격 없음). 방패·깃발은 스크립트가 붙인다
         var shieldBearerPrefab = MakeEnemyPrefab<ShieldBearer>("Enemy_ShieldBearer",
-            MakeMaterial("EnemyShieldBearer", new Color(0.35f, 0.45f, 0.6f)), 45, 10, null, displayName: "방패병");
+            MakeMaterial("EnemyShieldBearer", new Color(0.35f, 0.45f, 0.6f)), 45, 10, null, displayName: "방패병", model: "ShieldBearer",
+            // 방패병 = 큰 방패를 든 해골 병사(04 0.1). 공격(방패 돌진) = push(5.1초) 중 두 손으로 미는 0.8~2.5초.
+            // 방패는 따로 만든 소품(ShieldProp)을 정면 0.6 m에 고정한다(미는 손끝이 방패 뒤에 가려지는 거리)
+            attackStart: 0.8f, attackSearchEnd: 2.5f, attackFollowThrough: 0.3f);
         var commanderPrefab = MakeEnemyPrefab<Commander>("Elite_Commander",
-            MakeMaterial("EliteCommander", new Color(0.75f, 0.65f, 0.3f)), 120, 0, null, EnemyKind.Elite, 1.3f, "지휘관");
+            // 지휘관 = 등불을 든 해골 사제(04 0.1). 공격하지 않으므로 공격 동작 없음. 걷기·뒷걸음·게걸음으로 거리를 유지한다 (05 12.6)
+            MakeMaterial("EliteCommander", new Color(0.75f, 0.65f, 0.3f)), 120, 0, null, EnemyKind.Elite, 1.3f, "지휘관", model: "Commander");
         // 5층 보스 문지기 골렘 (04 3.3, 7.5): 크기 2.2배
         var golemMat = MakeMaterial("BossGolem", new Color(0.45f, 0.42f, 0.38f));
         var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘");
@@ -280,7 +294,8 @@ public static class PrototypeSceneBuilder
 
     static T MakeEnemyPrefab<T>(string name, Material mat, int hp, int damage, Material projectileMat,
         EnemyKind kind = EnemyKind.Minion, float scale = 1f, string displayName = "", string model = null,
-        float attackStart = 0f, float attackSearchEnd = -1f, float attackFollowThrough = 0.6f, bool attackLocksHips = true) where T : Enemy
+        float attackStart = 0f, float attackSearchEnd = -1f, float attackFollowThrough = 0.6f, bool attackLocksHips = true,
+        AttackSpec[] extraAttacks = null, float attackHit = -1f) where T : Enemy
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         go.name = name;
@@ -308,7 +323,20 @@ public static class PrototypeSceneBuilder
         enemy.kind = kind;
         enemy.displayName = displayName;
         if (enemy is Thrower thrower) thrower.projectileMaterial = projectileMat;
-        if (model != null) AttachCharacterModel(go, model, attackStart, attackSearchEnd, attackFollowThrough, attackLocksHips);
+        if (model != null) AttachCharacterModel(go, model, attackStart, attackSearchEnd, attackFollowThrough, attackLocksHips, extraAttacks, attackHit);
+        // 방패병: 모델이 있으면 방패도 3D 소품으로 정면에 붙인다(없으면 ShieldBearer가 판자 방패를 만든다)
+        if (enemy is ShieldBearer && model != null) AttachProp(go, "ShieldProp", "Shield", new Vector3(0f, 0.05f, 0.6f), 1.45f);
+        // 광전사: VARCO 3D가 T자세 메시에서 도끼를 빼 버려 도끼를 따로 만들어 오른손 뼈에 붙인다(대기 자세에서 날이 앞 아래를 향하게)
+        if (enemy is Berserker && model != null) AttachHandProp(go, "AxeProp", "RightHand", 1.6f, 0.25f, new Vector3(0f, -0.7f, 0.7f));
+        // 마법사: 떠다니는 망령이라 무릎 아래를 없애고 띄워 천천히 출렁인다(사용자 결정)
+        if (enemy is Mage && model != null) MakeFloating(go, 0.1f, 0.06f, 2.6f, "LeftLeg", "RightLeg");
+        // 지휘관: 왼손에 등불을 매단다(늘 수직, 주황 빛). 걷기 동작이라 원래 속도의 기준을 1.5 m/s로
+        if (enemy is Commander && model != null)
+        {
+            AttachHangingProp(go, "LanternProp", "LeftHand", 0.45f, new Color(1f, 0.6f, 0.2f));
+            var ca = go.GetComponentInChildren<EnemyAnimator>();
+            if (ca != null) ca.moveClipSpeed = 1.5f;
+        }
 
         string path = "Assets/Prefabs/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -326,7 +354,16 @@ public static class PrototypeSceneBuilder
     /// 동작 파일: _Idle, _Run, _Attack, _HitLight, _HitStrong, _Death, (선택) _Back·_Left·_Right(뒷걸음·게걸음). 없으면 캡슐 그대로 둔다.
     /// 모델 키는 CharacterController 높이(2 m)에 맞추고 발을 바닥에 둔다(캡슐 중심이 원점이라 y = -1).
     /// </summary>
-    static void AttachCharacterModel(GameObject go, string model, float attackStart, float attackSearchEnd, float attackFollowThrough, bool attackLocksHips)
+    /// <summary>추가 공격 동작: {model}_{file}.fbx의 start부터 재생하고 searchEnd까지에서 손이 가장 빠른 순간을 타격으로 본다 (05 12.6)</summary>
+    struct AttackSpec
+    {
+        public string file; public float start, searchEnd, followThrough; public bool locksHips;
+        public AttackSpec(string file, float start, float searchEnd, float followThrough, bool locksHips = true)
+        { this.file = file; this.start = start; this.searchEnd = searchEnd; this.followThrough = followThrough; this.locksHips = locksHips; }
+    }
+
+    static void AttachCharacterModel(GameObject go, string model, float attackStart, float attackSearchEnd, float attackFollowThrough, bool attackLocksHips,
+        AttackSpec[] extraAttacks = null, float attackHit = -1f)
     {
         string dir = CharacterRoot + model + "/" + model;
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(dir + "_Idle.fbx");
@@ -385,15 +422,36 @@ public static class PrototypeSceneBuilder
         anim.hitLight = LoadClip(dir + "_HitLight.fbx");
         anim.hitStrong = LoadClip(dir + "_HitStrong.fbx");
         anim.death = LoadClip(dir + "_Death.fbx");
+        anim.charge = LoadClip(dir + "_Charge.fbx");     // 선택: 돌진(광전사)
+        anim.recoil = LoadClip(dir + "_Recoil.fbx");     // 선택: 돌진 뒤 충돌 경직
         if (anim.attack != null)
         {
             // 공격 클립의 쓸 구간: attackStart부터 재생하고, 그 뒤 attackSearchEnd까지에서 손이 가장 빠른 순간을 타격으로 본다
             anim.attackStartTime = Mathf.Clamp(attackStart, 0f, anim.attack.length);
             float end = attackSearchEnd > attackStart ? Mathf.Min(attackSearchEnd, anim.attack.length) : anim.attack.length * 0.85f;
             float from = attackSearchEnd > attackStart ? attackStart : anim.attack.length * 0.15f;
-            anim.attackHitTime = FindStrikeTime(inst, anim.attack, from, end);
+            // attackHit > 0이면 그 시점을 그대로 쓴다(손에 든 무기 끝이 손보다 늦게 닿는 동작)
+            anim.attackHitTime = attackHit > 0f ? Mathf.Min(attackHit, anim.attack.length) : FindStrikeTime(inst, anim.attack, from, end);
             anim.attackFollowThrough = attackFollowThrough;
             anim.attackLocksHips = attackLocksHips;
+        }
+        if (extraAttacks != null)
+        {
+            var list = new System.Collections.Generic.List<EnemyAnimator.AttackVariant>();
+            foreach (var spec in extraAttacks)
+            {
+                var clip = LoadClip(dir + "_" + spec.file + ".fbx");
+                var v = new EnemyAnimator.AttackVariant { clip = clip, followThrough = spec.followThrough, locksHips = spec.locksHips };
+                if (clip != null)
+                {
+                    v.startTime = Mathf.Clamp(spec.start, 0f, clip.length);
+                    float end = spec.searchEnd > spec.start ? Mathf.Min(spec.searchEnd, clip.length) : clip.length * 0.85f;
+                    v.hitTime = FindStrikeTime(inst, clip, v.startTime, end);
+                    Debug.Log($"[PrototypeSceneBuilder] 추가 공격: {model}_{spec.file} 구간 {v.startTime:0.00}~{v.hitTime:0.00}s / {clip.length:0.00}s");
+                }
+                list.Add(v);
+            }
+            anim.extraAttacks = list.ToArray();
         }
 
         // 몸 방향 고정용 기준: 대기 동작 첫 프레임의 골반 회전(모델 기준). 05 12.6
@@ -412,8 +470,220 @@ public static class PrototypeSceneBuilder
         float runYaw = anim.move != null ? YawOf(anim.move, anim.move.length * 0.5f) : 0f;
         float atkStart = YawOf(anim.attack, anim.attackStartTime), atkHit = YawOf(anim.attack, anim.attackHitTime);
         anim.idle?.SampleAnimation(inst, 0f);
+        // 발을 바닥에 맞춘다: T자세 경계 상자로 놓으면 대기 자세에서 발이 0.15~0.28 m(모델 기준) 떠 있었다(플레이테스트, 지휘관).
+        // 대기 자세 첫 프레임의 실제 가장 낮은 정점을 캡슐 아래 끝(바닥)에 둔다
+        if (anim.idle != null)
+        {
+            anim.idle.SampleAnimation(inst, 0f);
+            float minY = float.MaxValue;
+            foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var m = new Mesh();
+                smr.BakeMesh(m, true);
+                foreach (var v in m.vertices) minY = Mathf.Min(minY, smr.transform.TransformPoint(v).y);
+                Object.DestroyImmediate(m);
+            }
+            float floorY = go.transform.position.y - CharacterHeight * 0.5f * s;
+            if (minY < float.MaxValue) inst.transform.localPosition -= new Vector3(0f, (minY - floorY) / s, 0f);
+        }
         Debug.Log($"[PrototypeSceneBuilder] 모델 연결: {model} 배율 {k:0.###}, 공격 구간 {anim.attackStartTime:0.00}~{anim.attackHitTime:0.00}s / {(anim.attack != null ? anim.attack.length : 0f):0.00}s, " +
                   $"골반 방향(대기 대비) 달리기 {runYaw:0}° 공격 시작 {atkStart:0}° 타격 {atkHit:0}° — 게임에서는 매 프레임 이만큼 반대로 돌린다");
+    }
+
+    /// <summary>
+    /// 움직이지 않는 3D 소품(Assets/Art/Characters/{prop}/{prop}.fbx)을 적 루트의 자식으로 붙인다. 모델 골반 보정의 영향을 받지 않는다.
+    /// 가장 얇은 축이 앞뒤(z)가 되게 돌리고, 높이를 height(로컬 m)에 맞춰 localPos에 중심을 둔다. 파일이 없으면 아무것도 하지 않는다.
+    /// </summary>
+    static void AttachProp(GameObject go, string prop, string childName, Vector3 localPos, float height)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        if (source == null) return;
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = childName;
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        Quaternion importRot = inst.transform.localRotation;   // FBX 루트의 축 보정 회전은 그대로 둔다
+        inst.transform.SetParent(go.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = importRot;
+        inst.transform.localScale = Vector3.one;
+        // 가장 얇은 축을 z로
+        Bounds b = RendererBounds(inst);
+        if (b.size.x < b.size.z) inst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f) * importRot;
+        float s = go.transform.lossyScale.y;
+        b = RendererBounds(inst);
+        float k = b.size.y > 0.01f ? height * s / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        Vector3 centerLocal = go.transform.InverseTransformPoint(b.center);
+        inst.transform.localPosition = localPos - centerLocal;
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+            }
+        Debug.Log($"[PrototypeSceneBuilder] 소품 연결: {prop} 배율 {k:0.###}, 회전 {inst.transform.localEulerAngles.y:0}°");
+    }
+
+    /// <summary>
+    /// 무기 소품(Assets/Art/Characters/{prop}/{prop}.fbx, 세로로 선 모양이고 머리가 위)을 모델의 손 뼈에 붙인다. 동작을 따라 움직인다.
+    /// 길이를 length(로컬 m)에 맞추고, 아래에서 gripFromBottom 비율 지점을 손에 둔다. 대기 동작 첫 자세에서 자루 → 머리 방향이 headDirLocal(적 기준)이 되게 돌린다.
+    /// </summary>
+    /// <summary>
+    /// 손에 매다는 소품(지휘관 등불): 소품의 맨 위 가운데가 손 뼈에 오도록 매달고, HangFromBone이 매 프레임 손 위치를 따라가며 수직을 유지한다.
+    /// 소품 가운데에 점광원을 둔다(lightColor). 소품 파일은 Assets/Art/Characters/{prop}/{prop}.fbx (05 12.6)
+    /// </summary>
+    static void AttachHangingProp(GameObject go, string prop, string boneName, float height, Color lightColor)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        var anim = go.GetComponentInChildren<EnemyAnimator>();
+        if (source == null || anim == null) { Debug.LogWarning("[PrototypeSceneBuilder] 소품 없음: " + prop); return; }
+        var bone = FindNamed(anim.transform, boneName);
+        if (bone == null) { Debug.LogWarning("[PrototypeSceneBuilder] 뼈 없음: " + boneName); return; }
+        anim.idle?.SampleAnimation(anim.gameObject, 0f);
+
+        var hang = new GameObject(prop + "Hang").transform;
+        hang.SetParent(go.transform, false);
+        var follow = hang.gameObject.AddComponent<HangFromBone>();
+        follow.anchor = bone;
+        follow.facing = go.transform;
+        follow.Apply();
+
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = prop;
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        Quaternion importRot = inst.transform.localRotation;   // FBX 루트의 축 보정 회전은 그대로 둔다
+        inst.transform.SetParent(hang, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = importRot;
+        inst.transform.localScale = Vector3.one;
+        Bounds b = RendererBounds(inst);
+        float k = b.size.y > 0.01f ? height * go.transform.lossyScale.y / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        // 맨 위 가운데(고리)를 손 뼈에 둔다
+        inst.transform.position += hang.position - new Vector3(b.center.x, b.max.y, b.center.z);
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+            }
+
+        var lightGo = new GameObject(prop + "Light");
+        lightGo.transform.SetParent(hang, false);
+        lightGo.transform.position = RendererBounds(inst).center;
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = lightColor;
+        light.range = 3f;
+        light.intensity = 1.2f;   // 3이면 로브가 하얗게 날아가 보였다
+        light.shadows = LightShadows.None;
+        Debug.Log($"[PrototypeSceneBuilder] 매단 소품: {prop} → {boneName}, 배율 {k:0.###}");
+    }
+
+    /// <summary>떠다니는 적: 이름이 같은 뼈(자식까지)를 매 프레임 크기 0으로 줄이고, 모델을 height만큼 띄워 amplitude·period로 출렁인다 (05 12.6)</summary>
+    static void MakeFloating(GameObject go, float height, float amplitude, float period, params string[] hideBones)
+    {
+        var anim = go.GetComponentInChildren<EnemyAnimator>();
+        if (anim == null) return;
+        var list = new System.Collections.Generic.List<Transform>();
+        foreach (string n in hideBones)
+        {
+            var b = FindNamed(anim.transform, n);
+            if (b != null) list.Add(b);
+            else Debug.LogWarning("[PrototypeSceneBuilder] 뼈 없음: " + n);
+        }
+        anim.hiddenBones = list.ToArray();
+        anim.hoverHeight = height;
+        anim.hoverAmplitude = amplitude;
+        anim.hoverPeriod = period;
+    }
+
+    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        var anim = go.GetComponentInChildren<EnemyAnimator>();
+        if (source == null || anim == null) return;
+        var bone = FindNamed(anim.transform, boneName);
+        if (bone == null) { Debug.LogWarning("[PrototypeSceneBuilder] 뼈 없음: " + boneName); return; }
+        anim.idle?.SampleAnimation(anim.gameObject, 0f);
+
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = prop;
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        Quaternion importRot = inst.transform.localRotation;   // FBX 루트의 축 보정 회전은 그대로 둔다
+        inst.transform.SetParent(go.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = importRot;
+        inst.transform.localScale = Vector3.one;
+        Bounds b = RendererBounds(inst);
+        float k = b.size.y > 0.01f ? length * go.transform.lossyScale.y / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        // 자루 중심선: 날이 한쪽으로 튀어나와 경계 상자 중심은 자루에서 벗어나므로, 맨 아래 15% 정점의 평균(자루 끝)을 쓴다
+        Vector3 axisPoint = b.center;
+        var mf = inst.GetComponentInChildren<MeshFilter>();
+        if (mf != null && mf.sharedMesh != null)
+        {
+            Vector3 sum = Vector3.zero; int n = 0;
+            float limit = b.min.y + b.size.y * 0.15f;
+            foreach (var v in mf.sharedMesh.vertices)
+            {
+                Vector3 w = mf.transform.TransformPoint(v);
+                if (w.y <= limit) { sum += w; n++; }
+            }
+            if (n > 0) axisPoint = sum / n;
+        }
+        // 자루 아래 끝과 머리 쪽 끝(소품 기준) → 손에 쥘 지점
+        Vector3 bottom = inst.transform.InverseTransformPoint(new Vector3(axisPoint.x, b.min.y, axisPoint.z));
+        Vector3 top = inst.transform.InverseTransformPoint(new Vector3(axisPoint.x, b.max.y, axisPoint.z));
+        Vector3 grip = Vector3.Lerp(bottom, top, gripFromBottom);
+        // 날이 튀어나온 쪽(자루 → 경계 상자 중심, 수평)
+        Vector3 bladeSrc = b.center - axisPoint; bladeSrc.y = 0f;
+        if (bladeSrc.sqrMagnitude < 1e-6f) bladeSrc = Vector3.right;
+
+        // 쥐는 방향: 손가락 뼈(Biped: Finger0 = 엄지, Finger2 = 가운뎃손가락)가 있으면 자루는 엄지 쪽, 날은 주먹 앞(손가락이 뻗은 쪽)을 향한다(아직 실제로 쓰인 적 없음).
+        // 손가락 뼈를 못 찾으면 대기 자세에서 자루는 headDirLocal(적 기준), 날은 적의 뒤쪽을 향하게 쥔다.
+        // 광전사는 손가락 뼈를 찾지 못해 이쪽을 쓴다. 날을 앞쪽으로 두었더니 모든 동작에서 도끼를 반대로 들어서 뒤쪽으로 바꿨다(플레이테스트).
+        Transform thumb = FindNamed(anim.transform, "Bip01_R_Finger02") ?? FindNamed(anim.transform, "Bip01_R_Finger0");
+        Transform middle = FindNamed(anim.transform, "Bip01_R_Finger2");
+        Vector3 handlePivot = bone.position;
+        Vector3 headDir, bladeDir;
+        if (boneName == "RightHand" && thumb != null && middle != null)
+        {
+            Vector3 finger = (middle.position - bone.position).normalized;
+            Vector3 t = thumb.position - bone.position;
+            headDir = (t - Vector3.Dot(t, finger) * finger).normalized;
+            bladeDir = finger;
+            handlePivot = Vector3.Lerp(bone.position, middle.position, 0.6f);   // 주먹 가운데
+        }
+        else
+        {
+            headDir = go.transform.TransformDirection(headDirLocal.normalized);
+            bladeDir = -go.transform.forward;
+        }
+        Quaternion from = Quaternion.LookRotation(bladeSrc.normalized, Vector3.up);
+        Quaternion to = Quaternion.LookRotation(Vector3.ProjectOnPlane(bladeDir, headDir).normalized, headDir);
+        inst.transform.rotation = to * Quaternion.Inverse(from) * inst.transform.rotation;
+        inst.transform.position += handlePivot - inst.transform.TransformPoint(grip);
+        inst.transform.SetParent(bone, true);
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+            }
+        Debug.Log($"[PrototypeSceneBuilder] 무기 연결: {prop} → {boneName}, 배율 {k:0.###}, 원본 크기 {b.size / k}");
     }
 
     /// <summary>{model}_BaseColor.png(필수)와 {model}_Normal.png로 URP Lit 재질을 만든다. Materials/Char_{model}.mat</summary>

@@ -1,6 +1,6 @@
 # 진행 현황 (구현 로드맵)
 
-> 갱신: 2026-12-07 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
+> 갱신: 2026-12-08 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
 > 기획 내용은 [README](README.md)의 문서들이 기준이고, 이 문서는 "어디까지 만들었고 무엇이 남았나"만 적는다.
 
 ## 1. 이어서 작업하는 방법
@@ -26,6 +26,7 @@
 | M5-3 | 10층 쌍검 기사, 보스 그로기 최대 500, 후방 패링 불가 | 76df9ac |
 | M6-1 | 돌격병 3D 모델·애니메이션(`EnemyAnimator`), Git LFS | a950834 |
 | M6-2 | 투척병·자폭체 3D 모델·애니메이션, 화살 투사체 | 1241a61 |
+| M6-3 | 방패병·엘리트 3종(광전사·마법사·지휘관) 3D 모델, 공격 동작 여러 개, 손 소품(방패·도끼·등불), 돌진 동작, 떠다니는 적, 모든 모델 발 바닥 맞춤 | (M6-3 커밋) |
 | M5-4 | 11층~ 방패병·지휘관, 15~45층 보스 7종(소환사·고스트·대마법사·골렘(re)·드래곤·쌍검 기사(re)·라이프코어), 준비화면 추천 능력 표시 | 598faac ~ 9b764f4 |
 
 ## 3. 남은 작업
@@ -53,8 +54,9 @@
 
 1. **50층 마법사(re) (04 7.17)** — 구현·플레이 확인 완료.
 2. **옥상 장검 기사 (04 7.18)** — 구현함, 플레이 확인하고 수치를 고침(04 v4.8~v5.1). 시험: 준비화면 F10으로 도전 층을 옥상(51)까지 올린다. 옥상을 깨면 게임 클리어(02 7장).
-3. **3D 모델 (M6 계속):** 5층 문지기 골렘부터. 외형을 사용자에게 묻고 VARCO 3D로 만든다(05 12.6). 모델을 넣은 뒤 그로기 밸런싱(05 8.4).
-4. 그 밖에 남은 M6 일: 플레이어 1인칭 검, 엘리트·보스 모델(외형은 사용자에게 묻기), 효과음·UI 교체(3.4).
+3. **3D 모델 (M6 계속):** 방패병과 엘리트 3종은 끝났다(M6-3, 3.4). **다음은 5층 문지기 골렘**(사용자 결정 2026-12-08) — 외형은 시작할 때 사용자에게 묻고 VARCO 3D로 만든다(05 12.6). 모델을 넣은 뒤 그로기 밸런싱(05 8.4).
+4. 그 밖에 남은 M6 일: 플레이어 1인칭 검, 보스 모델(외형은 사용자에게 묻기), 효과음·UI 교체(3.4).
+5. **범위 표시·이펙트 일괄 교체 (모델링을 모두 마친 뒤, 사용자 결정 2026-12-08):** 광전사 광역 공격 바닥 원(`AoeZone.MakeDisc`), 자폭체 폭발 범위 구체 같은 프리미티브 범위 표시와 이펙트는 모델 작업 중에는 손대지 않고, 모델링이 끝나면 한꺼번에 바꾼다.
 
 ### 3.1 M4 나머지 — 특수 능력
 
@@ -82,6 +84,13 @@
 
 - **M6-1 돌격병 3D 모델 시범 (구현함, 플레이 확인)**: 세계관·잡몹 외형 콘셉트는 04 0.1(흑마법 탑, 언데드, 로우폴리 판타지). 돌격병 = 망가진 갑옷의 좀비 병사. VARCO 3D로 이미지 → 메시(8천 폴리곤, T포즈) → 리깅(humanoid) → 동작 6종(`standing_idle_1_looping`, `run`, `two_hand_attack` 중 내려치기 구간, `light_hit_forward`, `heavy_hit_back`, `hit_fall`). 빈손으로 내려치는 좀비다(칼 없음). 연결 방식은 05 12.6. 다음: 투척병·자폭체(M6-2).
 - **M6-2 투척병·자폭체 3D 모델 (구현함, 플레이 확인)**: 투척병 = 해골 궁수(활 쏘기 `shoot_bow`, 뒷걸음·옆걸음 클립 포함, 투사체는 화살). 자폭체 = 몸이 부푼 작은 좀비(좀비 달리기, 예고 때 몸을 떨며 1.3배로 부풀고 폭발하면 바로 사라짐). 연결 방식은 05 12.6. 플레이테스트 반영: 궁수가 움직일 때 대기 동작으로 미끄러지던 문제 → 걷기 클립의 앞뒤 서 있는 구간을 잘라 냄, 걷기 재생 속도 기준 2 m/s. 맞을 때 몸이 옆으로 돌아가던 문제 → 경직·사망 동작은 첫 자세로 방향을 맞춤. 다음 작업은 3장 맨 위 "다음 작업".
+- **M6-3 방패병·엘리트 3종 3D 모델 (구현함, 플레이 확인)**: 외형은 04 0.1(사용자 결정 2026-12-08), 연결 방식은 05 12.6.
+  - 방패병 = 큰 방패를 든 해골 병사. 방패는 따로 만든 소품(`ShieldProp`)이고, 죽으면 앞으로 넘어진다. 리깅은 `humanoid-fingers`(그냥 `humanoid`는 뼈대가 깨졌다).
+  - 광전사 = 양손 도끼 언데드 거한. 도끼(`AxeProp`)는 오른손 소품이다. 공격 동작은 정면 내려찍기·광역 회전 베기·돌진 준비 발 구르기 셋이고, 돌진은 숙이고 도끼를 앞세운 `rifle_charge_run`, 마지막 돌진 뒤에는 휘청임(`heavy_hit_forward`)이다. 도끼 쥐는 방향은 플레이테스트로 180° 돌렸다 — 손가락 뼈를 못 찾아 대체 방향을 쓰는 중(원인 미확인, 05 12.6).
+  - 마법사 = 떠다니는 망령 술사. 무릎 아래를 없애고 떠서 천천히 출렁인다(사용자 결정). 마법탄·장판·순간이동에 동작을 하나씩.
+  - 지휘관 = 등불 든 해골 사제. 등불(`LanternProp`)은 왼손에 수직으로 매달리고 주황 빛을 낸다. 플레이테스트: 이동 2 → 1 m/s.
+  - 공통 플레이테스트: 모든 모델이 대기 자세에서 0.15~0.28 m 떠 있던 문제 → 대기 자세의 가장 낮은 정점을 바닥에 맞춤.
+  - VARCO 3D 메모: 동작 후보는 카탈로그(`get_animation_catalog`, 이름만 있고 설명 없음)에서 고르고, 모델 폴더 `Candidates/`에 넣으면 `CharacterPreview`가 0.15초 간격으로 그려 비교할 수 있다. Mixamo는 공식 MCP가 없고, 쓰려면 Humanoid 리타게팅이 필요해 보류했다.
 - VARCO 3D 작업 메모: 생성물은 VARCO 3D 웹의 플로우에 남는다(돌격병은 고양이 예제 플로우 아래쪽). 다운로드는 `get_output_downloads`(FBX), 상대 경로 URL은 `https://3d.varco.ai` 기준. 비용은 이미지 생성 장당 약 50포인트(기본 모델), 메시 200포인트, 리깅·애니메이션 0. 포인트는 사용자가 필요할 때 충전하므로 필요한 만큼 써도 된다(사용자 2026-12-07). 플로우를 새로 만드는 도구는 커넥터에 없으므로 필요하면 사용자에게 만들어 달라고 한다.
 - 엘리트·보스 외형은 만들 때마다 사용자에게 묻는다(04 0.1).
 - **문서 점검 (2026-12-07)**: 코드와 기획서 대조. 코드 수정 2건 — 자폭체 모델이 2 m로 커져 0.8배 크기가 무시되던 문제(05 12.6), 마법사 순간이동이 끊기면 장판이 늦춰지던 문제(04 7.3). 나머지는 기획서를 실제 값에 맞춤: 결과 화면 Enter, 보스 근접 사거리, 일격·패링 경직·넉백, 투사체 패링 게이지, HUD 위치, 코드에만 있던 값(04 7.8, 05 12.7).
@@ -106,7 +115,7 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `Dragon`, `LifeCore`, `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `HangFromBone`(손에 매단 소품, 지휘관 등불), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `Dragon`, `LifeCore`, `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

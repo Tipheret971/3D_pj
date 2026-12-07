@@ -25,6 +25,17 @@ namespace TowerClimb
         public AnimationClip hitLight;
         public AnimationClip hitStrong;
         public AnimationClip death;
+        [Header("돌진(선택): OnChargeStart~OnChargeEnd 동안 charge를 반복하고, 끝나면 recoil(충돌 경직)을 튼다")]
+        public AnimationClip charge;
+        [Tooltip("charge 클립 재생 속도 배율")] public float chargePlaySpeed = 1.3f;
+        public AnimationClip recoil;
+        [Header("떠다니는 적(선택, 마법사): hiddenBones를 매 프레임 크기 0으로 줄이고, 모델을 띄워 위아래로 천천히 출렁인다")]
+        [Tooltip("애니메이션 뒤에 크기를 0으로 줄일 뼈(자식까지 사라진다). 마법사는 종아리 = 무릎 아래")] public Transform[] hiddenBones = new Transform[0];
+        [Tooltip("모델을 띄우는 높이(적 기준 로컬 m)")] public float hoverHeight = 0f;
+        [Tooltip("출렁임 진폭(적 기준 로컬 m). 0이면 출렁이지 않는다")] public float hoverAmplitude = 0f;
+        [Tooltip("출렁임 한 주기(초)")] public float hoverPeriod = 2.6f;
+        Vector3 basePosition;
+        float hoverWeight = 1f, hoverPhase;
         [Tooltip("move 클립이 원래 속도로 재생될 때의 이동 속도(m/s). 실제 속도에 맞춰 재생 속도를 바꾼다")] public float moveClipSpeed = 4.5f;
         [Tooltip("moveBack/Left/Right 클립이 원래 속도로 재생될 때의 이동 속도(m/s). 걷기 동작이라 달리기보다 느리다")] public float moveDirClipSpeed = 2f;
         [Tooltip("이 속도(m/s)보다 빠르면 이동 클립")] public float moveThreshold = 0.3f;
@@ -35,6 +46,21 @@ namespace TowerClimb
         [Tooltip("대기 동작 첫 프레임에서 모델 기준 골반 회전")] public Quaternion idleHipsRelative = Quaternion.identity;
         [Tooltip("공격 중에도 골반을 정면에 고정한다. 몸을 옆으로 틀고 쏘는 활 쏘기처럼 클립의 앞쪽을 겨누는 동작은 끈다")]
         public bool attackLocksHips = true;
+
+        /// <summary>공격이 여러 가지인 적의 추가 공격 동작. SelectAttack(1)이 extraAttacks[0]이다(0은 기본 attack).</summary>
+        [System.Serializable]
+        public class AttackVariant
+        {
+            public AnimationClip clip;
+            public float startTime;
+            public float hitTime = 0.5f;
+            public float followThrough = 0.6f;
+            public bool locksHips = true;
+        }
+        public AttackVariant[] extraAttacks = new AttackVariant[0];
+        int selectedAttack;                  // 다음 OnTelegraph에 쓸 공격(0 = attack, -1 = 공격 동작 없음)
+        AnimationClip activeAttack;          // 지금 재생 중인 공격 클립
+        bool activeAttackLocksHips = true;
 
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
@@ -66,7 +92,16 @@ namespace TowerClimb
             graph.Play();
             lastPos = root.position;
             baseRotation = transform.localRotation;
+            basePosition = transform.localPosition;
+            hoverPhase = Random.value * Mathf.PI * 2f;   // 여럿이 같이 출렁이지 않게
             Play(idle, true, 1f, 0f);
+        }
+
+        /// <summary>hiddenBones를 크기 0으로 줄인다(애니메이션이 뼈를 움직인 뒤 호출). 미리보기도 쓴다.</summary>
+        public void ApplyHiddenBones()
+        {
+            foreach (var b in hiddenBones)
+                if (b != null) b.localScale = Vector3.one * 0.001f;
         }
 
         void OnDestroy()
@@ -130,6 +165,14 @@ namespace TowerClimb
         // 직전 각도를 그대로 쓰면 이동 동작의 보정 각도(투척병 약 86°)가 남아 옆으로 돌아간다(플레이테스트).
         void LateUpdate()
         {
+            ApplyHiddenBones();
+            if (hoverHeight != 0f || hoverAmplitude != 0f)
+            {
+                // 죽으면 천천히 바닥으로 내려온다
+                hoverWeight = Mathf.MoveTowards(hoverWeight, dead ? 0f : 1f, 1.5f * Time.deltaTime);
+                float bob = Mathf.Sin(Time.time * Mathf.PI * 2f / Mathf.Max(0.1f, hoverPeriod) + hoverPhase) * hoverAmplitude;
+                transform.localPosition = basePosition + Vector3.up * ((hoverHeight + bob) * hoverWeight);
+            }
             if (hips == null) return;
             if (captureYaw)
             {
@@ -142,8 +185,9 @@ namespace TowerClimb
                 transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * baseRotation;
                 return;
             }
-            bool locks = currentClip == idle || IsMoveClip(currentClip) || (currentClip == attack && attackLocksHips);
-            if (currentClip == attack && !attackLocksHips) yaw = Mathf.MoveTowardsAngle(yaw, 0f, 720f * Time.deltaTime);   // 클립 그대로(앞쪽을 겨눔)
+            bool isAttack = currentClip != null && currentClip == activeAttack;
+            bool locks = currentClip == idle || IsMoveClip(currentClip) || (currentClip != null && currentClip == charge) || (isAttack && activeAttackLocksHips);
+            if (isAttack && !activeAttackLocksHips) yaw = Mathf.MoveTowardsAngle(yaw, 0f, 720f * Time.deltaTime);   // 클립 그대로(앞쪽을 겨눔)
             else if (locks)
             {
                 float y = BodyYaw(transform, hips, idleHipsRelative, out bool valid);
@@ -165,24 +209,59 @@ namespace TowerClimb
             return valid ? Vector3.SignedAngle(Vector3.forward, f, Vector3.up) : 0f;
         }
 
+        /// <summary>다음 예고에 쓸 공격 동작을 고른다. 0 = attack, 1부터 extraAttacks, -1 = 공격 동작 없이 대기/이동 동작 그대로.</summary>
+        public void SelectAttack(int index) => selectedAttack = index;
+
         /// <summary>공격 예고가 시작됐다. windup초 뒤(적의 시계 기준)에 타격 프레임이 오도록 공격 클립을 튼다.</summary>
         public void OnTelegraph(float windup)
         {
-            if (dead || attack == null) return;
-            float start = Mathf.Clamp(attackStartTime, 0f, attack.length);
-            float hit = Mathf.Clamp(attackHitTime, start + 0.05f, attack.length);
+            int index = selectedAttack;
+            selectedAttack = 0;
+            if (dead || index < 0) return;
+            AnimationClip clip = attack;
+            float startTime = attackStartTime, hitTime = attackHitTime, follow = attackFollowThrough;
+            bool locksHips = attackLocksHips;
+            if (index > 0 && index <= extraAttacks.Length && extraAttacks[index - 1].clip != null)
+            {
+                var v = extraAttacks[index - 1];
+                clip = v.clip; startTime = v.startTime; hitTime = v.hitTime; follow = v.followThrough; locksHips = v.locksHips;
+            }
+            if (clip == null) return;
+            float start = Mathf.Clamp(startTime, 0f, clip.length);
+            float hit = Mathf.Clamp(hitTime, start + 0.05f, clip.length);
             float speed = (hit - start) / Mathf.Max(0.05f, windup);
-            Play(attack, false, speed * Enemy.TimeScale, 0.1f);
+            activeAttack = clip;
+            activeAttackLocksHips = locksHips;
+            Play(clip, false, speed * Enemy.TimeScale, 0.1f);
             current.SetTime(start);
-            // 타격 뒤 동작은 원래 속도로 attackFollowThrough초만 보여 준다(긴 클립은 중간에 끊는다)
-            lockUntil = Time.time + windup / Mathf.Max(0.05f, Enemy.TimeScale) + Mathf.Min(attack.length - hit, attackFollowThrough);
+            // 타격 뒤 동작은 원래 속도로 followThrough초만 보여 준다(긴 클립은 중간에 끊는다)
+            lockUntil = Time.time + windup / Mathf.Max(0.05f, Enemy.TimeScale) + Mathf.Min(clip.length - hit, follow);
         }
 
         /// <summary>타격 순간. 남은 동작을 원래 속도로 재생한다.</summary>
         public void OnStrike()
         {
-            if (dead || currentClip != attack || !hasCurrent) return;
+            if (dead || currentClip != activeAttack || activeAttack == null || !hasCurrent) return;
             current.SetSpeed(Enemy.TimeScale);
+        }
+
+        /// <summary>돌진 시작: OnChargeEnd까지 charge 동작을 반복한다.</summary>
+        public void OnChargeStart()
+        {
+            if (dead || charge == null) return;
+            Play(charge, true, chargePlaySpeed * Enemy.TimeScale, 0.08f);
+            lockUntil = float.MaxValue;
+        }
+
+        /// <summary>돌진 끝. withRecoil이면 recoil 동작을 seconds초 동안 보여 주고, 아니면 바로 대기/이동으로 돌아간다.</summary>
+        public void OnChargeEnd(bool withRecoil, float seconds)
+        {
+            if (dead || currentClip != charge) return;
+            lockUntil = 0f;
+            if (!withRecoil || recoil == null) return;
+            Play(recoil, false, Enemy.TimeScale, 0.06f);
+            captureYaw = true;
+            lockUntil = Time.time + Mathf.Min(seconds, recoil.length);
         }
 
         /// <summary>예고가 끊겼다(경직 등).</summary>
@@ -212,6 +291,7 @@ namespace TowerClimb
         {
             dead = false;
             lockUntil = 0f;
+            hoverWeight = 1f;
             Play(idle, true, 1f, 0f);
         }
 

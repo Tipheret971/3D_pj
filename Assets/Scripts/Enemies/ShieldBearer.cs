@@ -30,10 +30,52 @@ namespace TowerClimb
         float recoverUntil, nextCharge;
         Vector3 dashDir;
 
+        Transform shieldT;
+        Vector3 shieldPos;
+        Quaternion shieldRot;
+
         protected override void Awake()
         {
             BuildShieldVisual();
             base.Awake();
+            shieldT = transform.Find("Shield");
+            if (shieldT != null)
+            {
+                shieldPos = shieldT.localPosition;
+                shieldRot = shieldT.localRotation;
+            }
+            Died += _ => { if (shieldT != null && isActiveAndEnabled) StartCoroutine(DropShield()); };
+        }
+
+        protected override void OnRespawned()
+        {
+            EndDash();
+            if (shieldT == null) return;
+            shieldT.localPosition = shieldPos;
+            shieldT.localRotation = shieldRot;
+        }
+
+        /// <summary>죽으면 방패가 앞으로 넘어진다(몸만 쓰러지고 방패가 서 있으면 어색해서). 아래 모서리를 축으로 0.5초 동안 90° 돈다.</summary>
+        System.Collections.IEnumerator DropShield()
+        {
+            Bounds b = default;
+            bool any = false;
+            foreach (var r in shieldT.GetComponentsInChildren<Renderer>())
+            {
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (!any) yield break;
+            Vector3 pivot = new Vector3(b.center.x, b.min.y, b.center.z);   // 아래 모서리(월드)
+            Vector3 axis = transform.right;
+            float done = 0f;
+            const float duration = 0.5f;
+            while (done < 90f && shieldT != null)
+            {
+                float step = Mathf.Min(90f - done, 90f * Time.deltaTime / duration * (0.3f + done / 60f));
+                shieldT.RotateAround(pivot, axis, step);
+                done += step;
+                yield return null;
+            }
         }
 
         /// <summary>방패로 막는 공격인가: 출발점이 정면 부채꼴 안이고 패링 반격이 아니다</summary>
@@ -118,7 +160,6 @@ namespace TowerClimb
 
         protected override void OnStaggered(bool strong) => EndDash();
         protected override void OnInterrupted() => EndDash();
-        protected override void OnRespawned() => EndDash();
 
         void EndDash()
         {
@@ -127,7 +168,7 @@ namespace TowerClimb
             recoverUntil = Now + chargeRecover;
         }
 
-        /// <summary>정면에 드는 판자 방패 (3D 모델이 생기기 전 임시 외형). 몸과 같이 예고 색에 물든다.</summary>
+        /// <summary>정면에 드는 판자 방패. 3D 모델이 없을 때만 쓴다(모델이 있으면 빌더가 3D 방패 소품 "Shield"를 붙여 두므로 건너뛴다). 몸과 같이 예고 색에 물든다.</summary>
         void BuildShieldVisual()
         {
             if (transform.Find("Shield") != null) return;

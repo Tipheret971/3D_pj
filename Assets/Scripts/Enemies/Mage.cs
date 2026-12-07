@@ -83,6 +83,7 @@ namespace TowerClimb
             if (d < teleportTrigger && Now >= nextTeleport)
             {
                 action = Action.Teleport;
+                SelectAttackAnim(2);   // 3D 모델: 순간이동 = 두 손을 모으는 동작(05 12.6)
                 BeginTelegraph(teleportTelegraph);
                 return;
             }
@@ -102,11 +103,13 @@ namespace TowerClimb
             if (Now >= nextCast)
             {
                 action = Action.Cast;
+                SelectAttackAnim(1);   // 장판 = 땅에 마법을 거는 동작
                 BeginTelegraph(castTelegraph);
             }
             else if (Now >= nextFire)
             {
                 action = Action.Fire;
+                SelectAttackAnim(0);   // 마법탄 = 손바닥을 내미는 동작
                 BeginTelegraph(fireTelegraph);
             }
         }

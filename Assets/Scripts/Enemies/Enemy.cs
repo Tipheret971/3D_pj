@@ -65,6 +65,12 @@ namespace TowerClimb
         CharacterController controller;
         /// <summary>3D 모델이 붙은 적이면 애니메이션 재생기 (M6). 프리미티브 도형 적은 null.</summary>
         protected EnemyAnimator Anim { get; private set; }
+
+        /// <summary>다음 BeginTelegraph에서 틀 공격 동작(EnemyAnimator.SelectAttack). 0 = 기본, 1부터 추가 공격, -1 = 공격 동작 없음.</summary>
+        protected void SelectAttackAnim(int index) => Anim?.SelectAttack(index);
+        /// <summary>돌진 동작(EnemyAnimator.charge). 끝낼 때 recoil이면 충돌 경직 동작을 seconds초 보여 준다.</summary>
+        protected void ChargeAnimStart() => Anim?.OnChargeStart();
+        protected void ChargeAnimEnd(bool recoil = false, float seconds = 0f) => Anim?.OnChargeEnd(recoil, seconds);
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         Vector3 spawnPos;
 

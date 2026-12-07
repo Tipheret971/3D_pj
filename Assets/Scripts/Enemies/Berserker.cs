@@ -104,6 +104,7 @@ namespace TowerClimb
                         dashTravelled = 0f;
                         dashHit = false;
                         FlashAttack();
+                        ChargeAnimStart();   // 3D 모델: 숙이고 도끼를 앞세운 돌진, 날은 아래로(05 12.6)
                     }
                     break;
 
@@ -136,6 +137,7 @@ namespace TowerClimb
                 if (Now >= aoeReadyAt)
                 {
                     state = State.AoeWindup;
+                    SelectAttackAnim(1);   // 3D 모델: 광역 = 회전 베기(05 12.6)
                     BeginTelegraph(aoeTelegraph);
                     ShowIndicator();
                     return;
@@ -143,6 +145,7 @@ namespace TowerClimb
                 if (Now >= frontReadyAt)
                 {
                     state = State.FrontWindup;
+                    SelectAttackAnim(0);   // 정면 = 도끼 내려찍기
                     BeginTelegraph(frontTelegraph);
                     return;
                 }
@@ -155,6 +158,7 @@ namespace TowerClimb
             {
                 dashIndex = 0;
                 state = State.DashWindup;
+                SelectAttackAnim(2);   // 돌진 준비 자세
                 BeginTelegraph(firstDashTelegraph);
                 return;
             }
@@ -173,11 +177,14 @@ namespace TowerClimb
             dashIndex++;
             if (dashIndex < dashCount)
             {
+                ChargeAnimEnd();
                 state = State.DashWindup;
+                SelectAttackAnim(2);
                 BeginTelegraph(nextDashTelegraph);
                 return;
             }
             dashReadyAt = Now + dashCooldown;
+            ChargeAnimEnd(true, exhaustTime);   // 마지막 돌진 뒤: 휘청이는 충돌 경직 동작
             EnterRecover(exhaustTime, exhaustTime);   // 지쳐 멈춘 동안은 몸도 돌리지 않는다
         }
 
@@ -261,12 +268,14 @@ namespace TowerClimb
                 case State.DashWindup:
                 case State.Dash: dashReadyAt = Now + dashCooldown; break;
             }
+            ChargeAnimEnd();
             HideIndicator();
             state = State.Chase;
         }
 
         protected override void OnRespawned()
         {
+            ChargeAnimEnd();
             HideIndicator();
             state = State.Chase;
             aoeReadyAt = frontReadyAt = dashReadyAt = Now + 1f;

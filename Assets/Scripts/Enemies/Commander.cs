@@ -9,7 +9,7 @@ namespace TowerClimb
     /// </summary>
     public class Commander : Enemy
     {
-        public float moveSpeed = 2f;
+        [Tooltip("플레이테스트: 2 → 1 m/s")] public float moveSpeed = 1f;
         [Tooltip("이보다 가까우면 물러난다")] public float preferredMin = 10f;
         [Tooltip("이보다 멀면 다가간다")] public float preferredMax = 15f;
         [Tooltip("강화 반경")] public float buffRadius = 13f;
@@ -21,7 +21,7 @@ namespace TowerClimb
 
         protected override void Awake()
         {
-            BuildBannerVisual();
+            if (transform.Find("Model") == null) BuildBannerVisual();   // 3D 모델이 있으면 깃발 대신 모델의 등불(05 12.6)
             base.Awake();
         }
 

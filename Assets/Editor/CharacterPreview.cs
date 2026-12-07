@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public static class CharacterPreview
 {
-    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab" };
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab" };
 
     [MenuItem("Tools/TowerClimb/Render Character Previews")]
     public static void RenderAll()
@@ -55,7 +55,9 @@ public static class CharacterPreview
                 // 게임과 같이 골반 방향을 정면으로 고정한다(대기·달리기·공격만)
                 model.transform.localRotation = Quaternion.identity;
                 clip.SampleAnimation(model, t);
-                if (anim.hips != null && (clip == anim.idle || clip == anim.move || clip == anim.moveBack || clip == anim.moveLeft || clip == anim.moveRight || (clip == anim.attack && anim.attackLocksHips)))
+                anim.ApplyHiddenBones();
+                foreach (var h in go.GetComponentsInChildren<HangFromBone>()) h.Apply();   // 매단 소품(등불)
+                if (anim.hips != null && (clip == anim.idle || clip == anim.move || clip == anim.moveBack || clip == anim.moveLeft || clip == anim.moveRight || clip == anim.charge || (clip == anim.attack && anim.attackLocksHips) || System.Array.Exists(anim.extraAttacks, v => v.clip == clip && v.locksHips)))
                 {
                     float y = EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok);
                     if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
@@ -93,6 +95,14 @@ public static class CharacterPreview
                 float s0 = anim.attackStartTime;
                 for (int i = 0; s0 + i * 0.1f <= Mathf.Min(L, h + 0.5f); i++) { float tt = s0 + i * 0.1f; Shot($"attack_t{tt:00.00}_a", anim.attack, tt, 0f); Shot($"attack_t{tt:00.00}_b", anim.attack, tt, 90f); }
             }
+            // 추가 공격 동작: 클립 전체를 0.25초 간격으로(비스듬히), 타격 순간 한 장
+            for (int k = 0; k < anim.extraAttacks.Length; k++)
+            {
+                var v = anim.extraAttacks[k];
+                if (v.clip == null) continue;
+                Shot($"atk{k + 1}_hit", v.clip, v.hitTime, 35f);
+                for (float tt = 0f; tt <= v.clip.length; tt += 0.25f) Shot($"atk{k + 1}_t{tt:00.00}", v.clip, tt, 35f);
+            }
             if (anim.move != null) for (int i = 0; i < 4; i++) Shot($"run_{i}", anim.move, anim.move.length * i / 4f, 0f);
             if (anim.moveBack != null) for (int i = 0; i < 4; i++) Shot($"back_{i}", anim.moveBack, anim.moveBack.length * i / 4f, 0f);
             if (anim.moveLeft != null) for (int i = 0; i < 4; i++) Shot($"left_{i}", anim.moveLeft, anim.moveLeft.length * i / 4f, 0f);
@@ -102,6 +112,12 @@ public static class CharacterPreview
             if (anim.hitLight != null) Shot("hitlight_front", anim.hitLight, anim.hitLight.length * 0.3f, 0f);
             if (anim.hitStrong != null) Shot("hitstrong_front", anim.hitStrong, anim.hitStrong.length * 0.3f, 0f);
             if (anim.death != null) Shot("death_end", anim.death, anim.death.length, 60f);
+            if (anim.charge != null)
+            {
+                for (int i = 0; i < 4; i++) Shot($"charge_{i}", anim.charge, anim.charge.length * i / 4f, 90f);
+                Shot("charge_front", anim.charge, anim.charge.length * 0.25f, 30f);
+            }
+            if (anim.recoil != null) for (int i = 0; i < 3; i++) Shot($"recoil_{i}", anim.recoil, anim.recoil.length * (i + 1) / 4f, 90f);
             // 후보 동작: 프리팹과 같은 모델 폴더의 Candidates/*.fbx를 0.15초 간격으로(골반 방향 고정 적용)
             string modelDir = AssetDatabase.GetAssetPath(anim.idle);
             if (!string.IsNullOrEmpty(modelDir))
@@ -150,7 +166,7 @@ public static class CharacterPreview
                     }
             }
 
-            Debug.Log($"[CharacterPreview] {prefab.name}: attack {anim.attack?.length:0.00}s hit {anim.attackHitTime:0.00}s, run {anim.move?.length:0.00}s, back {(anim.moveBack != null ? anim.moveBack.length : 0f):0.00}s, left {(anim.moveLeft != null ? anim.moveLeft.length : 0f):0.00}s, right {(anim.moveRight != null ? anim.moveRight.length : 0f):0.00}s, death {anim.death?.length:0.00}s, hitL {anim.hitLight?.length:0.00}s, hitS {anim.hitStrong?.length:0.00}s");
+            Debug.Log($"[CharacterPreview] {prefab.name}: attack {(anim.attack != null ? anim.attack.length : 0f):0.00}s hit {anim.attackHitTime:0.00}s, run {(anim.move != null ? anim.move.length : 0f):0.00}s, back {(anim.moveBack != null ? anim.moveBack.length : 0f):0.00}s, left {(anim.moveLeft != null ? anim.moveLeft.length : 0f):0.00}s, right {(anim.moveRight != null ? anim.moveRight.length : 0f):0.00}s, death {(anim.death != null ? anim.death.length : 0f):0.00}s, hitL {(anim.hitLight != null ? anim.hitLight.length : 0f):0.00}s, hitS {(anim.hitStrong != null ? anim.hitStrong.length : 0f):0.00}s");
             Object.DestroyImmediate(go);
         }
         Debug.Log("[CharacterPreview] 저장: " + outDir);
