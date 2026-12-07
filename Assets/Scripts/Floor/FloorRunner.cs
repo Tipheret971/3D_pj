@@ -24,6 +24,7 @@ namespace TowerClimb
         public Boss golemPrefab;
         public Boss knightPrefab;
         public Boss summonerPrefab;
+        public Boss ghostPrefab;
         [Tooltip("보스 아레나 지름(04 4장). 일반 층 아레나(30 m)를 이 크기로 넓힌다")] public float bossArenaDiameter = 40f;
         public string prepareScene = "Prepare";
         public float introTime = 3f;
@@ -213,7 +214,7 @@ namespace TowerClimb
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
-        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : null;
+        Boss BossFor(int floor) => floor == 5 ? golemPrefab : floor == 10 ? knightPrefab : floor == 15 ? summonerPrefab : floor == 20 ? ghostPrefab : null;
 
         /// <summary>
         /// 싸움 중에 적을 더한다(소환사의 소환, 04 8.1). 이번 층 스케일링을 따르고 처치 수·남은 적에 들어간다.

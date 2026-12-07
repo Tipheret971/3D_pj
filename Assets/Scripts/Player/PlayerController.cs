@@ -98,11 +98,12 @@ namespace TowerClimb
             }
 
             bool enabledInput = InputEnabled && !health.IsDead;
-            Vector2 mv = enabledInput ? input.Move : Vector2.zero;
+            bool rooted = IsRooted;
+            Vector2 mv = enabledInput && !rooted ? input.Move : Vector2.zero;
             Vector3 wishDir = transform.right * mv.x + transform.forward * mv.y;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
 
-            if (enabledInput && input.DashPressed && CanDash()) StartDash(wishDir);
+            if (enabledInput && !rooted && input.DashPressed && CanDash()) StartDash(wishDir);
 
             Vector3 motion;
             if (IsDashing)
@@ -112,7 +113,7 @@ namespace TowerClimb
             }
             else
             {
-                if (enabledInput && input.JumpPressed && !IsStunned)
+                if (enabledInput && !rooted && input.JumpPressed && !IsStunned)
                 {
                     if (IsGrounded)
                     {
@@ -202,6 +203,13 @@ namespace TowerClimb
         public void Freeze(float seconds) => freezeUntil = Mathf.Max(freezeUntil, Time.time + seconds);
 
         public void Stun(float seconds) => stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
+
+        // ---- 속박 (04 8.0, B2): 이동·대시·점프 불가. 시점 회전·검 공격·패링·일격은 가능 ----
+        float rootUntil = -1f;
+        public bool IsRooted => Time.time < rootUntil;
+        /// <summary>seconds 동안 속박한다. 이미 걸려 있으면 더 긴 쪽으로</summary>
+        public void Root(float seconds) => rootUntil = Mathf.Max(rootUntil, Time.time + seconds);
+        public void Unroot() => rootUntil = -1f;
 
         public void PushOver(Vector3 delta, float time)
         {

@@ -33,10 +33,15 @@ namespace TowerClimb
         public bool Transitioning => Now < transitionUntil;
         public bool GroggyLocked => Transitioning || AttackLocksGroggy;
         /// <summary>HUD 표시용: 그로기 중에는 남은 시간만큼 줄어드는 게이지</summary>
-        public float GroggyDisplay => IsGroggy ? groggyMax * (groggyUntil - Time.time) / groggyDuration : Groggy;
+        public float GroggyDisplay => IsGroggy ? groggyMax * (groggyUntil - Time.time) / Mathf.Max(0.01f, groggyLength) : Groggy;
+        /// <summary>false면 그로기 게이지가 없다(패턴 파훼로만 그로기, 20층 고스트 B14). HUD도 게이지를 그리지 않는다</summary>
+        public virtual bool UsesGroggyGauge => true;
+        /// <summary>HUD 보스 이름 옆에 붙일 상태 문구(그로기·페이즈 전환이 아닐 때)</summary>
+        public virtual string StatusText => "";
         public string BossName => string.IsNullOrEmpty(displayName) ? name : displayName;
 
         float groggyUntil = -1f;
+        float groggyLength = 1f;
         float transitionUntil = -1f;
         bool groggyActive;
 
@@ -80,7 +85,7 @@ namespace TowerClimb
                 return;
             }
 
-            if (GroggyLocked || IsGroggy) return;
+            if (!UsesGroggyGauge || GroggyLocked || IsGroggy) return;
             float add = info.kind == HitKind.Combo3 ? groggyCombo3
                       : info.kind == HitKind.Strike ? groggyStrike
                       : info.kind == HitKind.Parry ? groggyParry : 0f;
@@ -90,13 +95,20 @@ namespace TowerClimb
             if (Groggy >= groggyMax) EnterGroggy();
         }
 
-        void EnterGroggy()
+        void EnterGroggy() => EnterPatternGroggy(groggyDuration);
+
+        /// <summary>
+        /// 그로기에 빠뜨린다(행동 불능, 받는 피해 groggyDamageTaken배). 게이지 그로기와 같은 상태이고 시간만 다르다.
+        /// 패턴 파훼로 생기는 그로기(04 8.0 "패턴 그로기")에 쓴다.
+        /// </summary>
+        protected void EnterPatternGroggy(float seconds)
         {
             groggyActive = true;
-            groggyUntil = Time.time + groggyDuration;
+            groggyLength = seconds;
+            groggyUntil = Time.time + seconds;
             CancelTelegraph();
             OnAttackCancelled();
-            ForceStagger(groggyDuration);
+            ForceStagger(seconds);
         }
 
         void BeginTransition()

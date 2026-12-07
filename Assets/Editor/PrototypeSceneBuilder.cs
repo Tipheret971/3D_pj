@@ -156,6 +156,15 @@ public static class PrototypeSceneBuilder
         summonerPrefab.groggyMax = 200f;
         summonerPrefab.aoeMaterial = aoeMat;
         PrefabUtility.SavePrefabAsset(summonerPrefab.gameObject);
+
+        // 20층 보스 고스트 (04 8.2, 7.11): 반투명 몸, 크기 1.3배. HP 30%에서 나타난다(페이즈 전환). 그로기 게이지 없음
+        var ghostPrefab = MakeEnemyPrefab<Ghost>("Boss_Ghost", MakeTransparentMaterial("BossGhost", new Color(0.6f, 0.7f, 0.9f, 0.55f)),
+            600, 16, null, EnemyKind.Boss, 1.3f, "고스트");
+        ghostPrefab.phase2Threshold = 0.3f;
+        ghostPrefab.markerMaterial = MakeTransparentMaterial("GhostMarker", new Color(1f, 1f, 1f, 0.4f));
+        ghostPrefab.handMaterial = MakeTransparentMaterial("GhostHand", new Color(0.85f, 0.9f, 1f, 0.75f));
+        ghostPrefab.cloneMaterial = MakeTransparentMaterial("GhostClone", new Color(0.85f, 0.95f, 1f, 0.6f));
+        PrefabUtility.SavePrefabAsset(ghostPrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -174,6 +183,7 @@ public static class PrototypeSceneBuilder
         runner.golemPrefab = golemPrefab;
         runner.knightPrefab = knightPrefab;
         runner.summonerPrefab = summonerPrefab;
+        runner.ghostPrefab = ghostPrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

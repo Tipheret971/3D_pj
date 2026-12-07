@@ -34,11 +34,12 @@
 - **보스 기획 정리 (완료 2026-12-07):** 15층~옥상 보스 9종과 방패병·지휘관을 04 8장에 정리하고 확인 질문 B1~B27을 결정 사항으로 옮겼다. 15층 소환사를 만들려면 방패병·지휘관(04 8.10)이 먼저 있어야 한다. 25층·50층·옥상은 일격이 필수라 준비화면 보스 예고에 추천 능력 표시가 필요하다(04 8.0, 미구현).
 - **방패병·지휘관 (구현함 2026-12-07, 플레이 확인 전):** `ShieldBearer`(잡몹, 정면 피해 60% 감소·경직 없음)·`Commander`(엘리트, HP 120, 반경 13 m 잡몹 강화). 11층부터 잡몹 순서에 방패병, 보스 층이 아닌 층의 마지막 웨이브에 지휘관 1체(04 7.2, 7.4). 구현값은 04 7.9. 외형은 임시 프리미티브(방패 판자·깃발). 준비화면 F11로 11층 이상에 들어가 확인한다. 플레이테스트 반영: 지휘관 HP 120·반경 13 m, 방패병 정면 경직·넉백 없음.
 - **15층 소환사 (구현함 2026-12-07, 플레이 확인 전):** `Summoner`(`Boss` 상속). 주기 소환(30초)·장판·HP 구간 소환(04 8.1, 구현값 7.10). 플레이테스트로 소환 주기를 늘리고 구간 소환을 줄였다. 소환은 `FloorRunner.Summon`, 보스를 처치하면 남은 적은 `Enemy.Dismiss`로 사라진다(04 7.6). HP 700·그로기 게이지 200은 임의 값. 외형은 임시 프리미티브. 준비화면 F11로 15층에 들어가 확인한다. 다음 보스는 20층 고스트(04 8.2).
+- **20층 고스트 (구현함 2026-12-07, 플레이 확인 전):** `Ghost`(`Boss` 상속) + 손·분신 `GhostPart`. 1·2단계는 숨어서 바람·유령 손 돌진, 추적 장판·큰 장판·솟은 손, 30%에서 나타나 돌진·분신(04 8.2, 구현값 7.11). 그로기 게이지 없이 패턴 파훼로만 그로기(`Boss.EnterPatternGroggy`). 플레이어 속박 상태 `PlayerController.Root`를 새로 만들었다(05 12.5). HP 600·공격력 16과 여러 속도·피해 배율은 임의 값. 준비화면 F11로 20층에 들어가 확인한다.
 
-그날 작업 환경에 따라 둘 중 하나를 먼저 한다(사용자 결정 2026-12-07).
+작업 순서 (사용자 결정 2026-12-07): **보스 기능 구현을 먼저 끝내고 3D 모델은 그 뒤에 한다.** 준비화면 "추천 능력: 일격" 표시(04 8.0)는 25층 보스를 만들 때 함께 넣는다.
 
-- **A. 5층 문지기 골렘 3D 모델 (M6 계속):** 외형을 사용자에게 묻고 VARCO 3D로 만든다(이미지 → 메시 → 리깅 → 애니메이션). 돌격병·투척병·자폭체와 같은 방식(05 12.6). 패턴은 이미 있으므로(04 7.5) 펀치·돌 던지기·땅 내려찍기·페이즈 전환·그로기에 맞는 동작을 고른다. 모델을 넣은 뒤 그로기 밸런싱(05 8.4).
-- **B. 20층~ 보스 새로 만들기 (M5 이어서):** 기획은 04 8장에 모두 있다. 15층 소환사는 만들었고, 20층 고스트부터는 보스가 없어 잡몹 층으로 나온다(04 7.2). 새 보스는 `Boss`를 상속하고 `FloorRunner.BossFor`에 연결한다(05 12.5).
+- **다음: 25층 마법사 보스 (04 8.3) + 추천 능력 표시.** 그 뒤 30층 골렘(re)부터 차례로(04 8.4~8.9). 새 보스는 `Boss`를 상속하고 `FloorRunner.BossFor`에 연결한다(05 12.5). 아직 만들지 않은 보스 층은 잡몹 층으로 나온다(04 7.2).
+- **보스 기능을 마친 뒤 — 3D 모델 (M6 계속):** 5층 문지기 골렘부터. 외형을 사용자에게 묻고 VARCO 3D로 만든다(이미지 → 메시 → 리깅 → 애니메이션). 돌격병·투척병·자폭체와 같은 방식(05 12.6). 모델을 넣은 뒤 그로기 밸런싱(05 8.4).
 - 그 밖에 남은 M6 일: 플레이어 1인칭 검, 엘리트(광전사·마법사)와 쌍검 기사 모델(외형은 사용자에게 묻기), 효과음·UI 교체(3.4).
 
 ### 3.1 M4 나머지 — 특수 능력
@@ -91,7 +92,7 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `ThrownSword`, `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

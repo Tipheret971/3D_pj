@@ -251,6 +251,12 @@ namespace TowerClimb
 
         protected void FlashAttack() => attackFlashUntil = Time.time + 0.1f;
 
+        /// <summary>몸 색의 투명도를 바꾼다(반투명 재질일 때만 보인다). 고스트 분신이 사라질 때 쓴다.</summary>
+        protected void SetBaseAlpha(float alpha)
+        {
+            for (int i = 0; i < baseColors.Length; i++) baseColors[i].a = alpha;
+        }
+
         // ---- 이동 보조 ----
 
         protected void MoveBy(Vector3 delta)

@@ -6,6 +6,7 @@ namespace TowerClimb
     public class FloorHud : MonoBehaviour
     {
         FloorRunner runner;
+        PlayerController playerController;
         GUIStyle big, mid, small, right, center;
 
         void Awake() => runner = GetComponent<FloorRunner>();
@@ -63,6 +64,11 @@ namespace TowerClimb
                 Text(new Rect(w - 280, 80, 260, 30), "남은 적 " + runner.EnemiesAlive, right, Color.white);
 
                 if (runner.CurrentBoss != null && !runner.CurrentBoss.IsDead) DrawBoss(w, runner.CurrentBoss);
+
+                // 속박 표시 (04 8.0): 화면 가운데 아래
+                if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
+                if (playerController != null && playerController.IsRooted)
+                    Text(new Rect(0, h * 0.62f, w, 30), "속박 — 이동·대시·점프 불가", mid, new Color(0.8f, 0.5f, 1f));
             }
 
             if (runner.State == FloorState.Intro) DrawIntro(w, h, floorLabel);
@@ -77,7 +83,7 @@ namespace TowerClimb
             float x = (w - bw) * 0.5f;
             float y = 100f;
 
-            string state = b.Transitioning ? "   페이즈 전환" : b.IsGroggy ? "   그로기!" : "";
+            string state = b.Transitioning ? "   페이즈 전환" : b.IsGroggy ? "   그로기!" : string.IsNullOrEmpty(b.StatusText) ? "" : "   " + b.StatusText;
             Text(new Rect(0, y, w, 26), b.BossName + "   " + b.Hp + " / " + b.MaxHp + state, small,
                  b.IsGroggy ? new Color(1f, 0.8f, 0.3f) : Color.white);
 
@@ -87,7 +93,8 @@ namespace TowerClimb
             foreach (float mark in b.HpMarkers)   // 페이즈 전환·소환 지점 표시
                 Fill(x + bw * mark - 1, y + 28, 2, 18, new Color(1f, 1f, 1f, 0.8f));
 
-            // 그로기 게이지: 잠기면 회색, 그로기 중이면 주황으로 줄어든다
+            // 그로기 게이지: 잠기면 회색, 그로기 중이면 주황으로 줄어든다. 게이지가 없는 보스(고스트)는 그리지 않는다
+            if (!b.UsesGroggyGauge) return;
             float gy = y + 50;
             Fill(x - 2, gy - 2, bw + 4, 10, new Color(0f, 0f, 0f, 0.75f));
             Color gc = b.IsGroggy ? new Color(1f, 0.55f, 0.1f) : b.GroggyLocked ? new Color(0.5f, 0.5f, 0.5f) : new Color(1f, 0.85f, 0.2f);
