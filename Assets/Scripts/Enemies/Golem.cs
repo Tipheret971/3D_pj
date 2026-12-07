@@ -56,7 +56,7 @@ namespace TowerClimb
         // ---- 30층 골렘(re) 흑마법 강화 (04 8.4, 7.13). 5층 골렘은 모두 꺼 둔다 ----
         [Header("30층 강화: 펀치 2연타")]
         [Tooltip("1이면 단발, 2면 좌우 2연타")] public int punchHits = 1;
-        [Tooltip("두 번째 펀치의 예고(주황, 패링 가능)")] public float punchSecondDelay = 0.4f;
+        [Tooltip("두 번째 펀치의 예고(주황, 패링 가능)")] public float punchSecondDelay = 0.6f;   // 플레이테스트: 0.4 → 0.6초
 
         [Header("30층 강화: 흑마법 돌")]
         [Tooltip("0보다 크면 돌이 땅·벽에 닿을 때 이 반지름으로 폭발한다")] public float rockBlastRadius = 0f;
@@ -68,6 +68,7 @@ namespace TowerClimb
         public float chainTelegraph = 0.8f;
         public float chainSpeed = 25f;
         public float chainMaxDistance = 20f;
+        [Tooltip("사슬이 날아가는 높이 (바닥 기준, 플레이어 가슴)")] public float chainHeight = 1f;
         public float chainCooldown = 9f;
         [Tooltip("싸움 시작 뒤 첫 사슬까지")] public float chainFirstDelay = 4f;
         public float chainDamageMultiplier = 0.4f;
@@ -320,7 +321,8 @@ namespace TowerClimb
 
         // ---- 흑마법 사슬 (30층) ----
 
-        Vector3 ChainOrigin => transform.position + Vector3.up * (transform.localScale.y * 0.3f) + transform.forward * (transform.localScale.x * 0.5f);
+        // 사슬은 플레이어 가슴 높이(바닥 + 1 m)로 수평으로 날아간다. 플레이테스트: 몸 가운데 높이에서 뻗으면 머리 위로 지나갔다
+        Vector3 ChainOrigin => new Vector3(transform.position.x, Feet.y + chainHeight, transform.position.z) + transform.forward * (transform.localScale.x * 0.5f);
 
         void LaunchChain()
         {

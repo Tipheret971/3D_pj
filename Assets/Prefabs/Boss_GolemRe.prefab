@@ -172,7 +172,7 @@ MonoBehaviour:
   slamBurstsPhase1: 2
   slamBurstsPhase2: 3
   punchHits: 2
-  punchSecondDelay: 0.4
+  punchSecondDelay: 0.6
   rockBlastRadius: 2.5
   rockBlastDamageMultiplier: 0.8
   darkMaterial: {fileID: 2100000, guid: ea72401ca44b3aa49bf77e22103bb730, type: 2}
@@ -180,6 +180,7 @@ MonoBehaviour:
   chainTelegraph: 0.8
   chainSpeed: 25
   chainMaxDistance: 20
+  chainHeight: 1
   chainCooldown: 9
   chainFirstDelay: 4
   chainDamageMultiplier: 0.4
