@@ -147,7 +147,7 @@ MonoBehaviour:
   moveSpeed: 1.5
   preferredMin: 12
   preferredMax: 18
-  summonInterval: 20
+  summonInterval: 30
   firstSummonDelay: 3
   summonCast: 1
   minionCap: 8

@@ -5,7 +5,7 @@ namespace TowerClimb
 {
     /// <summary>
     /// 15층 보스 소환사 (04 8.1, 7.10). 직접 공격과 페이즈 전환이 없다. 매우 느리게 움직이며 플레이어와 12~18 m 거리를 유지한다.
-    /// - 주기 소환: 20초마다(첫 소환은 3초 뒤) 짧은 시전 뒤 방패병 1·돌격병 1·자폭체 2·투척병 1을 주변 4 m에 부른다.
+    /// - 주기 소환: 30초마다(첫 소환은 3초 뒤) 짧은 시전 뒤 방패병 1·돌격병 1·자폭체 2·투척병 1을 주변 4 m에 부른다.
     ///   필드의 잡몹이 8체 이상이면 그 회차는 건너뛴다.
     /// - 장판: 6초마다 보라 장판 5개(플레이어 발밑 1 + 아레나 무작위 4). 패링 불가.
     /// - HP 80·60·40·20%: 구간마다 한 번 정해진 적을 부른다.
@@ -21,7 +21,7 @@ namespace TowerClimb
         [Tooltip("이보다 멀면 다가간다")] public float preferredMax = 18f;
 
         [Header("주기 소환")]
-        public float summonInterval = 20f;
+        [Tooltip("플레이테스트: 20초 → 30초")] public float summonInterval = 30f;
         public float firstSummonDelay = 3f;
         [Tooltip("소환 시전 예고. 끝나면 적이 나타난다")] public float summonCast = 1.0f;
         [Tooltip("필드의 잡몹이 이 수 이상이면 그 회차는 건너뛴다(B7)")] public int minionCap = 8;
@@ -45,10 +45,11 @@ namespace TowerClimb
         static readonly Kind[] PeriodicSet = { Kind.ShieldBearer, Kind.Charger, Kind.Bomber, Kind.Bomber, Kind.Thrower };
         static readonly Kind[][] ThresholdSets =
         {
+            // 플레이테스트(2026-12-07): 적이 너무 많아 줄임
             new[] { Kind.Berserker },
+            new[] { Kind.Mage },
             new[] { Kind.Berserker, Kind.Mage },
-            new[] { Kind.Berserker, Kind.Mage, Kind.Commander },
-            new[] { Kind.Berserker, Kind.Mage, Kind.Commander, Kind.Bomber, Kind.Bomber, Kind.Bomber, Kind.ShieldBearer, Kind.Thrower },
+            new[] { Kind.Commander, Kind.Bomber, Kind.Bomber, Kind.Thrower },
         };
 
         FloorRunner runner;
