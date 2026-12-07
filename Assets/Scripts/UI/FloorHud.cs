@@ -63,7 +63,7 @@ namespace TowerClimb
                 Text(new Rect(w - 280, 56, 260, 30), "웨이브 " + runner.WaveNumber + " / " + runner.WaveCount, right, Color.white);
                 Text(new Rect(w - 280, 80, 260, 30), "남은 적 " + runner.EnemiesAlive, right, Color.white);
 
-                if (runner.CurrentBoss != null && !runner.CurrentBoss.IsDead) DrawBoss(w, runner.CurrentBoss);
+                if (runner.CurrentBoss != null && !runner.CurrentBoss.IsDead) DrawBoss(w, runner.CurrentBoss.HudBoss);
 
                 // 속박 표시 (04 8.0): 화면 가운데 아래
                 if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();

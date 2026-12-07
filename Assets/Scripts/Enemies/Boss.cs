@@ -45,6 +45,12 @@ namespace TowerClimb
         float transitionUntil = -1f;
         bool groggyActive;
 
+        /// <summary>
+        /// 화면 위 HUD에 체력·그로기를 보여 줄 보스. 기본은 자기 자신이고,
+        /// 50층 마법사(re)처럼 앞선 보스를 불러내 싸우는 동안에는 그 보스를 돌려준다(04 8.8).
+        /// </summary>
+        public virtual Boss HudBoss => this;
+
         /// <summary>HUD 체력 바에 세로선으로 표시할 HP 비율들. 기본은 페이즈 전환 지점</summary>
         public virtual float[] HpMarkers => phase2Threshold > 0f ? new[] { phase2Threshold } : System.Array.Empty<float>();
 
@@ -96,6 +102,32 @@ namespace TowerClimb
         }
 
         void EnterGroggy() => EnterPatternGroggy(groggyDuration);
+
+        /// <summary>
+        /// 패턴이 직접 그로기 게이지를 올린다(50층 어둠의 구체를 패링해 되돌려 맞혔을 때, 04 8.8).
+        /// 잠김·그로기 중에는 오르지 않는다. 가득 차면 그로기.
+        /// </summary>
+        protected void AddGroggy(float amount)
+        {
+            if (!UsesGroggyGauge || GroggyLocked || IsGroggy || IsDead || amount <= 0f) return;
+            Groggy = Mathf.Min(groggyMax, Groggy + amount);
+            if (Groggy >= groggyMax) EnterGroggy();
+        }
+
+        /// <summary>그로기를 바로 끝낸다(게이지 0). 50층 마법사(re)가 그로기 중에 사라지며 보스를 불러낼 때</summary>
+        protected void EndGroggy()
+        {
+            groggyActive = false;
+            groggyUntil = -1f;
+            Groggy = 0f;
+            ClearStagger();
+        }
+
+        /// <summary>HP 기준이 아닌 때에 2페이즈로 넘긴다(50층 마법사(re)는 쌍검 기사(re)를 처치한 뒤, 04 8.8). 전환 동작은 같다.</summary>
+        protected void ForcePhase2()
+        {
+            if (Phase == 1 && !IsDead) BeginTransition();
+        }
 
         /// <summary>
         /// 그로기에 빠뜨린다(행동 불능, 받는 피해 groggyDamageTaken배). 게이지 그로기와 같은 상태이고 시간만 다르다.

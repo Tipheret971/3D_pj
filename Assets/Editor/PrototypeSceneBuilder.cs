@@ -223,6 +223,20 @@ public static class PrototypeSceneBuilder
         lifeCorePrefab.groggyMax = 240f;   // 플레이테스트: 300 → 240 (-20%)
         lifeCorePrefab.effectMaterial = MakeTransparentMaterial("LifeCoreEffect", new Color(1f, 1f, 1f, 0.45f));
         PrefabUtility.SavePrefabAsset(lifeCorePrefab.gameObject);
+
+        // 50층 보스 마법사(re) (04 8.8, 7.17): 25층 대마법사와 같은 클래스에 50층 옵션.
+        // HP 70%에 골렘(re), 40%에 쌍검 기사(re)를 최대 HP 50%로 불러내고, 기사를 처치하면 2페이즈(HP 기준 전환은 쓰지 않음).
+        var archmageRePrefab = MakeEnemyPrefab<Archmage>("Boss_ArchmageRe", MakeMaterial("BossArchmageRe", new Color(0.1f, 0.03f, 0.16f)),
+            1000, 18, null, EnemyKind.Boss, 1.5f, "흑마법 대마법사");
+        archmageRePrefab.phase2Threshold = 0f;
+        archmageRePrefab.groggyMax = 300f;
+        archmageRePrefab.summonBosses = true;
+        archmageRePrefab.darkOrbs = true;
+        archmageRePrefab.effectMaterial = archmagePrefab.effectMaterial;
+        archmageRePrefab.arrowMaterial = archmagePrefab.arrowMaterial;
+        archmageRePrefab.rockMaterial = archmagePrefab.rockMaterial;
+        archmageRePrefab.orbMaterial = MakeMaterial("DarkOrb", new Color(0.3f, 0.05f, 0.45f));
+        PrefabUtility.SavePrefabAsset(archmageRePrefab.gameObject);
         AssetDatabase.SaveAssets();
 
         NewBaseScene();
@@ -247,6 +261,7 @@ public static class PrototypeSceneBuilder
         runner.dragonPrefab = dragonPrefab;
         runner.knightRePrefab = knightRePrefab;
         runner.lifeCorePrefab = lifeCorePrefab;
+        runner.archmageRePrefab = archmageRePrefab;
         runnerGo.AddComponent<FloorHud>();
 
         EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), FloorScenePath);

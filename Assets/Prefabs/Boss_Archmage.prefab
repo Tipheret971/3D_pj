@@ -188,6 +188,21 @@ MonoBehaviour:
   waveHitHeight: 0.6
   waveMaxRadius: 30
   waveDamageMultiplier: 0.8
+  summonBosses: 0
+  summonGolemAt: 0.7
+  summonKnightAt: 0.4
+  summonHpRatio: 0.5
+  darkOrbs: 0
+  orbMaterial: {fileID: 0}
+  orbCount: 3
+  orbCooldown: 20
+  orbFirstDelay: 10
+  orbTelegraph: 0.6
+  orbSpeed: 4
+  orbLife: 8
+  orbDamageMultiplier: 0.8
+  orbGroggy: 60
+  orbOrbitRadius: 2.2
 --- !u!1 &6114607307886562245
 GameObject:
   m_ObjectHideFlags: 0

@@ -250,6 +250,8 @@ namespace TowerClimb
         }
 
         protected void FlashAttack() => attackFlashUntil = Time.time + 0.1f;
+        /// <summary>맞은 것처럼 흰색으로 번쩍인다(피해 없이 맞은 연출만 필요할 때)</summary>
+        protected void FlashHit() => flashUntil = Time.time + 0.08f;
 
         /// <summary>HP를 회복한다(최대 HP를 넘지 않음). 실제로 회복한 양을 돌려준다. 25층 마법사 배리어.</summary>
         protected int RestoreHp(int amount)

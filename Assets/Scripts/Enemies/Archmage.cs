@@ -10,6 +10,12 @@ namespace TowerClimb
     ///   2페이즈는 맵 전체 폭발(회피·패링 불가). 배리어 동안은 다른 패턴을 쓰지 않는다(B15).
     /// - 파동: 발밑에서 퍼지는 고리. 점프로 넘는다. 회피·패링 불가.
     /// 거리를 따로 유지하지 않고 순간이동도 없다(B16). 패턴 사이에는 천천히 다가온다.
+    ///
+    /// 50층 마법사(re) 옵션 (04 8.8, 7.17):
+    /// - summonBosses: HP 70%에 사라지며 30층 골렘(re)을, 40%에 40층 쌍검 기사(re)를 최대 HP 50%로 불러낸다.
+    ///   소환한 보스를 처치하면 다시 나타나고, 쌍검 기사(re) 뒤에는 2페이즈로 나타난다(phase2Threshold는 0으로 둔다).
+    ///   한 번에 기준을 넘어가지 않도록 피해는 기준 HP에서 멈춘다.
+    /// - darkOrbs: 어둠의 구체 3개가 보스 주위를 돌다가 하나씩 플레이어를 쫓는다. 패링하면 보스에게 되돌아가 그로기 게이지를 올린다.
     /// </summary>
     public class Archmage : Boss
     {
@@ -68,7 +74,26 @@ namespace TowerClimb
         public float waveMaxRadius = 30f;
         public float waveDamageMultiplier = 0.8f;
 
-        enum State { Idle, ArrowWindup, MeteorWindup, SmallMeteors, BarrierWindup, Barrier, WaveWindup, Waves, Recover }
+        [Header("50층 (re): 앞선 보스 소환 (04 8.8)")]
+        public bool summonBosses;
+        [Tooltip("이 HP 비율에서 사라지고 골렘(re)을 불러낸다")] public float summonGolemAt = 0.7f;
+        [Tooltip("이 HP 비율에서 사라지고 쌍검 기사(re)를 불러낸다. 처치하면 2페이즈")] public float summonKnightAt = 0.4f;
+        [Tooltip("소환한 보스의 최대 HP 배율(B20)")] public float summonHpRatio = 0.5f;
+
+        [Header("50층 (re): 어둠의 구체 (04 8.8)")]
+        public bool darkOrbs;
+        public Material orbMaterial;
+        public int orbCount = 3;
+        public float orbCooldown = 20f;
+        public float orbFirstDelay = 10f;
+        public float orbTelegraph = 0.6f;
+        public float orbSpeed = 4f;
+        public float orbLife = 8f;
+        public float orbDamageMultiplier = 0.8f;
+        [Tooltip("패링한 구체가 되돌아와 맞으면 오르는 그로기 게이지")] public float orbGroggy = 60f;
+        public float orbOrbitRadius = 2.2f;
+
+        enum State { Idle, ArrowWindup, MeteorWindup, SmallMeteors, BarrierWindup, Barrier, WaveWindup, Waves, OrbWindup, Recover }
 
         State state;
         float timer;
@@ -77,6 +102,18 @@ namespace TowerClimb
         float barrierStored;
         Transform barrierSphere;
         Renderer barrierRenderer;
+
+        // 50층 (re)
+        enum Summon { None, Golem, AfterGolem, Knight, Done }
+        Summon summonStage;
+        Boss activeSummon;
+        bool vanished;
+        FloorRunner runner;
+        float nextOrbs;
+        readonly System.Collections.Generic.List<DarkOrb> orbs = new System.Collections.Generic.List<DarkOrb>();
+
+        public override Boss HudBoss => activeSummon != null && !activeSummon.IsDead ? activeSummon : this;
+        public override float[] HpMarkers => summonBosses ? new[] { summonGolemAt, summonKnightAt } : base.HpMarkers;
 
         bool BarrierUp => state == State.Barrier;
         protected override bool AttackLocksGroggy => state == State.Barrier || state == State.BarrierWindup;
@@ -92,12 +129,16 @@ namespace TowerClimb
             nextMeteor = Now + 5f;
             nextWave = Now + 8f;
             nextBarrier = Now + barrierFirstDelay;
-            Died += _ => HideBarrier();
+            nextOrbs = Now + orbFirstDelay;
+            runner = FindAnyObjectByType<FloorRunner>();
+            Died += _ => { HideBarrier(); ClearOrbs(); };
         }
 
         protected override void Think(float dt)
         {
             if (Player == null) return;
+            if (vanished) { UpdateVanished(); return; }
+            if (darkOrbs) UpdateOrbs();
             if (Transitioning) return;
 
             switch (state)
@@ -159,6 +200,11 @@ namespace TowerClimb
                     if (--pending <= 0) EnterRecover(0.6f);
                     break;
 
+                case State.OrbWindup:
+                    FaceTarget(Player.position);
+                    if (TickTelegraph(dt)) { SpawnOrbs(); EnterRecover(0.5f); }
+                    break;
+
                 case State.Recover:
                     timer -= dt;
                     if (timer <= 0f) { state = State.Idle; timer = idleTime; }
@@ -180,6 +226,12 @@ namespace TowerClimb
                 nextBarrier = Now + barrierCooldown;
                 BeginTelegraph(barrierCast, Orange);
                 state = State.BarrierWindup;
+            }
+            else if (darkOrbs && Now >= nextOrbs && orbs.Count == 0)
+            {
+                nextOrbs = Now + orbCooldown;
+                BeginTelegraph(orbTelegraph, Orange);
+                state = State.OrbWindup;
             }
             else if (Now >= nextMeteor)
             {
@@ -322,17 +374,130 @@ namespace TowerClimb
 
         protected override int ModifyIncomingDamage(in DamageInfo info, int amount)
         {
+            int result;
             if (BarrierUp)
             {
                 if (info.kind == HitKind.Strike)
                 {
                     BreakBarrier();   // 일격이 배리어를 깬다. 그 일격의 피해는 그대로 들어간다
-                    return base.ModifyIncomingDamage(info, amount);
+                    result = base.ModifyIncomingDamage(info, amount);
                 }
-                barrierStored += amount;
-                return 0;
+                else
+                {
+                    barrierStored += amount;
+                    result = 0;
+                }
             }
-            return base.ModifyIncomingDamage(info, amount);
+            else result = base.ModifyIncomingDamage(info, amount);
+
+            // 50층: 한 번에 소환 기준을 넘지 않도록 기준 HP에서 멈춘다(그다음 OnDamaged가 소환한다)
+            float floorRatio = NextSummonRatio();
+            if (floorRatio > 0f) result = Mathf.Min(result, Mathf.Max(0, Hp - SummonHp(floorRatio)));
+            return result;
+        }
+
+        // 소환 기준 HP. 피해를 멈추는 곳과 소환을 판단하는 곳이 같은 정수를 써야 한다
+        // (예전에는 한쪽은 올림한 정수, 한쪽은 소수 비교라 기준에서 멈춘 뒤 소환되지 않고 피해만 0으로 막혔다 — 플레이테스트)
+        int SummonHp(float ratio) => Mathf.CeilToInt(MaxHp * ratio - 0.001f);
+
+        // ---- 50층: 앞선 보스 소환 (04 8.8) ----
+
+        float NextSummonRatio()
+        {
+            if (!summonBosses) return 0f;
+            if (summonStage == Summon.None) return summonGolemAt;
+            if (summonStage == Summon.AfterGolem) return summonKnightAt;
+            return 0f;
+        }
+
+        protected override void OnDamaged(in DamageInfo info)
+        {
+            base.OnDamaged(info);
+            if (!summonBosses || vanished || IsDead) return;
+            if (summonStage == Summon.None && Hp <= SummonHp(summonGolemAt)) BeginSummon(Summon.Golem);
+            else if (summonStage == Summon.AfterGolem && Hp <= SummonHp(summonKnightAt)) BeginSummon(Summon.Knight);
+        }
+
+        void BeginSummon(Summon stage)
+        {
+            summonStage = stage;
+            EndGroggy();   // 그로기 중에 기준에 닿아도 그로기를 끝내고 바로 사라진다(플레이테스트)
+            CancelTelegraph();
+            OnAttackCancelled();
+            ClearOrbs();
+
+            Boss prefab = runner == null ? null : stage == Summon.Golem ? runner.golemRePrefab : runner.knightRePrefab;
+            if (prefab == null)
+            {
+                // 층 진행 밖(훈련장 등)이면 소환 없이 다음 단계로 넘어간다
+                EndSummon();
+                return;
+            }
+
+            // 플레이어 반대편 반지름 8 m에 불러낸다(보스 층 시작 위치와 같은 거리)
+            Vector3 away = new Vector3(-Player.position.x, 0f, -Player.position.z);
+            Vector3 pos = away.sqrMagnitude > 1f ? away.normalized * 8f : new Vector3(0f, 0f, 8f);
+            Enemy e = runner.Summon(prefab, pos, Player.position - pos);
+            if (e == null) { EndSummon(); return; }
+            // 최대 HP는 원래(50층 스케일링)의 50%. 페이즈 전환 비율은 줄어든 최대 HP 기준으로 그대로 계산된다(B20)
+            e.ApplyScaling(e.HpMultiplier * summonHpRatio, e.AttackMultiplier);
+            activeSummon = e as Boss;
+
+            vanished = true;
+            SetHidden(true);
+        }
+
+        void UpdateVanished()
+        {
+            if (activeSummon != null && !activeSummon.IsDead) return;
+            activeSummon = null;
+            vanished = false;
+            SetHidden(false);
+            EndSummon();
+        }
+
+        void EndSummon()
+        {
+            bool knightDone = summonStage == Summon.Knight;
+            summonStage = summonStage == Summon.Golem ? Summon.AfterGolem : Summon.Done;
+            state = State.Recover;
+            timer = 1f;
+            if (knightDone) ForcePhase2();   // 쌍검 기사(re)를 처치하면 2페이즈에 들어간 마법사가 나타난다
+            else if (summonStage == Summon.AfterGolem && Hp <= SummonHp(summonKnightAt)) BeginSummon(Summon.Knight);
+        }
+
+        // ---- 50층: 어둠의 구체 (04 8.8) ----
+
+        void SpawnOrbs()
+        {
+            FlashAttack();
+            ClearOrbs();
+            for (int i = 0; i < orbCount; i++)
+                orbs.Add(DarkOrb.Spawn(this, i * 360f / orbCount, orbOrbitRadius, orbSpeed, orbLife,
+                                       Dmg(orbDamageMultiplier), orbMaterial));
+        }
+
+        // 구체는 하나씩 쫓는다: 쫓는 구체가 없으면 다음 구체를 보낸다
+        void UpdateOrbs()
+        {
+            orbs.RemoveAll(o => o == null);
+            if (orbs.Count == 0) return;
+            foreach (DarkOrb o in orbs) if (o.Busy) return;
+            orbs[0].Launch(Player);
+        }
+
+        void ClearOrbs()
+        {
+            foreach (DarkOrb o in orbs) if (o != null) Destroy(o.gameObject);
+            orbs.Clear();
+        }
+
+        /// <summary>패링한 구체가 되돌아와 맞았다: 그로기 게이지 +orbGroggy (04 8.8)</summary>
+        public void OnOrbReturned()
+        {
+            if (IsDead || vanished) return;
+            FlashHit();
+            AddGroggy(orbGroggy);
         }
 
         protected override void OnAttackCancelled()
