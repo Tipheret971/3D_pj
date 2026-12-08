@@ -104,6 +104,7 @@ namespace TowerClimb
                 if (runner == null || runner.CountAlive(EnemyKind.Minion) < minionCap)
                 {
                     casting = true;
+                    SelectAttackAnim(0);   // 3D 모델: 소환 시전 동작(05 12.6)
                     BeginTelegraph(summonCast, CastTelegraph);
                     return;
                 }
@@ -136,6 +137,7 @@ namespace TowerClimb
         void CastZones()
         {
             FlashAttack();
+            StrikeFollowAnim(1, 0.8f);   // 3D 모델: 장판은 예고 없이 바로 깔리므로 땅에 손을 뻗는 동작의 타격 순간부터 보여 준다
             AoeZone.Spawn(GroundBelow(Player.position), zoneRadius, zoneDelay, AttackDamage, aoeMaterial);
             for (int i = 1; i < zoneCount; i++)
             {

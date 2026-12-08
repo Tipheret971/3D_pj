@@ -174,7 +174,10 @@ public static class PrototypeSceneBuilder
 
         // 15층 보스 소환사 (04 8.1, 7.10): 크기 1.4배, 페이즈 전환 없음. 패링할 공격이 없어 그로기 게이지를 작게(3타·일격만)
         var summonerMat = MakeMaterial("BossSummoner", new Color(0.2f, 0.12f, 0.3f));
-        var summonerPrefab = MakeEnemyPrefab<Summoner>("Boss_Summoner", summonerMat, 700, 15, null, EnemyKind.Boss, 1.4f, "소환사");
+        // 3D 모델 = 가면 쓴 의식 사제(04 0.1). 빈손으로 주문을 거는 동작만 쓴다. 소환 = 기본 공격, 장판 = Attack2 (05 12.6)
+        var summonerPrefab = MakeEnemyPrefab<Summoner>("Boss_Summoner", summonerMat, 700, 15, null, EnemyKind.Boss, 1.4f, "소환사", model: "Summoner",
+            // 소환 = spell_cast73(17초) 중 한 손을 하늘로 높이 치켜드는 1.5~2.5초(예고 1초)
+            attackStart: 1.5f, attackSearchEnd: 2.7f, attackFollowThrough: 0.8f, attackHit: 2.5f, extraAttacks: SummonerAttacks());
         summonerPrefab.phase2Threshold = 0f;
         summonerPrefab.groggyMax = 200f;
         summonerPrefab.aoeMaterial = aoeMat;
@@ -380,6 +383,12 @@ public static class PrototypeSceneBuilder
         // 대마법사: 오른손에 긴 지팡이(키 2 m 기준 2.1 m, 아래에서 62% 지점)를 쥔다. 대기 동작(staff_idle)이 지팡이를 세워 든 자세라 그 자세에서 지팡이를 수직으로 맞추면
         // 다른 지팡이 동작도 같은 손 기준 각도를 따른다(손가락 뼈 기준 파지는 펼친 손에서 축이 흔들려 쓰지 않음, 05 12.6)
         // 이동은 걷기(feminine_walk, 키 2 m에서 약 1.4 m/s로 임의)라 원래 속도의 기준을 1.4 m/s × 크기 배율로 (걸음 폭이 몸 크기에 비례)
+        // 소환사: 걷기(walk_looping)·뒷걸음·게걸음. 이동 1.5 m/s라 지휘관처럼 원래 속도 기준 1.5 m/s
+        if (enemy is Summoner && model != null)
+        {
+            var sa = go.GetComponentInChildren<EnemyAnimator>();
+            if (sa != null) sa.moveClipSpeed = 1.5f;
+        }
         if (enemy is Archmage && model != null)
         {
             string staffProp = model == "ArchmageRe" ? "ArchmageReStaffProp" : "ArchmageStaffProp";
@@ -455,6 +464,13 @@ public static class PrototypeSceneBuilder
         }
         return list.ToArray();
     }
+
+    /// <summary>소환사 추가 공격 동작(05 12.6). Attack2 = 장판</summary>
+    static AttackSpec[] SummonerAttacks() => new[]
+    {
+        // 장판 = magic_ground_attack_1(3.3초) 중 무릎을 꿇고 땅에 손을 짚는 1.25초. 장판은 예고가 없어 StrikeFollowAnim으로 이 순간부터 0.8초만 보인다
+        new AttackSpec("Attack2", 0.5f, 1.5f, 0.8f, hit: 1.25f),
+    };
 
     /// <summary>대마법사 추가 공격 동작(05 12.6). Attack2 = 메테오, Attack3 = 파동, Attack4 = 배리어, (re만) Attack5 = 어둠의 구체</summary>
     static AttackSpec[] ArchmageAttacks(bool re)
