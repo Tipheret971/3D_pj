@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using TowerClimb;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -298,7 +298,8 @@ public static class PrototypeSceneBuilder
 
         // 옥상 최종 보스 장검 기사 (04 8.9, 7.18): 3페이즈(HP 50% 공격력 +30%, 20% 모든 공격 패링 불가)
         var longswordPrefab = MakeEnemyPrefab<LongswordKnight>("Boss_LongswordKnight", MakeMaterial("BossLongsword", new Color(0.55f, 0.55f, 0.6f)),
-            2500, 26, null, EnemyKind.Boss, 1.6f, "장검 기사");
+            2500, 26, null, EnemyKind.Boss, 1.8f, "장검 기사", model: "LongswordKnight",
+            attackStart: LongswordAttackStart, attackSearchEnd: LongswordAttackEnd, attackFollowThrough: 0.6f, attackHit: LongswordAttackHit, extraAttacks: LongswordAttacks());
         longswordPrefab.phase2Threshold = 0.5f;
         longswordPrefab.phase3Threshold = 0.2f;
         longswordPrefab.swordMaterial = MakeMaterial("Longsword", new Color(0.9f, 0.9f, 0.95f));
@@ -407,6 +408,14 @@ public static class PrototypeSceneBuilder
             AttachHandProp(go, swordProp, "RightHand", 0.58f, 0.13f, new Vector3(0.1f, -0.1f, -0.98f), "RightSword", useFingerGrip: true, reverseGrip: true);
             AttachHandProp(go, swordProp, "LeftHand", 0.58f, 0.13f, new Vector3(-0.1f, -0.1f, -0.98f), "LeftSword", useFingerGrip: true, reverseGrip: true);
         }
+        // 장검 기사: 오른손에 양손 장검(키 2 m 기준 1.5 m)을 코등이 바로 아래에서 쥔다. 왼손은 양손검 동작이 자루 아래쪽으로 가져온다(05 12.6)
+        if (enemy is LongswordKnight && model != null)
+        {
+            AttachHandProp(go, "LongswordProp", "RightHand", 1.5f, 0.17f, Vector3.up, "Longsword", useFingerGrip: true, gripPivot: "LongswordGrip");   // 도약 때 역수로 돌려 쥔다
+            // 이동은 걷기(사용자 결정). 믹사모 걷기는 키 1.8 m에서 약 1.5 m/s → 키 2 m 기준 약 1.6 m/s로 임의. 걸음 폭이 몸 크기에 비례하므로 크기 배율을 곱한다
+            var la = go.GetComponentInChildren<EnemyAnimator>();
+            if (la != null) { la.moveClipSpeed = 1.6f * scale; la.moveDirClipSpeed = 1.4f * scale; }
+        }
         // 대마법사: 오른손에 긴 지팡이(키 2 m 기준 2.1 m, 아래에서 62% 지점)를 쥔다. 대기 동작(staff_idle)이 지팡이를 세워 든 자세라 그 자세에서 지팡이를 수직으로 맞추면
         // 다른 지팡이 동작도 같은 손 기준 각도를 따른다(손가락 뼈 기준 파지는 펼친 손에서 축이 흔들려 쓰지 않음, 05 12.6)
         // 이동은 걷기(feminine_walk, 키 2 m에서 약 1.4 m/s로 임의)라 원래 속도의 기준을 1.4 m/s × 크기 배율로 (걸음 폭이 몸 크기에 비례)
@@ -511,6 +520,34 @@ public static class PrototypeSceneBuilder
         new AttackSpec("Attack", 1.5f, 2.4f, 0.5f, hit: 2.2f),   // Attack6 = 둘째 앞발: 같은 클립의 두 번째 들어 올려 내려찍기
     };
 
+    // 옥상 장검 기사 (M6-11, 05 12.6): 모든 동작이 양손 대검(사용자 결정). 동작은 사용자가 믹사모에서 고른 클립을 MixamoRetarget으로 구운 .anim.
+    // Attack = 종베기(vertical 1.7초): 검을 머리 위로 치켜들었다가(0~0.6초) 몸을 숙이며 0.85초에 앞으로 내려친다
+    const float LongswordAttackStart = 0.0f, LongswordAttackEnd = 1.2f, LongswordAttackHit = 0.85f;
+    /// <summary>장검 기사 추가 동작(LongswordKnight.Anim* 순서). Attack2 = 횡베기, Attack3 = 돌진 찌르기, Attack4 = 도약, Attack5 = 충격파,
+    /// Attack6 = 반격 태세(낮춘 자세 유지), Attack7 = 차징(치켜든 자세 유지), Attack8 = 회전베기(클립이 몸을 한 바퀴 돌린다),
+    /// Attack9 = 차징 종베기(차징 클립의 내려치기), Attack10 = 반격 발동 회전베기(회전베기를 돌기 시작한 순간부터)</summary>
+    static AttackSpec[] LongswordAttacks() => new[]
+    {
+        // 횡베기 = horizontal(1.27초): 검을 들어 올려 옆으로 젖혔다가 0.7초에 몸 앞을 가로질러 벤다
+        new AttackSpec("Attack2", 0.1f, 1.0f, 0.5f, hit: 0.7f),
+        // 돌진 찌르기 = thrust(1.77초): 몸을 낮춰 검을 뒤로 뺐다가(0.1~0.8초) 1.15초에 내지른다(돌진은 그 뒤)
+        new AttackSpec("Attack3", 0.1f, 1.4f, 0.5f, hit: 1.15f),
+        // 도약 = great sword jump attack(2.1초): 웅크렸다가 0.5초에 뛰어오르고, 체공 동안 0.5~1.2초(머리 위로 든 검을 땅으로 내려찍기)를 늘려 재생한다
+        new AttackSpec("Attack4", 0.1f, 0.7f, 0.6f, hit: 0.5f),
+        // 충격파 = stomp(2.97초): 검을 머리 위로 들어(0.3~1.4초) 1.75초에 땅에 내려찍고 꽂은 채 웅크린다
+        new AttackSpec("Attack5", 0.25f, 2.0f, 0.6f, hit: 1.75f),
+        // 반격 태세 = counter(1.4초, 거의 정지): 낮춘 자세를 반격 태세 동안 유지
+        new AttackSpec("Attack6", 0.0f, 0.5f, 0.25f, hit: 0.2f),
+        // 차징 = charge(4.8초): 검을 머리 위로 치켜든 0.65초부터 자세를 차징 동안 유지
+        new AttackSpec("Attack7", 0.3f, 1.0f, 0.25f, hit: 0.65f),
+        // 회전베기 = spin(1.73초): 0.05~0.93초에 몸을 한 바퀴 돌리며 0.85초에 벤다. 클립이 직접 돌아서 골반 방향을 고정하지 않는다
+        new AttackSpec("Attack8", 0.0f, 1.2f, 0.6f, locksHips: false, hit: 0.85f),
+        // 차징 종베기 = charge 클립의 1.5초(검을 더 뒤로 젖힘)부터 2.3초에 내려친다
+        new AttackSpec("Attack7", 1.5f, 2.6f, 0.6f, hit: 2.3f),
+        // 반격 발동 = 회전베기 클립을 돌기 시작한 순간(0.02초)부터 LongswordKnight.counterSpinClipWindow만큼
+        new AttackSpec("Attack8", 0.0f, 0.5f, 0.6f, locksHips: false, hit: 0.02f),
+    };
+
     static AttackSpec[] GhostAttacks() => new[] { new AttackSpec("Attack2", 2.0f, 3.6f, 2.5f, hit: 2.2f) };
 
     static AttackSpec[] SummonerAttacks() => new[]
@@ -596,6 +633,7 @@ public static class PrototypeSceneBuilder
         anim.hitLight = LoadClip(dir + "_HitLight.fbx");
         anim.hitStrong = LoadClip(dir + "_HitStrong.fbx");
         anim.death = LoadClip(dir + "_Death.fbx");
+        anim.groggy = LoadClip(dir + "_Groggy.fbx");     // 선택: 보스 그로기(장검 기사)
         anim.charge = LoadClip(dir + "_Charge.fbx");     // 선택: 돌진(광전사)
         anim.recoil = LoadClip(dir + "_Recoil.fbx");     // 선택: 돌진 뒤 충돌 경직
         if (anim.attack != null)
@@ -791,7 +829,7 @@ public static class PrototypeSceneBuilder
         anim.hoverPeriod = period;
     }
 
-    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal, string childName = null, bool useFingerGrip = false, bool reverseGrip = false, bool palmPivot = false)
+    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal, string childName = null, bool useFingerGrip = false, bool reverseGrip = false, bool palmPivot = false, string gripPivot = null)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
         var anim = go.GetComponentInChildren<EnemyAnimator>();
@@ -876,7 +914,15 @@ public static class PrototypeSceneBuilder
         Quaternion to = Quaternion.LookRotation(Vector3.ProjectOnPlane(bladeDir, headDir).normalized, headDir);
         inst.transform.rotation = to * Quaternion.Inverse(from) * inst.transform.rotation;
         inst.transform.position += handlePivot - inst.transform.TransformPoint(grip);
-        inst.transform.SetParent(bone, true);
+        if (!string.IsNullOrEmpty(gripPivot))
+        {
+            // 쥔 점에 축(로컬 +Z = 검 끝 방향, +Y = 손가락 쪽)을 두고 소품을 그 아래에 둔다. 장검 기사 도약에서 이 축을 돌려 검 끝을 땅으로 향한다(역수 파지)
+            var pivot = new GameObject(gripPivot).transform;
+            pivot.SetPositionAndRotation(handlePivot, Quaternion.LookRotation(headDir, bladeDir));
+            pivot.SetParent(bone, true);
+            inst.transform.SetParent(pivot, true);
+        }
+        else inst.transform.SetParent(bone, true);
         var mat = MakeCharacterMaterial(prop);
         if (mat != null)
             foreach (var r in inst.GetComponentsInChildren<Renderer>())
@@ -1143,6 +1189,9 @@ public static class PrototypeSceneBuilder
 
     static AnimationClip LoadClip(string path)
     {
+        // 같은 이름의 .anim(믹사모에서 구운 동작, MixamoRetarget)이 있으면 그것을 쓴다
+        string anim = Path.ChangeExtension(path, ".anim");
+        if (File.Exists(anim)) path = anim;
         foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
             if (o is AnimationClip c && !c.name.StartsWith("__preview__")) return c;
         if (File.Exists(path)) Debug.LogWarning("[PrototypeSceneBuilder] 클립 없음: " + path);

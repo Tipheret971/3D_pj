@@ -81,6 +81,7 @@ MonoBehaviour:
   hitLight: {fileID: 1827226128182048838, guid: f20281491dec4d64ea5e7a4d44ea8147, type: 3}
   hitStrong: {fileID: 1827226128182048838, guid: da265b6d60268fa4d9831f4f9ad5153a, type: 3}
   death: {fileID: 1827226128182048838, guid: d283dfd12e23ec647a522080fcfc25e4, type: 3}
+  groggy: {fileID: 0}
   charge: {fileID: 0}
   chargePlaySpeed: 1.3
   recoil: {fileID: 0}

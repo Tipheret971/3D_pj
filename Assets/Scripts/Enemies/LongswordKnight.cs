@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace TowerClimb
 {
@@ -15,6 +15,7 @@ namespace TowerClimb
     /// 1·2·5는 패링·회피 가능(B25, 3페이즈 제외). 수치는 대부분 임의 값이다.
     /// 차징은 시간이 되면 바로 쓰고, 나머지(근접·돌진·반격·도약·발 구르기)는 쓸 수 있는 것 중 무작위로 고른다(플레이테스트).
     /// </summary>
+    [DefaultExecutionOrder(100)]   // LateUpdate에서 검 방향을 잡을 때 EnemyAnimator(방향 고정)가 먼저 돌도록
     public class LongswordKnight : Boss
     {
         static readonly Color NormalTelegraph = new Color(1f, 0.55f, 0.1f);
@@ -95,6 +96,21 @@ namespace TowerClimb
         enum State { Chase, MeleeWindup, ThrustWindup, Thrusting, LeapWindup, Leaping, StompWindup, Counter,
                      Charging, ChargeSlashWindup, ChargeSpinWindup, Recover }
 
+        // 3D 모델 동작 번호 (EnemyAnimator: 0 = Attack, 1부터 extraAttacks = Attack2…, 05 12.6)
+        const int AnimVertical = 0, AnimHorizontal = 1, AnimThrust = 2, AnimLeap = 3, AnimStomp = 4, AnimCounter = 5, AnimCharge = 6, AnimSpin = 7, AnimChargeSlash = 8, AnimCounterSpin = 9;
+        [Header("3D 모델 동작")]
+        [Tooltip("도약 동작에서 뛰어오른 순간(hit)부터 내려찍는 순간까지 클립 길이(초)")] public float leapClipWindow = 0.7f;
+        [Tooltip("도약할 때 검을 역수로 돌려 쥐는 데 걸리는 시간(초). 다시 바로 쥘 때도 같다")] public float gripFlipTime = 0.2f;
+        [Tooltip("역수로 쥔 검 끝이 아래에서 앞으로 기우는 정도(뛰어오를 때 → 착지할 때, 0 = 수직)")] public Vector2 plungeTilt = new Vector2(0.5f, 0.12f);
+        [Tooltip("대기·이동 때 검 끝이 수직 위에서 정면으로 기우는 각도(°)")] public float holdTilt = 40f;
+        [Tooltip("종베기: 손 높이(모델 기준, 키 2 m에서 중심 0)가 x 이상이면 검이 수직, y이면 정면(수평)")] public Vector2 verticalHandY = new Vector2(0.5f, 0.0f);
+        [Tooltip("종베기: 손이 더 내려갈 때 검 끝이 수직 위에서 기우는 최대 각도(°, 90 = 정면, 그 이상은 정면 아래)")] public float verticalMaxTilt = 120f;
+        [Tooltip("검 방향이 목표를 따라가는 빠르기(클수록 바로 따라감)")] public float bladeFollow = 20f;
+        [Tooltip("충격파: 검 끝을 아래로 고정해 쥔 채 내려찍는다. 검 끝이 앞으로 기우는 정도(검을 머리 위로 들 때 → 내려찍을 때, 0 = 수직). 들 때 수직이면 검이 머리를 뚫는다")] public Vector2 stompTilt = new Vector2(1.2f, 0.1f);
+        [Tooltip("반격 발동 회전베기: 회전베기 동작(한 바퀴 돌며 베기)을 이 시간(초)에 재생")] public float counterSpinAnimTime = 0.7f;
+        [Tooltip("반격 발동 회전베기: 회전베기 클립에서 돌기 시작한 순간부터 쓸 길이(초)")] public float counterSpinClipWindow = 1.0f;
+        [Tooltip("반격 태세·차징 자세 유지: 자세를 잡은 순간(hit)부터 이 길이(초)만 천천히 재생")] public float holdClipWindow = 0.7f;
+
         State state;
         float recoverUntil;
         bool vertical;
@@ -107,6 +123,11 @@ namespace TowerClimb
         int counterCount;
         float stateUntil;
         Transform sword, marker;
+        Transform grip;                 // 3D 모델 장검을 쥔 축(LongswordGrip, 로컬 +Z = 검 끝 방향)
+        Quaternion gripBase = Quaternion.identity;
+        float gripFlip, gripTarget, gripRestoreAt = -1f;
+        bool stompGrip;                 // 충격파: 도약과 같은 역수 파지를 쓰되 기울기는 stompTilt
+        float stompStartAt;
 
         Vector3 Feet => transform.position - Vector3.up * transform.localScale.y;
         bool Phase3 => Phase >= 3;
@@ -127,8 +148,155 @@ namespace TowerClimb
             stompReadyAt = Now + stompFirstDelay;
             counterReadyAt = Now + counterFirstDelay;
             chargeReadyAt = Now + chargeFirstDelay;
-            MakeSword();
+            // 3D 모델이 있으면 장검 소품을 손에 쥐고 있어 막대 검을 만들지 않는다 (05 12.6)
+            if (Anim == null) MakeSword();
+            else
+            {
+                grip = FindChild(transform, "LongswordGrip");
+                if (grip != null) { gripBase = grip.localRotation; bladeReach = BladeReach(grip); }
+            }
             HoldSword(false);
+        }
+
+        // 3D 모델 장검 방향(사용자 결정 2026-12-09): 애니메이션이 손을 옮긴 뒤 쥔 점은 그대로 두고 검 끝 방향만 동작에 맞춘다.
+        // 그로기 = 아래로 늘어뜨림, 대기·이동 = 수직에서 앞으로 holdTilt° 기울임, 종베기(차징 포함) = 손 높이에 따라 수직 → 정면 → 정면 아래,
+        // 횡베기 = 수평으로 눕혀 몸 중심에서 손 쪽 바깥(손을 따라 원을 그림), 찌르며 돌진 = 돌진 동안 정면.
+        // 도약·충격파는 그 위에 역수 파지(검 끝이 땅 쪽)를 gripFlip만큼 섞는다. 그 밖의 동작(반격 태세·회전베기·경직·사망)은 동작 그대로.
+        public enum BladeMode { Clip, Hold, Vertical, Horizontal, Forward, Down }
+        Quaternion bladeRot;
+        bool bladeInit;
+        float bladeReach;               // 쥔 점에서 검 끝까지 월드 길이
+
+        /// <summary>쥔 축(로컬 +Z = 검 끝)에서 검 끝까지의 월드 길이. 소품 메시 경계 상자의 꼭짓점 중 +Z로 가장 먼 것</summary>
+        public static float BladeReach(Transform grip)
+        {
+            float best = 0f;
+            foreach (var mf in grip.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                Bounds b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    Vector3 w = mf.transform.TransformPoint(c);
+                    best = Mathf.Max(best, Vector3.Dot(w - grip.position, grip.forward));
+                }
+            }
+            foreach (var sm in grip.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                Bounds b = sm.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 w = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    best = Mathf.Max(best, Vector3.Dot(w - grip.position, grip.forward));
+                }
+            }
+            return best;
+        }
+
+        BladeMode CurrentBladeMode()
+        {
+            if (Anim == null || IsDead) return BladeMode.Clip;
+            if (IsGroggy) return BladeMode.Down;   // 그로기: 검을 아래로 늘어뜨린다(사용자 결정)
+            if (state == State.Thrusting) return BladeMode.Forward;
+            if (Anim.IsIdleOrMoving) return BladeMode.Hold;
+            AnimationClip c = Anim.CurrentClip;
+            if (c == null) return BladeMode.Clip;
+            if (c == Anim.attack) return BladeMode.Vertical;
+            var ex = Anim.extraAttacks;
+            if (ex.Length > 0 && c == ex[0].clip) return BladeMode.Horizontal;
+            if (ex.Length > AnimCharge - 1 && c == ex[AnimCharge - 1].clip) return BladeMode.Vertical;
+            return BladeMode.Clip;
+        }
+
+        /// <summary>검 방향 계산(미리보기 CharacterPreview도 쓴다). held = 동작 그대로 쥔 회전. 손 높이·위치는 root 기준(로컬)</summary>
+        public static Quaternion BladeTarget(BladeMode mode, Transform root, Vector3 handWorld, Quaternion held, float holdTiltDeg, Vector2 verticalHandY, float verticalMaxDeg, float bladeReach = 0f)
+        {
+            Vector3 fwd = root.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 dir;
+            switch (mode)
+            {
+                case BladeMode.Hold:
+                {
+                    float r = holdTiltDeg * Mathf.Deg2Rad;
+                    dir = Vector3.up * Mathf.Cos(r) + fwd * Mathf.Sin(r);
+                    break;
+                }
+                case BladeMode.Vertical:
+                {
+                    // 손이 verticalHandY.x 위면 수직(0°), verticalHandY.y에서 정면(90°), 그 아래로 같은 기울기로 verticalMaxDeg까지
+                    float y = root.InverseTransformPoint(handWorld).y;
+                    float deg = 90f * (verticalHandY.x - y) / Mathf.Max(0.05f, verticalHandY.x - verticalHandY.y);
+                    deg = Mathf.Clamp(deg, 0f, verticalMaxDeg) * Mathf.Deg2Rad;
+                    dir = Vector3.up * Mathf.Cos(deg) + fwd * Mathf.Sin(deg);
+                    break;
+                }
+                case BladeMode.Horizontal:
+                {
+                    Vector3 v = handWorld - root.position;
+                    v.y = 0f;
+                    dir = v.sqrMagnitude > 0.01f ? v.normalized : fwd;
+                    break;
+                }
+                case BladeMode.Forward: dir = fwd; break;
+                case BladeMode.Down:
+                {
+                    // 아래로 늘어뜨리되 검이 길어 바닥을 뚫지 않도록, 검 끝이 바닥에 닿을 만큼만 앞으로 기울인다
+                    float feet = root.position.y - root.lossyScale.y;
+                    float h = Mathf.Max(0.05f, handWorld.y - feet);
+                    float a = bladeReach > h ? Mathf.Acos(h / bladeReach) : 0f;
+                    a = Mathf.Max(a, 8f * Mathf.Deg2Rad);
+                    dir = Vector3.down * Mathf.Cos(a) + fwd * Mathf.Sin(a);
+                    break;
+                }
+                default: return held;
+            }
+            Vector3 upHint = held * Vector3.up;
+            if (Mathf.Abs(Vector3.Dot(upHint, dir)) > 0.95f) upHint = held * Vector3.forward;
+            return Quaternion.LookRotation(dir, upHint);
+        }
+
+        void LateUpdate()
+        {
+            if (grip == null) return;
+            gripFlip = Mathf.MoveTowards(gripFlip, IsDead ? 0f : gripTarget, Time.deltaTime / Mathf.Max(0.01f, gripFlipTime));
+            Quaternion held = grip.parent.rotation * gripBase;
+            Quaternion want = BladeTarget(CurrentBladeMode(), transform, grip.position, held, holdTilt, verticalHandY, verticalMaxTilt, bladeReach);
+            if (gripFlip > 0f)
+            {
+                // 도약·충격파 역수 파지: 동작 클립이 정수(검 끝이 앞·위)로 내려찍어 손 회전을 그대로 뒤집으면 착지 때 검 끝이 몸 쪽을 향해서, 월드 방향으로 맞춘다
+                Vector3 fwd = transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+                fwd.Normalize();
+                float t = state == State.Leaping ? Mathf.Clamp01(leapElapsed / Mathf.Max(0.05f, leapAirTime)) : 1f;
+                if (stompGrip) t = state == State.StompWindup ? Mathf.Clamp01((Now - stompStartAt) / Mathf.Max(0.05f, stompTelegraph)) : 1f;
+                float tilt = stompGrip ? Mathf.Lerp(stompTilt.x, stompTilt.y, t * t) : Mathf.Lerp(plungeTilt.x, plungeTilt.y, t);
+                Vector3 tip = (Vector3.down + fwd * tilt).normalized;
+                Quaternion plunge = Quaternion.LookRotation(tip, Vector3.Cross(fwd, Vector3.up));
+                want = Quaternion.Slerp(want, plunge, Mathf.SmoothStep(0f, 1f, gripFlip));
+            }
+            // 동작이 바뀔 때 검이 튀지 않도록 부드럽게 따라간다
+            bladeRot = bladeInit ? Quaternion.Slerp(bladeRot, want, 1f - Mathf.Exp(-bladeFollow * Time.deltaTime)) : want;
+            bladeInit = true;
+            grip.rotation = bladeRot;
+        }
+
+        static Transform FindChild(Transform t, string name)
+        {
+            foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
+                if (c.name == name) return c;
+            return null;
+        }
+
+        // 3D 모델: 역수 파지를 풀 시각. 파지 방향은 LateUpdate. 회전베기는 동작 클립이 몸을 한 바퀴 돌린다(골반 방향 고정 안 함)
+        void TickModelMotion(float dt)
+        {
+            if (gripRestoreAt >= 0f && Now >= gripRestoreAt) { gripTarget = 0f; gripRestoreAt = -1f; }
+            if (gripTarget <= 0f && gripFlip <= 0f) stompGrip = false;
         }
 
         int Damage(float mul) => Mathf.Max(1, Mathf.RoundToInt(AttackDamage * mul * (Phase >= 2 ? phase2DamageMultiplier : 1f)));
@@ -139,6 +307,7 @@ namespace TowerClimb
 
         protected override void Think(float dt)
         {
+            TickModelMotion(dt);
             if (Player == null) return;
             if (Transitioning) return;
 
@@ -189,6 +358,10 @@ namespace TowerClimb
                     leapElapsed = 0f;
                     ShowDisc(Ground(leapTo), leapRadius * 2f);
                     FlashAttack();
+                    StrikeFollowAnim(AnimLeap, leapAirTime, leapClipWindow);   // 뛰어오른 순간부터 내려찍는 순간까지를 체공 시간에 맞춰 늘린다
+                    gripTarget = 1f;   // 3D 모델: 검을 역수로 돌려 쥐고 땅에 꽂는다
+                    gripRestoreAt = -1f;
+                    stompGrip = false;
                     state = State.Leaping;
                     break;
 
@@ -203,6 +376,7 @@ namespace TowerClimb
                     {
                         ClearMarker();
                         HoldSword(false);
+                        gripRestoreAt = Now + leapRecover * 0.6f;   // 꽂은 검을 뽑을 즈음 다시 바로 쥔다
                         FlashAttack();
                         Vector3 to = Player.position - Feet;
                         if (to.y < 3f)
@@ -221,6 +395,7 @@ namespace TowerClimb
                     // 패링·회피 불가, 점프로 넘는다 (ShockRing은 패링·대시 무적을 무시한다)
                     ShockRing.Spawn(Ground(transform.position), stompSpeed, stompMaxRadius, stompThickness, stompHitHeight,
                                     Damage(stompDamageMultiplier), effectMaterial, new Color(1f, 0.75f, 0.4f, 0.8f));
+                    gripRestoreAt = Now + stompRecover * 0.6f;   // 꽂은 검을 뽑을 즈음 다시 바로 쥔다
                     EnterRecover(stompRecover);
                     break;
 
@@ -241,6 +416,7 @@ namespace TowerClimb
                         // 못 끊었다: 맵 끝까지 닿는 종베기 (패링만 가능, 3페이즈는 패링도 불가)
                         HoldSword(false);
                         state = State.ChargeSlashWindup;
+                        SelectAttackAnim(AnimChargeSlash);   // 치켜든 검을 그대로 내려친다(종베기와 같은 동작)
                         BeginTelegraph(chargeSlashTelegraph, Phase3 ? UnparryableTelegraph : NormalTelegraph, instant: true);
                     }
                     break;
@@ -254,11 +430,12 @@ namespace TowerClimb
                     // 이어서 맵 전체 회전베기 (대시로만 피함, 3페이즈는 대시로도 못 피함)
                     ShowDisc(Ground(transform.position), 44f);
                     state = State.ChargeSpinWindup;
+                    SelectAttackAnim(AnimSpin);   // 3D 모델: 예고 동안 몸을 한 바퀴 돌리며 베어 끝에서 맞힌다
                     BeginTelegraph(chargeSpinTelegraph, UnparryableTelegraph, instant: true);
                     break;
 
                 case State.ChargeSpinWindup:
-                    transform.Rotate(0f, 360f * dt / chargeSpinTelegraph, 0f);
+                    if (Anim == null) transform.Rotate(0f, 360f * dt / chargeSpinTelegraph, 0f);   // 3D 모델은 동작 클립이 돈다
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
@@ -289,7 +466,9 @@ namespace TowerClimb
                 state = State.Charging;
                 stateUntil = Now + chargeTime;
                 HoldSword(true, up: true);
+                SelectAttackAnim(-1);
                 BeginTelegraph(chargeTime, ChargeTelegraph);
+                StrikeFollowAnim(AnimCharge, chargeTime, holdClipWindow);   // 검을 높이 든 자세를 차징 동안 유지
                 return;
             }
 
@@ -308,26 +487,36 @@ namespace TowerClimb
                         counterCount = 0;
                         state = State.Counter;
                         stateUntil = Now + counterDuration;
+                        SelectAttackAnim(-1);
                         BeginTelegraph(counterDuration, CounterTelegraph, instant: true);
+                        StrikeFollowAnim(AnimCounter, counterDuration, holdClipWindow);   // 막기 자세를 반격 태세 동안 유지
                         return;
                     case Pick.Stomp:
                         stompReadyAt = Now + stompCooldown;
                         state = State.StompWindup;
+                        SelectAttackAnim(AnimStomp);
                         BeginTelegraph(stompTelegraph, UnparryableTelegraph, instant: true);
+                        gripTarget = 1f;   // 3D 모델: 검 끝이 아래를 향하도록 쥐고 내려찍는다(사용자 결정)
+                        gripRestoreAt = -1f;
+                        stompGrip = true;
+                        stompStartAt = Now;
                         return;
                     case Pick.Leap:
                         leapReadyAt = Now + leapCooldown;
                         state = State.LeapWindup;
+                        SelectAttackAnim(AnimLeap);
                         Telegraph(leapTelegraph, NormalTelegraph);
                         return;
                     case Pick.Thrust:
                         thrustReadyAt = Now + thrustCooldown;
                         state = State.ThrustWindup;
+                        SelectAttackAnim(AnimThrust);
                         Telegraph(thrustTelegraph, UnparryableTelegraph);   // 돌진은 패링 불가(플레이테스트)
                         return;
                     default:
                         vertical = Random.value < 0.5f;   // 종베기·횡베기 무작위 (예고가 시작되면 방향 고정)
                         state = State.MeleeWindup;
+                        SelectAttackAnim(vertical ? AnimVertical : AnimHorizontal);
                         Telegraph(meleeTelegraph, NormalTelegraph);
                         if (vertical) ShowRectMarker();
                         return;
@@ -374,6 +563,8 @@ namespace TowerClimb
                 to.y = 0f;
                 if (to.magnitude <= counterRadius + 0.4f) Hit(Damage(counterDamageMultiplier), 3f, true, true, true);
             }
+            // 3D 모델: 반격은 회전베기 동작 그대로(사용자 결정). 맞히는 순간부터 몸을 한 바퀴 돌리며 벤다
+            StrikeFollowAnim(AnimCounterSpin, counterSpinAnimTime, counterSpinClipWindow);
             EnterRecover(counterRecover);
         }
 
@@ -518,6 +709,9 @@ namespace TowerClimb
         {
             ClearMarker();
             HoldSword(false);
+            gripTarget = 0f;
+            gripRestoreAt = -1f;
+            stompGrip = false;
             // 공중에서 끊기면 착지 지점 바닥으로 내려온다
             if (state == State.Leaping)
             {

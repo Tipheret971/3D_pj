@@ -25,6 +25,7 @@ namespace TowerClimb
         public AnimationClip hitLight;
         public AnimationClip hitStrong;
         public AnimationClip death;
+        [Tooltip("보스 그로기 동안 재생(선택, 없으면 대기 동작). 클립이 반복 설정이면 그로기 동안 반복한다")] public AnimationClip groggy;
         [Header("돌진(선택): OnChargeStart~OnChargeEnd 동안 charge를 반복하고, 끝나면 recoil(충돌 경직)을 튼다")]
         public AnimationClip charge;
         [Tooltip("charge 클립 재생 속도 배율")] public float chargePlaySpeed = 1.3f;
@@ -167,6 +168,11 @@ namespace TowerClimb
         }
 
         bool IsMoveClip(AnimationClip c) => c != null && (c == move || c == moveBack || c == moveLeft || c == moveRight);
+
+        /// <summary>지금 재생 중인 클립(섞이는 중이면 새로 들어온 쪽). 손에 든 소품 방향을 동작별로 맞출 때 쓴다(장검 기사).</summary>
+        public AnimationClip CurrentClip => currentClip;
+        /// <summary>대기나 이동 동작 중인가</summary>
+        public bool IsIdleOrMoving => currentClip != null && (currentClip == idle || IsMoveClip(currentClip));
 
         // 애니메이션이 뼈를 움직인 뒤(LateUpdate) 골반 방향을 보고 모델을 돌린다.
         // 경직·사망 동작은 몸이 눕거나 크게 젖혀져 방향이 튀므로 매 프레임 고정하지 않는다.
@@ -369,6 +375,21 @@ namespace TowerClimb
             Play(clip, false, 1f, 0.04f);
             captureYaw = true;
             lockUntil = Time.time + Mathf.Max(seconds, Mathf.Min(clip.length, seconds + 0.25f));
+        }
+
+        /// <summary>보스 그로기 동작을 seconds초(실제 시간) 동안 튼다. groggy 클립이 없으면 아무것도 안 한다.</summary>
+        public void OnGroggy(float seconds)
+        {
+            if (dead || groggy == null) return;
+            Play(groggy, groggy.isLooping, 1f, 0.1f);
+            captureYaw = true;
+            lockUntil = Time.time + seconds;
+        }
+
+        /// <summary>그로기가 일찍 끝났다(페이즈 전환 등). 그로기 동작 중일 때만 풀어 준다.</summary>
+        public void OnGroggyEnd()
+        {
+            if (groggy != null && currentClip == groggy) lockUntil = 0f;
         }
 
         /// <summary>사망 동작을 튼다. 재생 길이(초)를 돌려준다.</summary>

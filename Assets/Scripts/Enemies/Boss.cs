@@ -129,6 +129,7 @@ namespace TowerClimb
             groggyUntil = -1f;
             Groggy = 0f;
             ClearStagger();
+            Anim?.OnGroggyEnd();
         }
 
         /// <summary>HP 기준이 아닌 때에 2페이즈로 넘긴다(50층 마법사(re)는 쌍검 기사(re)를 처치한 뒤, 04 8.8). 전환 동작은 같다.</summary>
@@ -149,6 +150,7 @@ namespace TowerClimb
             CancelTelegraph();
             OnAttackCancelled();
             ForceStagger(seconds);
+            Anim?.OnGroggy(seconds);   // 그로기 동작(있는 보스만, 장검 기사)
         }
 
         void BeginTransition()
@@ -159,6 +161,7 @@ namespace TowerClimb
             groggyUntil = -1f;
             Groggy = 0f;
             ClearStagger();
+            Anim?.OnGroggyEnd();
             CancelTelegraph();
             OnAttackCancelled();
             transitionUntil = Now + transitionTime;

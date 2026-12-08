@@ -64,3 +64,8 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# 믹사모 원본(내려받은 파일·변환용 사본). 변환한 .anim만 저장소에 넣는다(05 12.6)
+/mixamo_download/
+/[Aa]ssets/Art/MixamoSource/
+/[Aa]ssets/Art/MixamoSource.meta

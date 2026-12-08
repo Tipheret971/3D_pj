@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using TowerClimb;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public static class CharacterPreview
 {
-    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab", "Assets/Prefabs/Boss_Archmage.prefab", "Assets/Prefabs/Boss_ArchmageRe.prefab", "Assets/Prefabs/Boss_Summoner.prefab", "Assets/Prefabs/Boss_Ghost.prefab", "Assets/Prefabs/Boss_Dragon.prefab" };
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab", "Assets/Prefabs/Boss_Archmage.prefab", "Assets/Prefabs/Boss_ArchmageRe.prefab", "Assets/Prefabs/Boss_Summoner.prefab", "Assets/Prefabs/Boss_Ghost.prefab", "Assets/Prefabs/Boss_Dragon.prefab", "Assets/Prefabs/Boss_LongswordKnight.prefab" };
 
     public static void BuildAndRender()
     {
@@ -55,7 +55,7 @@ public static class CharacterPreview
             if (anim == null) { Object.DestroyImmediate(go); continue; }
             GameObject model = anim.gameObject;
 
-            void Shot(string label, AnimationClip clip, float t, float yaw, float flap = -1f)
+            void Shot(string label, AnimationClip clip, float t, float yaw, float flap = -1f, System.Action after = null)
             {
                 if (clip == null) return;
                 // 게임과 같이 골반 방향을 정면으로 고정한다(대기·달리기·공격만)
@@ -76,7 +76,8 @@ public static class CharacterPreview
                     clip.SampleAnimation(model, t);
                     if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
                 }
-                if (flap >= 0f) anim.ApplyWingPose(flap, go.transform.forward, true);   // 드래곤 날갯짓(게임에서는 공중에 있는 동안)
+                if (flap >= 0f) anim.ApplyWingPose(flap, go.transform.forward, true);
+                after?.Invoke();   // 드래곤 날갯짓(게임에서는 공중에 있는 동안)
                 float dist = Mathf.Max(4.5f, 3.8f * go.transform.localScale.y);
                 Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                 cam.transform.position = new Vector3(0f, 0.2f, 0f) + dir * dist + Vector3.up * 0.4f;
@@ -110,6 +111,63 @@ public static class CharacterPreview
                 if (v.clip == null) continue;
                 Shot($"atk{k + 1}_hit", v.clip, v.hitTime, 35f);
                 for (float tt = 0f; tt <= v.clip.length; tt += 0.25f) Shot($"atk{k + 1}_t{tt:00.00}", v.clip, tt, 35f);
+            }
+            // 장검 기사 도약(Attack4)·충격파(Attack5): 검 끝을 땅 쪽으로 돌린 역수 파지(LongswordKnight.LateUpdate와 같은 계산)
+            Transform grip = null;
+            foreach (Transform tr in go.GetComponentsInChildren<Transform>(true)) if (tr.name == "LongswordGrip") grip = tr;
+            var knight = go.GetComponent<TowerClimb.LongswordKnight>();
+            if (grip != null && knight != null && anim.extraAttacks.Length > 3)
+            {
+                Quaternion baseRot = grip.localRotation;
+                for (int which = 0; which < 2; which++)
+                {
+                    var v = anim.extraAttacks[2 + which];   // 2 = 도약(Anim 3), 3 = 충격파(Anim 4)
+                    if (v.clip == null) continue;
+                    for (int i = 0; i <= 8; i++)
+                    {
+                        float u = i / 8f;
+                        float tt = which == 0 ? v.hitTime + knight.leapClipWindow * u : Mathf.Lerp(v.startTime, v.hitTime + 0.3f, u);
+                        float tilt = which == 0 ? Mathf.Lerp(knight.plungeTilt.x, knight.plungeTilt.y, u)
+                                                : Mathf.Lerp(knight.stompTilt.x, knight.stompTilt.y, Mathf.Clamp01((tt - v.startTime) / Mathf.Max(0.05f, v.hitTime - v.startTime)) * Mathf.Clamp01((tt - v.startTime) / Mathf.Max(0.05f, v.hitTime - v.startTime)));
+                        System.Action plunge = () =>
+                        {
+                            Vector3 fwd = go.transform.forward;
+                            Vector3 tip = (Vector3.down + fwd * tilt).normalized;
+                            grip.rotation = Quaternion.LookRotation(tip, Vector3.Cross(fwd, Vector3.up));
+                        };
+                        string tag = which == 0 ? "reverse" : "stompgrip";
+                        Shot($"{tag}_t{u:0.00}_a", v.clip, tt, 90f, after: plunge);
+                        Shot($"{tag}_t{u:0.00}_b", v.clip, tt, 35f, after: plunge);
+                    }
+                }
+                // 동작별 검 방향(LongswordKnight.BladeTarget과 같은 계산): blade_대기·걷기·종베기·횡베기·찌르기(돌진 = 타격 뒤)
+                grip.localRotation = baseRot;
+                float reach = TowerClimb.LongswordKnight.BladeReach(grip);
+                Debug.Log($"[CharacterPreview] 장검 길이(쥔 점→끝) {reach:0.00} m");
+                void BladeShots(string tag, TowerClimb.LongswordKnight.BladeMode mode, AnimationClip c, float t0, float t1, int n, float yaw)
+                {
+                    if (c == null) return;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float tt = n > 1 ? Mathf.Lerp(t0, t1, i / (float)(n - 1)) : t0;
+                        System.Action set = () =>
+                        {
+                            Quaternion held = grip.parent.rotation * baseRot;
+                            grip.rotation = TowerClimb.LongswordKnight.BladeTarget(mode, go.transform, grip.position, held, knight.holdTilt, knight.verticalHandY, knight.verticalMaxTilt, reach);
+                        };
+                        Shot($"blade_{tag}_{i}", c, tt, yaw, after: set);
+                    }
+                }
+                var M = TowerClimb.LongswordKnight.BladeMode.Hold;
+                BladeShots("idle", M, anim.idle, 0f, 0f, 1, 90f);
+                BladeShots("idlefront", M, anim.idle, 0f, 0f, 1, 35f);
+                BladeShots("walk", M, anim.move, 0f, anim.move != null ? anim.move.length * 0.5f : 0f, 2, 60f);
+                BladeShots("vertical", TowerClimb.LongswordKnight.BladeMode.Vertical, anim.attack, 0f, 1.2f, 9, 90f);
+                if (anim.extraAttacks.Length > 0) BladeShots("horizontal", TowerClimb.LongswordKnight.BladeMode.Horizontal, anim.extraAttacks[0].clip, 0.1f, 1.1f, 9, 0f);
+                if (anim.extraAttacks.Length > 1) BladeShots("thrust", TowerClimb.LongswordKnight.BladeMode.Forward, anim.extraAttacks[1].clip, anim.extraAttacks[1].hitTime, anim.extraAttacks[1].hitTime + 0.4f, 3, 90f);
+                if (anim.groggy != null) BladeShots("groggy", TowerClimb.LongswordKnight.BladeMode.Down, anim.groggy, 0f, anim.groggy.length, 6, 35f);
+                if (anim.extraAttacks.Length > 5) BladeShots("charge", TowerClimb.LongswordKnight.BladeMode.Vertical, anim.extraAttacks[5].clip, 0.7f, 2.5f, 5, 90f);
+                grip.localRotation = baseRot;
             }
             if (anim.move != null) for (int i = 0; i < 4; i++) Shot($"run_{i}", anim.move, anim.move.length * i / 4f, 0f);
             if (anim.moveBack != null) for (int i = 0; i < 4; i++) Shot($"back_{i}", anim.moveBack, anim.moveBack.length * i / 4f, 0f);
@@ -165,9 +223,13 @@ public static class CharacterPreview
             {
                 string candDir = Path.GetDirectoryName(modelDir).Replace(Path.DirectorySeparatorChar, '/') + "/Candidates";
                 if (AssetDatabase.IsValidFolder(candDir))
-                    foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { candDir }))
+                {
+                    // FBX 후보와 믹사모에서 구운 .anim 후보(MixamoRetarget)
+                    var candFiles = new System.Collections.Generic.List<string>();
+                    foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { candDir })) candFiles.Add(AssetDatabase.GUIDToAssetPath(guid));
+                    foreach (string a in Directory.GetFiles(candDir, "*.anim")) candFiles.Add(a.Replace('\\', '/'));
+                    foreach (string fbx in candFiles)
                     {
-                        string fbx = AssetDatabase.GUIDToAssetPath(guid);
                         AnimationClip c = null;
                         foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(fbx))
                             if (o is AnimationClip ac && !ac.name.StartsWith("__preview__")) c = ac;
@@ -180,6 +242,7 @@ public static class CharacterPreview
                             c.SampleAnimation(model, tt);
                             float y = anim.hips != null ? EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok2) : 0f;
                             Shot($"{label}_{tt:00.00}_side", c, tt, 90f + y);
+                            Shot($"{label}_{tt:00.00}_front", c, tt, y);
                         }
                         // 손 궤적(모델 기준 높이·앞뒤, m): 오른손/왼손
                         Transform rh = null, lh = null;
@@ -200,11 +263,12 @@ public static class CharacterPreview
                             }
                             Vector3 r = rh != null ? go.transform.InverseTransformPoint(rh.position) : Vector3.zero;
                             Vector3 l = lh != null ? go.transform.InverseTransformPoint(lh.position) : Vector3.zero;
-                            sb.Append($"{tt:0.0}: R({r.y:0.00},{r.z:0.00}) L({l.y:0.00},{l.z:0.00})").AppendLine();
+                            sb.Append($"{tt:0.0}: R({r.y:0.00},{r.z:0.00}) L({l.y:0.00},{l.z:0.00}) X({r.x:0.00},{l.x:0.00})").AppendLine();
                         }
                         File.WriteAllText(Path.Combine(outDir, label + "_hands.txt"), sb.ToString());
                         Debug.Log($"[CharacterPreview] 후보 {label}: {c.length:0.00}s");
                     }
+                }
             }
 
             Debug.Log($"[CharacterPreview] {prefab.name}: attack {(anim.attack != null ? anim.attack.length : 0f):0.00}s hit {anim.attackHitTime:0.00}s, run {(anim.move != null ? anim.move.length : 0f):0.00}s, back {(anim.moveBack != null ? anim.moveBack.length : 0f):0.00}s, left {(anim.moveLeft != null ? anim.moveLeft.length : 0f):0.00}s, right {(anim.moveRight != null ? anim.moveRight.length : 0f):0.00}s, death {(anim.death != null ? anim.death.length : 0f):0.00}s, hitL {(anim.hitLight != null ? anim.hitLight.length : 0f):0.00}s, hitS {(anim.hitStrong != null ? anim.hitStrong.length : 0f):0.00}s");
