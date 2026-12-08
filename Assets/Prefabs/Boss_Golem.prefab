@@ -999,9 +999,9 @@ MonoBehaviour:
   moveLeft: {fileID: 0}
   moveRight: {fileID: 0}
   attack: {fileID: 1827226128182048838, guid: 71491740c34e95a439e13dd15c669529, type: 3}
-  attackStartTime: 0
-  attackHitTime: 0.45000017
-  attackFollowThrough: 0.5
+  attackStartTime: 19.6
+  attackHitTime: 20.35
+  attackFollowThrough: 0.4
   hitLight: {fileID: 1827226128182048838, guid: f262e795c6f04aa4a943255c36231b51, type: 3}
   hitStrong: {fileID: 1827226128182048838, guid: 37bcdf6e049ae4e469e362d6bc28e518, type: 3}
   death: {fileID: 1827226128182048838, guid: 2cbe1f10b2690c24c91c4182d52625cf, type: 3}
@@ -1156,6 +1156,7 @@ MonoBehaviour:
   punchTelegraph: 0.8
   punchRecover: 0.8
   punchKnockback: 2.5
+  closeThrowChance: 0.15
   throwTelegraph: 0.9
   throwRecover: 0.8
   rockSpeed: 12

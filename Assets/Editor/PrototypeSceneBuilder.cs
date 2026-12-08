@@ -149,12 +149,13 @@ public static class PrototypeSceneBuilder
             // 지휘관 = 등불을 든 해골 사제(04 0.1). 공격하지 않으므로 공격 동작 없음. 걷기·뒷걸음·게걸음으로 거리를 유지한다 (05 12.6)
             MakeMaterial("EliteCommander", new Color(0.75f, 0.65f, 0.3f)), 120, 0, null, EnemyKind.Elite, 1.3f, "지휘관", model: "Commander");
         // 5층 보스 문지기 골렘 (04 3.3, 7.5): 크기 2.2배. 3D 모델 = 보라 균열이 빛나는 거친 바위 골렘(04 0.1).
-        // 공격 동작: 펀치 = werewolf_anger_swing_1(기본), 돌 던지기 = two_hand_attack 중 머리 위로 들어 내던지는 구간(Attack2), 내려찍기 = gorilla_pound_attack(Attack3).
+        // 공격 동작: 펀치 = two_hand_attack 중 한 팔 내려치기 구간(기본), 돌 던지기 = two_hand_attack 중 머리 위로 들어 내던지는 구간(Attack2), 내려찍기 = gorilla_pound_attack(Attack3).
         // Golem이 SelectAttackAnim으로 고른다 (05 12.6)
         var golemMat = MakeMaterial("BossGolem", new Color(0.45f, 0.42f, 0.38f));
         var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘", model: "Golem",
-            // 펀치 = werewolf_anger_swing_1(1.5초): 두 주먹을 머리 위로 들었다가 앞으로 내려친다(플레이테스트: 복싱 펀치는 사람 같음)
-            attackStart: 0f, attackSearchEnd: 0.55f, attackFollowThrough: 0.5f, extraAttacks: GolemAttacks(false));
+            // 펀치 = two_hand_attack(32초) 중 오른팔 하나를 머리 뒤로 크게 치켜들었다가(20.0~20.2초) 앞으로 내려치는 19.6~20.35초. 자동으로 찾은 타격(20.23초)은 팔이 아직 위에 있어 직접 지정
+            // (플레이테스트: 복싱 펀치는 사람 같고, werewolf_anger_swing_1은 팔을 든 채 시작해 예고 동안 준비 동작이 없음)
+            attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(false));
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
 
@@ -198,8 +199,9 @@ public static class PrototypeSceneBuilder
         // 3D 모델 = 흑마법 강화판(검은 바위·보라 결정, 04 0.1). 동작은 5층과 같고 사슬 = magic_pull(Attack4), 균열 = magic_ground_slam(Attack5)을 더한다
         var golemReMat = MakeMaterial("BossGolemRe", new Color(0.25f, 0.2f, 0.3f));
         var golemRePrefab = MakeEnemyPrefab<Golem>("Boss_GolemRe", golemReMat, 1400, 22, null, EnemyKind.Boss, 2.4f, "흑마법 골렘", model: "GolemRe",
-            // 펀치 = werewolf_anger_swing_1(1.5초): 두 주먹을 머리 위로 들었다가 앞으로 내려친다(플레이테스트: 복싱 펀치는 사람 같음)
-            attackStart: 0f, attackSearchEnd: 0.55f, attackFollowThrough: 0.5f, extraAttacks: GolemAttacks(true));
+            // 펀치 = two_hand_attack(32초) 중 오른팔 하나를 머리 뒤로 크게 치켜들었다가(20.0~20.2초) 앞으로 내려치는 19.6~20.35초. 자동으로 찾은 타격(20.23초)은 팔이 아직 위에 있어 직접 지정
+            // (플레이테스트: 복싱 펀치는 사람 같고, werewolf_anger_swing_1은 팔을 든 채 시작해 예고 동안 준비 동작이 없음)
+            attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(true));
         golemRePrefab.phase2Threshold = 0.5f;
         golemRePrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         golemRePrefab.darkMaterial = MakeMaterial("GolemDark", new Color(0.35f, 0.1f, 0.5f));

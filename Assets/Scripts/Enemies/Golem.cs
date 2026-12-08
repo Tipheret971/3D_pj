@@ -30,6 +30,7 @@ namespace TowerClimb
         public float punchTelegraph = 0.8f;
         public float punchRecover = 0.8f;
         public float punchKnockback = 2.5f;
+        [Tooltip("펀치 범위 안에서 펀치 대신 돌을 던질 확률(플레이테스트: 0.5 → 0.15, 가까우면 펀치를 주로)")] public float closeThrowChance = 0.15f;
 
         [Header("돌 던지기")]
         public float throwTelegraph = 0.9f;
@@ -250,8 +251,9 @@ namespace TowerClimb
                 return;
             }
 
-            // 펀치 범위 밖이면 항상 돌 던지기, 안이면 무작위 (사용자 결정: 보스 패턴 선택은 무작위, 층 구성 고정 F1과 별개)
-            bool punch = distance <= PunchRange && Random.value < 0.5f;
+            // 펀치 범위 밖이면 항상 돌 던지기, 안이면 대부분 펀치(돌은 closeThrowChance). 사용자 결정: 보스 패턴 선택은 무작위(층 구성 고정 F1과 별개),
+            // 플레이테스트: 가까운 플레이어에게는 펀치를 많이 (예전 50%)
+            bool punch = distance <= PunchRange && Random.value >= closeThrowChance;
             if (punch)
             {
                 state = State.PunchWindup;
