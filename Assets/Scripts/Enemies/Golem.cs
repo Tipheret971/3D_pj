@@ -101,6 +101,7 @@ namespace TowerClimb
         Renderer slamIndicatorRenderer;
 
         float PunchRange => punchRange * (Phase >= 2 ? phase2PunchRangeMultiplier : 1f);
+        float BodyRadius => transform.localScale.x * 0.5f;   // 캡슐 반지름 0.5 × 배율
         int PhaseDamage(float mul) => Mathf.Max(1, Mathf.RoundToInt(AttackDamage * mul * (Phase >= 2 ? phase2DamageMultiplier : 1f)));
 
         // 내려찍기 예고부터 (2페이즈는 두 번째 폭발까지) 그로기 게이지가 잠긴다
@@ -124,7 +125,8 @@ namespace TowerClimb
                 case State.Idle:
                 {
                     FaceTarget(Player.position);
-                    float d = FlatDistanceTo(Player.position);
+                    // 몸 겉면에서 잰 거리. 펀치 판정(PunchRange + 몸 반지름)과 맞춘다 (플레이테스트: 골렘 크기 2배로 몸 반지름이 커짐)
+                    float d = FlatDistanceTo(Player.position) - BodyRadius;
                     if (Now < idleUntil)
                     {
                         if (d > PunchRange * 0.7f) MoveBy(transform.forward * (moveSpeed * dt));
@@ -281,7 +283,7 @@ namespace TowerClimb
             FlashAttack();
             Vector3 to = Player.position - transform.position;
             to.y = 0f;
-            float reach = PunchRange + transform.localScale.x * 0.5f;
+            float reach = PunchRange + BodyRadius;
             if (to.magnitude > reach) return;
             if (Vector3.Angle(transform.forward, to) > punchHalfAngle) return;
             if (Player.position.y - Feet.y > 3f) return;
