@@ -45,6 +45,7 @@ namespace TowerClimb
         public float tailRecover = 0.8f;
         public float tailDamageMultiplier = 1.2f;
         public float tailKnockback = 4f;
+        [Tooltip("앞발 사거리 안에서 앞발 대신 꼬리를 쓸 확률(플레이테스트 2026-12-08: 앞발과 섞어 무작위로)")] public float tailMixChance = 0.35f;
 
         [Header("부채꼴 브레스")]
         public float breathTelegraph = 1.2f;
@@ -60,11 +61,12 @@ namespace TowerClimb
         [Tooltip("2페이즈 회전 브레스 불줄기의 폭")] public float sweepBeamAngle = 30f;
 
         [Header("비행 돌진")]
-        public float flyHeight = 7f;
-        public float riseTime = 0.5f;
-        [Tooltip("경로 표시 시간. 피어 연계 때 속박(1.5초)이 풀린 뒤 0.5초가 남도록 riseTime + 이 값 = 2초")] public float dashTelegraph = 1.5f;
+        public float flyHeight = 10f;   // 플레이테스트 2026-12-08: 크기 5.4배(키 약 11 m)에 맞춰 7 → 10 m(임의)
+        public float riseTime = 0.8f;   // 플레이테스트 2026-12-08: 날갯짓으로 떠오르는 모습이 보이게 0.5 → 0.8초(돌진 예고는 1.5 → 1.2초로 줄여 합 2초 유지)
+        [Tooltip("경로 표시 시간. 피어 연계 때 속박(1.5초)이 풀린 뒤 0.5초가 남도록 riseTime + 이 값 = 2초")] public float dashTelegraph = 1.2f;
         [Tooltip("2페이즈 두 번째 돌진의 경로 표시 시간")] public float dashSecondTelegraph = 1.0f;
-        public float dashWidth = 5f;
+        public float dashWidth = 6f;   // 크기 5.4배(몸 지름 5.4 m)에 맞춰 5 → 6 m(임의)
+        [Tooltip("돌진을 시작해 이 수평 거리 동안 공중에서 바닥까지 곡선으로 내려온다(처음엔 가파르게, 끝은 완만하게)")] public float dashDescentDistance = 10f;
         public float dashSpeed = 28f;
         public float dashDamageMultiplier = 2f;
         public float dashKnockback = 4f;
@@ -96,6 +98,9 @@ namespace TowerClimb
         public float landDamageMultiplier = 1f;
         public float landRecover = 1.2f;
 
+        [Header("3D 모델 동작 (05 12.6)")]
+        [Tooltip("브레스 동안 늘려 재생할 브레스 클립 구간(초, 타격 시점부터)")] public float breathClipWindow = 0.8f;
+
         enum State
         {
             Idle, PawWindup, PawSecond, TailWindup, BreathWindup, Breathing,
@@ -108,6 +113,8 @@ namespace TowerClimb
         int dashesLeft, rainLeft;
         bool dashHit;
         Vector3 dashStart, dashEnd, riseFrom, landPoint;
+        float dashFromHeight;   // 돌진을 시작할 때의 높이
+        bool secondRise;        // 2페이즈 둘째 돌진을 위해 다시 날아오르는 중
         Quaternion breathRotation;
         float rainAngle;
         float groundY;
@@ -150,6 +157,7 @@ namespace TowerClimb
 
         protected override void Think(float dt)
         {
+            if (Anim != null) Anim.flapping = Airborne || state == State.DashGo;   // 공중에 있는 동안 날갯짓(05 12.6)
             if (Player == null) return;
             if (Transitioning) return;
 
@@ -163,6 +171,7 @@ namespace TowerClimb
                         Paw();
                         TurnToward(Player.position, 360f);   // 둘째 앞발은 다시 플레이어 쪽으로
                         state = State.PawSecond;
+                        SelectAttackAnim(5);   // 둘째 앞발: 다른 발로 한 번 더 내려친다 (Attack6)
                         BeginTelegraph(pawSecondDelay, NormalTelegraph);
                     }
                     break;
@@ -183,8 +192,8 @@ namespace TowerClimb
 
                 case State.DashRise:
                     stateTimer += dt;
-                    SetHeight(Mathf.Lerp(0f, flyHeight, stateTimer / riseTime), riseFrom);
-                    if (stateTimer >= riseTime) BeginDashAim(dashTelegraph);
+                    SetHeight(Mathf.SmoothStep(0f, flyHeight, stateTimer / riseTime), riseFrom);   // 날갯짓하며 부드럽게 떠오른다
+                    if (stateTimer >= riseTime) { BeginDashAim(secondRise ? dashSecondTelegraph : dashTelegraph); secondRise = false; }
                     break;
 
                 case State.DashAim:
@@ -213,7 +222,7 @@ namespace TowerClimb
 
                 case State.RainRise:
                     stateTimer += dt;
-                    SetHeight(Mathf.Lerp(0f, flyHeight, stateTimer / riseTime), riseFrom);
+                    SetHeight(Mathf.SmoothStep(0f, flyHeight, stateTimer / riseTime), riseFrom);
                     if (stateTimer >= riseTime)
                     {
                         state = State.RainFly;
@@ -249,9 +258,7 @@ namespace TowerClimb
             // 등 뒤에 붙어 있으면 꼬리 (회전이 느려 뒤로 돌아갈 틈이 있다)
             if (behind >= tailTriggerAngle && d <= tailRange + BodyRadius && Now >= tailReadyAt && Now >= idleUntil - idleTime * 0.5f)
             {
-                tailReadyAt = Now + tailCooldown;
-                state = State.TailWindup;
-                BeginTelegraph(tailTelegraph, NormalTelegraph);
+                BeginTail();
                 return;
             }
 
@@ -266,6 +273,7 @@ namespace TowerClimb
             {
                 fearReadyAt = Now + fearCooldown;
                 state = State.FearWindup;
+                SelectAttackAnim(2);   // 날개를 펼친 포효
                 BeginTelegraph(fearTelegraph, FearTelegraph);
                 return;
             }
@@ -276,15 +284,26 @@ namespace TowerClimb
                 breathReadyAt = Now + breathCooldown;
                 state = State.BreathWindup;
                 breathRotation = transform.rotation;
+                SelectAttackAnim(1);   // 숨을 들이켰다 불을 뿜는 동작
                 BeginTelegraph(breathTelegraph, UnparryableTelegraph, instant: true);
                 ShowBreathWarn();
                 return;
             }
+            if (d <= PawReach && Now >= tailReadyAt && Random.value < tailMixChance) { BeginTail(); return; }   // 앞발과 섞어 꼬리
             if (d <= PawReach)
             {
                 state = State.PawWindup;
                 BeginTelegraph(pawTelegraph, NormalTelegraph);
             }
+        }
+
+        // 꼬리 휩쓸기: 몸을 틀며 꼬리로 주위를 한 바퀴 쓴다. 패링 불가(빨강, 플레이테스트 2026-12-08)
+        void BeginTail()
+        {
+            tailReadyAt = Now + tailCooldown;
+            state = State.TailWindup;
+            SelectAttackAnim(3);   // 꼬리 휩쓸기 동작
+            BeginTelegraph(tailTelegraph, UnparryableTelegraph, instant: true);
         }
 
         void EnterRecover(float seconds)
@@ -320,9 +339,8 @@ namespace TowerClimb
             Vector3 to = Player.position - transform.position;
             to.y = 0f;
             if (to.magnitude > tailRange + BodyRadius) return;
-            if (Vector3.Angle(-transform.forward, to) > 90f) return;   // 뒤쪽 반원
             if (Player.position.y - Feet.y > 3f) return;
-            Hit(Dmg(tailDamageMultiplier), tailKnockback, parryable: true, dodgeable: true);
+            Hit(Dmg(tailDamageMultiplier), tailKnockback, parryable: false, dodgeable: true);   // 몸을 틀며 휘둘러 주위 전체, 패링 불가
         }
 
         bool Hit(int amount, float knockback, bool parryable, bool dodgeable, bool noStun = false, bool heavy = true)
@@ -365,6 +383,7 @@ namespace TowerClimb
                 SetColor(sweepFanR, new Color(1f, 0.25f, 0.1f, 0.15f));
             }
             else SetColor(breathFanR, FireColor);
+            StrikeFollowAnim(1, breathDuration, breathClipWindow);   // 불을 뿜는 구간을 브레스 시간만큼 늘려 재생
             UpdateBreath(0f);
         }
 
@@ -423,6 +442,7 @@ namespace TowerClimb
             stateTimer = 0f;
             riseFrom = transform.position;
             CancelTelegraph();
+            ChargeAnimStart();   // 날갯짓(착지·돌진 끝까지)
             FlashAttack();
         }
 
@@ -447,6 +467,7 @@ namespace TowerClimb
             dashLane.transform.localScale = new Vector3(dashWidth, 0.02f, length);
             SetColor(dashLaneR, WarnColor);
             dashLane.SetActive(true);
+            SelectAttackAnim(-1);   // 공중 예고는 날갯짓을 그대로 둔다
             BeginTelegraph(telegraph, UnparryableTelegraph, instant: true);
         }
 
@@ -464,7 +485,7 @@ namespace TowerClimb
             state = State.DashGo;
             dashHit = false;
             SetColor(dashLaneR, FireColor);
-            SetHeight(0f, dashStart);
+            dashFromHeight = transform.position.y - groundY;   // 공중에서 그대로 출발해 곡선으로 내려온다(플레이테스트 2026-12-08: 예전에는 순간이동하듯 바닥으로 내려왔다)
             FlashAttack();
         }
 
@@ -487,19 +508,24 @@ namespace TowerClimb
                     dashHit = Hit(Dmg(dashDamageMultiplier), dashKnockback, parryable: false, dodgeable: true);
             }
 
-            SetHeight(0f, next);
+            // 높이: 처음엔 가파르게, 끝은 완만하게 바닥에 닿는다 (1 - t)²
+            float t = Mathf.Clamp01(Vector3.Distance(dashStart, next) / Mathf.Max(0.1f, dashDescentDistance));
+            SetHeight(dashFromHeight * (1f - t) * (1f - t), next);
             if (left - step > 0.01f) return;
 
             dashesLeft--;
             if (dashesLeft > 0)
             {
-                // 2페이즈: 다시 날아올라 플레이어를 향해 한 번 더
-                SetHeight(flyHeight, next);
-                BeginDashAim(dashSecondTelegraph);
+                // 2페이즈: 다시 날아올라 플레이어를 향해 한 번 더 (순간이동하지 않고 떠오른다)
+                dashLane.SetActive(false);
+                SetHeight(0f, next);
+                secondRise = true;
+                BeginRise(State.DashRise);
                 return;
             }
             dashLane.SetActive(false);
             FaceTarget(Player.position);
+            ChargeAnimEnd();
             EnterRecover(dashRecover);
         }
 
@@ -521,7 +547,7 @@ namespace TowerClimb
             {
                 dashesLeft = Phase >= 2 ? 2 : 1;
                 dashReadyAt = Mathf.Max(dashReadyAt, Now + dashCooldown * 0.5f);
-                BeginRise(State.DashRise);   // 날아오르기 0.5초 + 경로 1.5초 → 속박이 풀린 뒤 0.5초 남는다
+                BeginRise(State.DashRise);   // 날아오르기 0.8초 + 경로 1.2초 → 속박이 풀린 뒤 0.5초 남는다
             }
         }
 
@@ -567,6 +593,7 @@ namespace TowerClimb
             landRing.transform.position = landPoint + Vector3.up * 0.03f;
             landRing.SetActive(true);
             state = State.LandWindup;
+            SelectAttackAnim(-1);
             BeginTelegraph(landTelegraph, UnparryableTelegraph, instant: true);
         }
 
@@ -578,6 +605,7 @@ namespace TowerClimb
             ShockRing.Spawn(landPoint, landRingSpeed, landRadius, 1f, landHitHeight, Dmg(landDamageMultiplier),
                             effectMaterial, new Color(1f, 0.4f, 0.15f, 0.7f));
             FaceTarget(Player.position);
+            StrikeFollowAnim(4, landRecover);   // 내려앉는 동작
             EnterRecover(landRecover);
         }
 
@@ -586,6 +614,7 @@ namespace TowerClimb
         protected override void OnAttackCancelled()
         {
             HideBreath();
+            ChargeAnimEnd();
             if (dashLane != null) dashLane.SetActive(false);
             if (landRing != null) landRing.SetActive(false);
             // 공중이나 돌진 중에 끊기면 그 자리 바닥으로 내려온다
@@ -606,6 +635,7 @@ namespace TowerClimb
         /// <summary>프리미티브 캡슐에 머리·날개·꼬리를 붙여 방향을 알 수 있게 한다 (3D 모델은 M6)</summary>
         void BuildBodyParts()
         {
+            if (GetComponentInChildren<EnemyAnimator>() != null) return;   // 3D 모델이 있으면 상자를 붙이지 않는다
             var body = GetComponent<Renderer>();
             Material mat = body != null ? body.sharedMaterial : null;
             AddPart("Head", new Vector3(0f, 0.55f, 0.55f), new Vector3(0.35f, 0.3f, 0.6f), mat);

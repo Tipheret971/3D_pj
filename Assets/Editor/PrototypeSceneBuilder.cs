@@ -242,9 +242,10 @@ public static class PrototypeSceneBuilder
         golemRePrefab.riftEnabled = true;
         PrefabUtility.SavePrefabAsset(golemRePrefab.gameObject);
 
-        // 35층 보스 드래곤 (04 8.5, 7.14): 플레이어의 약 3배, 2페이즈 HP 50%
+        // 35층 보스 드래곤 (04 8.5, 7.14): 플레이어의 5.4배(플레이테스트로 3배의 1.8배), 2페이즈 HP 50%
         var dragonPrefab = MakeEnemyPrefab<Dragon>("Boss_Dragon", MakeMaterial("BossDragon", new Color(0.45f, 0.1f, 0.08f)),
-            1600, 31, null, EnemyKind.Boss, 3f, "드래곤");   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배)
+            1600, 31, null, EnemyKind.Boss, 5.4f, "드래곤", model: "Dragon",   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배). 크기 3배의 1.8배 = 5.4배(플레이테스트 2026-12-08)
+            attackStart: DragonAttackStart, attackSearchEnd: DragonAttackEnd, attackFollowThrough: 0.4f, attackHit: DragonAttackHit, extraAttacks: DragonAttacks());
         dragonPrefab.phase2Threshold = 0.5f;
         dragonPrefab.effectMaterial = MakeTransparentMaterial("DragonEffect", new Color(1f, 1f, 1f, 0.45f));
         dragonPrefab.fireMaterial = MakeMaterial("DragonFireball", new Color(1f, 0.45f, 0.1f));
@@ -375,6 +376,13 @@ public static class PrototypeSceneBuilder
         if (enemy is Mage && model != null) MakeFloating(go, 0.1f, 0.06f, 2.6f, "LeftLeg", "RightLeg");
         // 고스트·분신: 드레스 자락이 발을 덮은 채 떠서 천천히 출렁인다. 이동 동작 없이 대기 동작으로 미끄러지듯 움직인다(05 12.6)
         if ((enemy is Ghost || enemy is GhostPart) && model != null) MakeFloating(go, 0.25f, 0.08f, 3f);
+        // 드래곤: 무거운 걷기(dragon_heavy_walk). 걸음 폭이 몸 크기에 비례
+        if (enemy is Dragon && model != null)
+        {
+            var da = go.GetComponentInChildren<EnemyAnimator>();
+            if (da != null) da.moveClipSpeed = 1.1f * scale;
+            if (da != null) SetupWingFlap(da);
+        }
         // 지휘관: 왼손에 등불을 매단다(늘 수직, 주황 빛). 걷기 동작이라 원래 속도의 기준을 1.5 m/s로
         if (enemy is Commander && model != null)
         {
@@ -488,6 +496,18 @@ public static class PrototypeSceneBuilder
     static readonly Quaternion GhostHandPropRotation = Quaternion.identity;
 
     /// <summary>고스트 추가 동작: Attack2 = 3단계 등장(zombie_roar 전체, 몸을 웅크렸다 두 팔을 들며 포효)</summary>
+    // 드래곤 (M6-9, 05 12.6): Attack = 첫째 앞발(ground_smash_roar 두 앞발을 높이 들었다 땅을 내려찍음 0.4~1.1초), Attack6 = 둘째 앞발(같은 클립의 두 번째 내려찍기 1.5~2.2초), Attack2 = 브레스(dragon_fire_breath_1, 뒤로 젖혔다 머리를 내밂),
+    // Attack3 = 포효(dragon_roar, 웅크렸다 일어서며 포효), Attack4 = 꼬리 휩쓸기(turn43, 몸을 틀며 꼬리를 휘두름), Attack5 = 착지(dragon_landing_1, 1초에 땅에 닿음)
+    const float DragonAttackStart = 0.4f, DragonAttackEnd = 1.3f, DragonAttackHit = 1.1f;
+    static AttackSpec[] DragonAttacks() => new[]
+    {
+        new AttackSpec("Attack2", 0.5f, 2.2f, 0.4f, hit: 1.4f),
+        new AttackSpec("Attack3", 6.5f, 8.5f, 1.0f, hit: 8.0f),
+        new AttackSpec("Attack4", 0.9f, 2.2f, 0.5f, hit: 1.8f),
+        new AttackSpec("Attack5", 0.5f, 1.9f, 0.9f, hit: 1.0f),
+        new AttackSpec("Attack", 1.5f, 2.4f, 0.5f, hit: 2.2f),   // Attack6 = 둘째 앞발: 같은 클립의 두 번째 들어 올려 내려찍기
+    };
+
     static AttackSpec[] GhostAttacks() => new[] { new AttackSpec("Attack2", 2.0f, 3.6f, 2.5f, hit: 2.2f) };
 
     static AttackSpec[] SummonerAttacks() => new[]
@@ -740,6 +760,17 @@ public static class PrototypeSceneBuilder
     }
 
     /// <summary>떠다니는 적: 이름이 같은 뼈(자식까지)를 매 프레임 크기 0으로 줄이고, 모델을 height만큼 띄워 amplitude·period로 출렁인다 (05 12.6)</summary>
+    /// <summary>드래곤 날갯짓(05 12.6): 날개 팔 뼈(위팔·아래팔·손)를 EnemyAnimator에 넣는다</summary>
+    static void SetupWingFlap(EnemyAnimator anim)
+    {
+        string[] names = { "Arm", "ForeArm", "Hand" };
+        Transform[] Bones(string side, Transform root) => System.Array.ConvertAll(names, n => FindNamed(root, side + n));
+        anim.wingBonesLeft = Bones("Left", anim.transform);
+        anim.wingBonesRight = Bones("Right", anim.transform);
+        if (System.Array.Exists(anim.wingBonesLeft, b => b == null) || System.Array.Exists(anim.wingBonesRight, b => b == null))
+            Debug.LogWarning("[PrototypeSceneBuilder] 날개 뼈를 다 찾지 못함: " + anim.name);
+    }
+
     static void MakeFloating(GameObject go, float height, float amplitude, float period, params string[] hideBones)
     {
         var anim = go.GetComponentInChildren<EnemyAnimator>();

@@ -36,6 +36,14 @@ namespace TowerClimb
         [Tooltip("출렁임 한 주기(초)")] public float hoverPeriod = 2.6f;
         Vector3 basePosition;
         float hoverWeight = 1f, hoverPhase;
+        [Header("날갯짓(선택, 드래곤 05 12.6): flapping 동안 날개 팔 뼈를 옆으로 곧게 펴고 위아래로 흔든다")]
+        [Tooltip("왼쪽 날개 뼈: 위팔, 아래팔, 손 순서")] public Transform[] wingBonesLeft = new Transform[0];
+        [Tooltip("오른쪽 날개 뼈: 위팔, 아래팔, 손 순서")] public Transform[] wingBonesRight = new Transform[0];
+        [Tooltip("위팔을 몸 앞뒤 축으로 위아래로 흔드는 각도(°)")] public float flapAmplitude = 35f;
+        [Tooltip("날갯짓 한 번(초)")] public float flapPeriod = 0.7f;
+        [Tooltip("날개 중심을 이만큼(°) 위로 든다")] public float flapBias = 10f;
+        [System.NonSerialized] public bool flapping;
+        float flapWeight;
         [Tooltip("move 클립이 원래 속도로 재생될 때의 이동 속도(m/s). 실제 속도에 맞춰 재생 속도를 바꾼다")] public float moveClipSpeed = 4.5f;
         [Tooltip("moveBack/Left/Right 클립이 원래 속도로 재생될 때의 이동 속도(m/s). 걷기 동작이라 달리기보다 느리다")] public float moveDirClipSpeed = 2f;
         [Tooltip("이 속도(m/s)보다 빠르면 이동 클립")] public float moveThreshold = 0.3f;
@@ -167,6 +175,7 @@ namespace TowerClimb
         void LateUpdate()
         {
             ApplyHiddenBones();
+            ApplyWingFlap();
             if (hoverHeight != 0f || hoverAmplitude != 0f)
             {
                 // 죽으면 천천히 바닥으로 내려온다
@@ -195,6 +204,45 @@ namespace TowerClimb
                 if (valid) yaw = -y;
             }
             transform.localRotation = Quaternion.Euler(0f, yaw + yawOffset, 0f) * baseRotation;
+        }
+
+        /// <summary>날갯짓: 애니메이션 뒤에 날개 뼈를 편 자세로 덮어쓰고 위팔을 위아래로 돌린다(드래곤 비행).</summary>
+        void ApplyWingFlap()
+        {
+            if (wingBonesLeft.Length == 0 && wingBonesRight.Length == 0) return;
+            flapWeight = Mathf.MoveTowards(flapWeight, flapping && !dead ? 1f : 0f, 4f * Time.deltaTime);
+            if (flapWeight <= 0f) return;
+            ApplyWingPose(Time.time, root.forward);
+        }
+
+        /// <summary>날갯짓 자세를 시각 time에 맞춰 적용한다. 미리보기는 flapWeight를 1로 두고 직접 부른다.</summary>
+        public void ApplyWingPose(float time, Vector3 forward, bool full = false)
+        {
+            if (full) flapWeight = 1f;
+            float a = Mathf.Sin(time * Mathf.PI * 2f / Mathf.Max(0.1f, flapPeriod)) * flapAmplitude + flapBias;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            // 앞뒤 축으로 +각도면 오른쪽(+x)이 위로, 왼쪽(-x)은 아래로 간다
+            ApplyWing(wingBonesLeft, Quaternion.AngleAxis(-a, forward) * -right);
+            ApplyWing(wingBonesRight, Quaternion.AngleAxis(a, forward) * right);
+        }
+
+        /// <summary>위팔·아래팔·손을 차례로 dir 방향으로 곧게 편다(FBX 기본 자세는 아래팔이 접혀 있어 바인드 자세를 쓰지 않는다).</summary>
+        void ApplyWing(Transform[] bones, Vector3 dir)
+        {
+            for (int i = 0; i < bones.Length; i++)
+            {
+                Transform b = bones[i];
+                if (b == null) continue;
+                Transform next = i + 1 < bones.Length ? bones[i + 1] : (b.childCount > 0 ? b.GetChild(0) : null);
+                if (next == null) continue;
+                Vector3 cur = next.position - b.position;
+                if (cur.sqrMagnitude < 1e-6f) continue;
+                Quaternion target = Quaternion.FromToRotation(cur, dir) * b.rotation;
+                b.rotation = Quaternion.Slerp(b.rotation, target, flapWeight);
+            }
         }
 
         /// <summary>

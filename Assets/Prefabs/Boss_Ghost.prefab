@@ -1533,6 +1533,11 @@ MonoBehaviour:
   hoverHeight: 0.25
   hoverAmplitude: 0.08
   hoverPeriod: 3
+  wingBonesLeft: []
+  wingBonesRight: []
+  flapAmplitude: 35
+  flapPeriod: 0.7
+  flapBias: 10
   moveClipSpeed: 4.5
   moveDirClipSpeed: 2
   moveThreshold: 0.3

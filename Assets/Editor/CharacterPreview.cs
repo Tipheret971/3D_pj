@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public static class CharacterPreview
 {
-    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab", "Assets/Prefabs/Boss_Archmage.prefab", "Assets/Prefabs/Boss_ArchmageRe.prefab", "Assets/Prefabs/Boss_Summoner.prefab", "Assets/Prefabs/Boss_Ghost.prefab" };
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab", "Assets/Prefabs/Boss_Archmage.prefab", "Assets/Prefabs/Boss_ArchmageRe.prefab", "Assets/Prefabs/Boss_Summoner.prefab", "Assets/Prefabs/Boss_Ghost.prefab", "Assets/Prefabs/Boss_Dragon.prefab" };
 
     public static void BuildAndRender()
     {
@@ -55,7 +55,7 @@ public static class CharacterPreview
             if (anim == null) { Object.DestroyImmediate(go); continue; }
             GameObject model = anim.gameObject;
 
-            void Shot(string label, AnimationClip clip, float t, float yaw)
+            void Shot(string label, AnimationClip clip, float t, float yaw, float flap = -1f)
             {
                 if (clip == null) return;
                 // 게임과 같이 골반 방향을 정면으로 고정한다(대기·달리기·공격만)
@@ -76,6 +76,7 @@ public static class CharacterPreview
                     clip.SampleAnimation(model, t);
                     if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
                 }
+                if (flap >= 0f) anim.ApplyWingPose(flap, go.transform.forward, true);   // 드래곤 날갯짓(게임에서는 공중에 있는 동안)
                 float dist = Mathf.Max(4.5f, 3.8f * go.transform.localScale.y);
                 Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                 cam.transform.position = new Vector3(0f, 0.2f, 0f) + dir * dist + Vector3.up * 0.4f;
@@ -123,6 +124,8 @@ public static class CharacterPreview
             {
                 for (int i = 0; i < 4; i++) Shot($"charge_{i}", anim.charge, anim.charge.length * i / 4f, 90f);
                 Shot("charge_front", anim.charge, anim.charge.length * 0.25f, 30f);
+                if (anim.wingBonesLeft.Length > 0)
+                    for (int i = 0; i < 4; i++) { Shot($"flap_{i}", anim.charge, 0f, 20f, anim.flapPeriod * i / 4f); Shot($"flap_side_{i}", anim.charge, 0f, 90f, anim.flapPeriod * i / 4f); }
             }
             if (anim.recoil != null) for (int i = 0; i < 3; i++) Shot($"recoil_{i}", anim.recoil, anim.recoil.length * (i + 1) / 4f, 90f);
             // 기본·추가 공격 손 궤적도 함께 기록해 정확한 시작·타격 구간을 고를 수 있게 한다
