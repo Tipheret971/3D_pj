@@ -191,12 +191,17 @@ public static class PrototypeSceneBuilder
 
         // 25층 보스 마법사 (04 8.3, 7.12): 크기 1.5배, 2페이즈 HP 35%. 화살 패링은 게이지가 없어 게이지를 작게
         var archmagePrefab = MakeEnemyPrefab<Archmage>("Boss_Archmage", MakeMaterial("BossArchmage", new Color(0.18f, 0.08f, 0.28f)),
-            1000, 18, null, EnemyKind.Boss, 1.5f, "대마법사");
+            1000, 18, null, EnemyKind.Boss, 1.5f, "대마법사", model: "Archmage",
+            // 마법 화살 = staff_cast12(18초) 중 지팡이를 등 뒤로 휘둘러 올렸다가(2.4초) 앞으로 내지르는 3.0초. 예고(0.6초)가 짧아 내지르기 직전만 쓴다
+            attackStart: 2.4f, attackSearchEnd: 3.2f, attackFollowThrough: 0.4f, attackHit: 3.0f, extraAttacks: ArchmageAttacks(false));
         archmagePrefab.phase2Threshold = 0.35f;
         archmagePrefab.groggyMax = 300f;
         archmagePrefab.effectMaterial = MakeTransparentMaterial("ArchmageEffect", new Color(1f, 1f, 1f, 0.45f));
         archmagePrefab.arrowMaterial = MakeMaterial("MagicArrow", new Color(0.8f, 0.45f, 1f));
         archmagePrefab.rockMaterial = MakeMaterial("MeteorRock", new Color(0.45f, 0.18f, 0.1f));
+        // 3D 외형(05 12.6): 마법 화살 = 얼음 창(길이 1.4 m, 임의), 메테오 = 용암 균열 바위. 50층은 보라 균열이 더해진 따로 만든 모델
+        archmagePrefab.arrowVisualPrefab = MakePropVisualPrefab("Prop_IceSpear", "IceSpearProp", 1.4f, true);
+        archmagePrefab.meteorVisualPrefab = MakePropVisualPrefab("Prop_Meteor", "MeteorProp", 1f, false);
         PrefabUtility.SavePrefabAsset(archmagePrefab.gameObject);
 
         // 30층 보스 골렘(re) (04 8.4, 7.13): 5층 골렘과 같은 클래스에 흑마법 강화 옵션을 켠다. 크기 4.8배(플레이테스트: 2.4 → 4.8), 2페이즈 HP 50%
@@ -259,7 +264,8 @@ public static class PrototypeSceneBuilder
         // 50층 보스 마법사(re) (04 8.8, 7.17): 25층 대마법사와 같은 클래스에 50층 옵션.
         // HP 70%에 골렘(re), 40%에 쌍검 기사(re)를 최대 HP 50%로 불러내고, 기사를 처치하면 2페이즈(HP 기준 전환은 쓰지 않음).
         var archmageRePrefab = MakeEnemyPrefab<Archmage>("Boss_ArchmageRe", MakeMaterial("BossArchmageRe", new Color(0.1f, 0.03f, 0.16f)),
-            1000, 18, null, EnemyKind.Boss, 1.5f, "흑마법 대마법사");
+            1000, 18, null, EnemyKind.Boss, 1.5f, "흑마법 대마법사", model: "ArchmageRe",
+            attackStart: 2.4f, attackSearchEnd: 3.2f, attackFollowThrough: 0.4f, attackHit: 3.0f, extraAttacks: ArchmageAttacks(true));
         archmageRePrefab.phase2Threshold = 0f;
         archmageRePrefab.groggyMax = 300f;
         archmageRePrefab.summonBosses = true;
@@ -267,6 +273,8 @@ public static class PrototypeSceneBuilder
         archmageRePrefab.effectMaterial = archmagePrefab.effectMaterial;
         archmageRePrefab.arrowMaterial = archmagePrefab.arrowMaterial;
         archmageRePrefab.rockMaterial = archmagePrefab.rockMaterial;
+        archmageRePrefab.arrowVisualPrefab = MakePropVisualPrefab("Prop_IceSpearRe", "IceSpearReProp", 1.4f, true);
+        archmageRePrefab.meteorVisualPrefab = MakePropVisualPrefab("Prop_MeteorRe", "MeteorReProp", 1f, false);
         archmageRePrefab.orbMaterial = MakeMaterial("DarkOrb", new Color(0.3f, 0.05f, 0.45f));
         PrefabUtility.SavePrefabAsset(archmageRePrefab.gameObject);
 
@@ -369,6 +377,18 @@ public static class PrototypeSceneBuilder
             AttachHandProp(go, swordProp, "RightHand", 0.58f, 0.13f, new Vector3(0.1f, -0.1f, -0.98f), "RightSword", useFingerGrip: true, reverseGrip: true);
             AttachHandProp(go, swordProp, "LeftHand", 0.58f, 0.13f, new Vector3(-0.1f, -0.1f, -0.98f), "LeftSword", useFingerGrip: true, reverseGrip: true);
         }
+        // 대마법사: 오른손에 긴 지팡이(키 2 m 기준 2.1 m, 아래에서 62% 지점)를 쥔다. 대기 동작(staff_idle)이 지팡이를 세워 든 자세라 그 자세에서 지팡이를 수직으로 맞추면
+        // 다른 지팡이 동작도 같은 손 기준 각도를 따른다(손가락 뼈 기준 파지는 펼친 손에서 축이 흔들려 쓰지 않음, 05 12.6)
+        // 이동은 걷기(feminine_walk, 키 2 m에서 약 1.4 m/s로 임의)라 원래 속도의 기준을 1.4 m/s × 크기 배율로 (걸음 폭이 몸 크기에 비례)
+        if (enemy is Archmage && model != null)
+        {
+            string staffProp = model == "ArchmageRe" ? "ArchmageReStaffProp" : "ArchmageStaffProp";
+            AttachHandProp(go, staffProp, "RightHand", 2.1f, 0.62f, Vector3.up, "Staff", palmPivot: true);
+            var ma = go.GetComponentInChildren<EnemyAnimator>();
+            if (ma != null) ma.moveClipSpeed = 1.4f * scale;
+            // 플레이테스트(사용자 요청 2026-12-08): 모델 방향을 시계방향으로 15° 돌린다
+            if (ma != null) ma.yawOffset = 15f;
+        }
 
         string path = "Assets/Prefabs/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -433,6 +453,23 @@ public static class PrototypeSceneBuilder
             // 균열 = magic_ground_slam(7.6초): 팔을 드는 2초부터 땅을 치는 4.4초 무렵
             list.Add(new AttackSpec("Attack5", 2.0f, 4.8f, 0.5f));
         }
+        return list.ToArray();
+    }
+
+    /// <summary>대마법사 추가 공격 동작(05 12.6). Attack2 = 메테오, Attack3 = 파동, Attack4 = 배리어, (re만) Attack5 = 어둠의 구체</summary>
+    static AttackSpec[] ArchmageAttacks(bool re)
+    {
+        var list = new System.Collections.Generic.List<AttackSpec>
+        {
+            // 메테오 = staff_attack06(15초) 중 낮게 든 지팡이(3.5초)를 하늘로 곧게 치켜드는 4.0초, 치켜든 자세를 1초 이어 간다
+            new AttackSpec("Attack2", 3.5f, 4.2f, 1.0f, hit: 4.0f),
+            // 파동 = magic_ground_slam(7.6초) 중 머리 위로 든 지팡이(3.5초)를 땅으로 내려치는 4.3초
+            new AttackSpec("Attack3", 3.5f, 4.5f, 0.5f, hit: 4.3f),
+            // 배리어 = staff_cast15(27초) 중 두 팔을 머리 위로 드는 4.0~5.0초. 그 뒤 26초까지 팔을 든 채 주문을 외는 구간을 배리어 동안 StrikeFollowAnim으로 늘려 재생한다
+            new AttackSpec("Attack4", 4.0f, 5.2f, 0.5f, hit: 5.0f),
+        };
+        // 어둠의 구체 = staff_cast09(6.3초) 중 지팡이를 옆으로 감았다가(2.4초) 앞으로 내지르는 3.3초
+        if (re) list.Add(new AttackSpec("Attack5", 2.4f, 3.5f, 0.6f, hit: 3.3f));
         return list.ToArray();
     }
 
@@ -680,7 +717,7 @@ public static class PrototypeSceneBuilder
         anim.hoverPeriod = period;
     }
 
-    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal, string childName = null, bool useFingerGrip = false, bool reverseGrip = false)
+    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal, string childName = null, bool useFingerGrip = false, bool reverseGrip = false, bool palmPivot = false)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
         var anim = go.GetComponentInChildren<EnemyAnimator>();
@@ -730,7 +767,7 @@ public static class PrototypeSceneBuilder
         // 광전사는 기존 플레이테스트 방향(대체 경로)을 유지하기 위해 useFingerGrip = false를 쓴다.
         string sideTag = boneName.Contains("Left") ? "Bip01_L_" : "Bip01_R_";
         Transform thumb = useFingerGrip ? (FindBoneEndingWith(anim.transform, sideTag + "Finger02") ?? FindBoneEndingWith(anim.transform, sideTag + "Finger0")) : null;
-        Transform middle = useFingerGrip ? FindBoneEndingWith(anim.transform, sideTag + "Finger2") : null;
+        Transform middle = (useFingerGrip || palmPivot) ? FindBoneEndingWith(anim.transform, sideTag + "Finger2") : null;
         Vector3 handlePivot = bone.position;
         Vector3 headDir, bladeDir;
         if (useFingerGrip && thumb != null && middle != null)
@@ -758,6 +795,8 @@ public static class PrototypeSceneBuilder
         {
             headDir = go.transform.TransformDirection(headDirLocal.normalized);
             bladeDir = -go.transform.forward;
+            // palmPivot: 방향은 대기 자세 기준 headDirLocal(몸 기준)로 두고 쥐는 점만 손바닥 가운데로 (지팡이: 대기 동작이 지팡이를 세워 든 자세일 때)
+            if (palmPivot && middle != null) handlePivot = Vector3.Lerp(bone.position, middle.position, 0.7f);
         }
         Quaternion from = Quaternion.LookRotation(bladeSrc.normalized, Vector3.up);
         Quaternion to = Quaternion.LookRotation(Vector3.ProjectOnPlane(bladeDir, headDir).normalized, headDir);

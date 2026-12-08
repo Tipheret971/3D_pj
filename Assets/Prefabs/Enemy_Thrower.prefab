@@ -739,6 +739,7 @@ MonoBehaviour:
   hips: {fileID: 8156817587088314622}
   idleHipsRelative: {x: -0.7195829, y: 0.0057924213, z: 0.013982712, w: 0.69424176}
   attackLocksHips: 0
+  yawOffset: 0
   extraAttacks: []
 --- !u!1 &6802613719706119274
 GameObject:

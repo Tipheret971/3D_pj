@@ -27,7 +27,7 @@ namespace TowerClimb
         }
 
         public static Meteor Spawn(Vector3 groundPoint, float radius, float delay, int damage, float hitHeight, float knockback,
-                                   Material zoneMat, Material rockMat, bool dodgeable = false)
+                                   Material zoneMat, Material rockMat, bool dodgeable = false, GameObject rockVisual = null)
         {
             var root = new GameObject("Meteor");
             root.transform.position = groundPoint;
@@ -43,14 +43,29 @@ namespace TowerClimb
             m.fillRenderer = AoeZone.MakeDisc(root.transform, "Fill", 0.03f, 0.01f, zoneMat, new Color(1f, 0.45f, 0.2f, 0.55f));
             m.fill = m.fillRenderer.transform;
 
-            var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            rock.name = "Rock";
-            Destroy(rock.GetComponent<Collider>());
-            rock.transform.SetParent(root.transform, false);
             float size = Mathf.Clamp(radius * 0.5f, 0.6f, 4f);
+            GameObject rock;
+            if (rockVisual != null)
+            {
+                // 3D 외형(가장 긴 변 1 m 프리팹)을 무작위 방향으로 붙이고 떨어지는 동안 천천히 굴린다 (05 12.6)
+                rock = new GameObject("Rock");
+                rock.transform.SetParent(root.transform, false);
+                var visual = Instantiate(rockVisual, rock.transform);
+                visual.transform.localRotation = Random.rotation;
+                var spin = visual.AddComponent<SpinVisual>();
+                spin.degreesPerSecond = 90f;
+                spin.axis = Random.onUnitSphere;
+            }
+            else
+            {
+                rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                rock.name = "Rock";
+                Destroy(rock.GetComponent<Collider>());
+                rock.transform.SetParent(root.transform, false);
+                if (rockMat != null) rock.GetComponent<Renderer>().sharedMaterial = rockMat;
+            }
             rock.transform.localScale = Vector3.one * size;
             rock.transform.localPosition = Vector3.up * DropHeight;
-            if (rockMat != null) rock.GetComponent<Renderer>().sharedMaterial = rockMat;
             m.rock = rock.transform;
 
             Active.Add(m);

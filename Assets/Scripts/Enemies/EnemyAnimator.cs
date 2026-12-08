@@ -46,6 +46,7 @@ namespace TowerClimb
         [Tooltip("대기 동작 첫 프레임에서 모델 기준 골반 회전")] public Quaternion idleHipsRelative = Quaternion.identity;
         [Tooltip("공격 중에도 골반을 정면에 고정한다. 몸을 옆으로 틀고 쏘는 활 쏘기처럼 클립의 앞쪽을 겨누는 동작은 끈다")]
         public bool attackLocksHips = true;
+        [Tooltip("모델 방향 고정 보정(도, 위에서 볼 때 + = 시계방향). 대기 자세가 정면에서 살짝 틀어진 모델에 쓴다")] public float yawOffset;
 
         /// <summary>공격이 여러 가지인 적의 추가 공격 동작. SelectAttack(1)이 extraAttacks[0]이다(0은 기본 attack).</summary>
         [System.Serializable]
@@ -182,7 +183,7 @@ namespace TowerClimb
                     if (ok) yaw = -hy;
                     captureYaw = false;
                 }
-                transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * baseRotation;
+                transform.localRotation = Quaternion.Euler(0f, yaw + yawOffset, 0f) * baseRotation;
                 return;
             }
             bool isAttack = currentClip != null && currentClip == activeAttack;
@@ -193,7 +194,7 @@ namespace TowerClimb
                 float y = BodyYaw(transform, hips, idleHipsRelative, out bool valid);
                 if (valid) yaw = -y;
             }
-            transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * baseRotation;
+            transform.localRotation = Quaternion.Euler(0f, yaw + yawOffset, 0f) * baseRotation;
         }
 
         /// <summary>

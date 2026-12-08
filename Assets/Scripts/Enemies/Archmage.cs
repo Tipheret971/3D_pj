@@ -27,6 +27,8 @@ namespace TowerClimb
         [Tooltip("메테오 장판·파동·배리어용 반투명 재질")] public Material effectMaterial;
         public Material arrowMaterial;
         public Material rockMaterial;
+        [Tooltip("마법 화살 3D 외형(얼음 창, +Z 방향으로 누운 프리팹). 없으면 막대 상자")] public GameObject arrowVisualPrefab;
+        [Tooltip("메테오 3D 외형(가장 긴 변 1 m 프리팹). 없으면 구")] public GameObject meteorVisualPrefab;
 
         [Header("마법 화살")]
         public float arrowCooldown = 4f;
@@ -154,7 +156,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     Meteor.Spawn(GroundAt(Player.position), meteorRadius, meteorDelay, Dmg(meteorDamageMultiplier), meteorHitHeight, 3f,
-                                 effectMaterial, rockMaterial);
+                                 effectMaterial, rockMaterial, rockVisual: meteorVisualPrefab);
                     if (Phase >= 2)
                     {
                         // 작은 메테오를 큰 메테오 예고 동안 나눠 떨어뜨려 이동을 방해한다
@@ -173,7 +175,7 @@ namespace TowerClimb
                     Vector3 spot = new Vector3(Player.position.x + o.x, 0f, Player.position.z + o.y);
                     if (spot.magnitude > 19f) spot = spot.normalized * 19f;
                     Meteor.Spawn(spot, smallMeteorRadius, smallMeteorDelay, Dmg(smallMeteorDamageMultiplier), meteorHitHeight, 1f,
-                                 effectMaterial, rockMaterial);
+                                 effectMaterial, rockMaterial, rockVisual: meteorVisualPrefab);
                     if (--pending <= 0) EnterRecover(meteorRecover);
                     break;
 
@@ -224,30 +226,35 @@ namespace TowerClimb
             if (Now >= nextBarrier)
             {
                 nextBarrier = Now + barrierCooldown;
+                SelectAttackAnim(3);   // 3D 모델: 배리어 = 지팡이를 세우고 주문을 외는 동작(05 12.6)
                 BeginTelegraph(barrierCast, Orange);
                 state = State.BarrierWindup;
             }
             else if (darkOrbs && Now >= nextOrbs && orbs.Count == 0)
             {
                 nextOrbs = Now + orbCooldown;
+                SelectAttackAnim(4);   // 3D 모델: 흑마법 구체 = 지팡이로 마력을 모으는 동작(50층 모델만)
                 BeginTelegraph(orbTelegraph, Orange);
                 state = State.OrbWindup;
             }
             else if (Now >= nextMeteor)
             {
                 nextMeteor = Now + meteorCooldown;
+                SelectAttackAnim(1);   // 3D 모델: 메테오 = 지팡이를 하늘로 치켜드는 소환 동작
                 BeginTelegraph(meteorCast, Color.red, instant: true);   // 패링 불가 공격은 처음부터 빨강
                 state = State.MeteorWindup;
             }
             else if (Now >= nextWave)
             {
                 nextWave = Now + waveCooldown;
+                SelectAttackAnim(2);   // 3D 모델: 파동 = 땅을 내려치는 동작
                 BeginTelegraph(waveTelegraph, Color.red, instant: true);
                 state = State.WaveWindup;
             }
             else if (Now >= nextArrow)
             {
                 nextArrow = Now + arrowCooldown;
+                SelectAttackAnim(0);   // 3D 모델: 마법 화살 = 지팡이를 앞으로 내지르는 시전 동작
                 BeginTelegraph(arrowTelegraph, Orange);
                 state = State.ArrowWindup;
             }
@@ -277,12 +284,22 @@ namespace TowerClimb
                 float a = n == 1 ? 0f : Mathf.Lerp(-arrowSpread * 0.5f, arrowSpread * 0.5f, i / (float)(n - 1));
                 Vector3 dir = Quaternion.AngleAxis(a, Vector3.up) * center;
 
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.name = "MagicArrow";
-                Destroy(go.GetComponent<Collider>());
+                GameObject go;
+                if (arrowVisualPrefab != null)
+                {
+                    // 3D 외형: 빈 루트(진행 방향을 보는 Projectile) 아래에 얼음 창을 붙인다 (05 12.6)
+                    go = new GameObject("MagicArrow");
+                    Instantiate(arrowVisualPrefab, go.transform);
+                }
+                else
+                {
+                    go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = "MagicArrow";
+                    Destroy(go.GetComponent<Collider>());
+                    go.transform.localScale = new Vector3(0.18f, 0.18f, 0.9f);
+                    if (arrowMaterial != null) go.GetComponent<Renderer>().sharedMaterial = arrowMaterial;
+                }
                 go.transform.position = muzzle;
-                go.transform.localScale = new Vector3(0.18f, 0.18f, 0.9f);
-                if (arrowMaterial != null) go.GetComponent<Renderer>().sharedMaterial = arrowMaterial;
                 var p = go.AddComponent<Projectile>();
                 p.speed = speed;
                 p.radius = 0.25f;
@@ -311,6 +328,7 @@ namespace TowerClimb
             state = State.Barrier;
             timer = barrierDuration;
             SetBarrierColor(0f);
+            StrikeFollowAnim(3, barrierDuration, barrierDuration);   // 3D 모델: 배리어가 있는 동안 팔을 든 채 주문을 외는 자세를 원래 속도로 이어 간다
         }
 
         void UpdateBarrier(float dt)

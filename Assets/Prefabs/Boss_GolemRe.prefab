@@ -1345,6 +1345,7 @@ MonoBehaviour:
   hips: {fileID: 623346431034588553}
   idleHipsRelative: {x: -0.61284095, y: 0.06262737, z: 0.020492384, w: 0.7874542}
   attackLocksHips: 1
+  yawOffset: 0
   extraAttacks:
   - clip: {fileID: 1827226128182048838, guid: 386a170b62e52494fb28628a02719ae2, type: 3}
     startTime: 3.4
