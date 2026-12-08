@@ -32,6 +32,11 @@ namespace TowerClimb
         [Tooltip("장판·경로 표시용 반투명 재질")] public Material markerMaterial;
         public Material handMaterial;
         [Tooltip("분신 재질(반투명, 본체보다 밝게)")] public Material cloneMaterial;
+        [Tooltip("유령 손 3D 외형(손가락 +Z, 손바닥 아래, 가운데가 원점). 없으면 상자(05 12.6)")] public GameObject handVisualPrefab;
+        [Tooltip("솟은 손 외형의 높이(m)")] public float riseVisualHeight = 4.5f;
+        [Tooltip("돌진하는 손을 들어 올린 각도(도). 0이면 손바닥이 땅을 향해 미끄러진다(플레이테스트: 45°)")] public float handDashPitch = 45f;
+        [Tooltip("분신 프리팹(본체 모델을 밝은 반투명 재질로). 없으면 캡슐")] public GhostPart clonePrefab;
+        [Tooltip("페이즈 전환으로 나타날 때 여운 동작 시간(StrikeFollowAnim 1번)")] public float appearAnimTime = 2.5f;
 
         [Header("패턴 1 — 바람")]
         public float windWidth = 15f;
@@ -43,7 +48,7 @@ namespace TowerClimb
 
         [Header("패턴 1 — 유령 손 돌진")]
         [Tooltip("플레이테스트: 10 m → 7 m (70%)")] public float handLaneWidth = 7f;
-        [Tooltip("손의 진행 방향 길이 (플레이테스트: 가로로 긴 벽 → 진행 방향으로 긴 거대한 손)")] public float handLength = 12f;
+        [Tooltip("손의 진행 방향 길이 = 3D 손 외형 길이 (플레이테스트: 가로로 긴 벽 → 진행 방향으로 긴 거대한 손 12 m → 3D 모델로 보니 너무 커서 6 m)")] public float handLength = 6f;
         public float handHeight = 4.5f;
         public float handTelegraph = 1.5f;
         public float handSpeed = 30f;
@@ -116,6 +121,10 @@ namespace TowerClimb
         Transform windLane, handLane;
         Renderer windLaneR, handLaneR, trackDisc, bigRing, bigFill;
         GhostPart hand;
+        Transform handVisual;
+        BoxCollider handBox;
+        Vector3 handMeshSize = Vector3.one, handBoxSize = Vector3.one;
+        enum HandPose { Dash, Down, Rise }
 
         Vector3 laneDir, laneMid, handPos, trackPos, bigPos;
         float handTraveled, handDownUntil, handGroggyUntil;
@@ -280,7 +289,7 @@ namespace TowerClimb
             PlaceLane(handLane, handLaneR, laneMid, laneDir, handLaneWidth, HandLaneColor);
             // 손 앞끝이 경로 시작점에 오도록 둔다
             handPos = laneMid - laneDir * (laneLength * 0.5f + handLength * 0.5f);
-            ShowHand(handPos + Vector3.up * (handHeight * 0.5f), Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, handHeight, handLength));
+            ShowHand(handPos + Vector3.up * (handHeight * 0.5f), Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, handHeight, handLength), HandPose.Dash);
             state = State.HandTele;
             timer = handTelegraph;
         }
@@ -412,7 +421,7 @@ namespace TowerClimb
             // 가운데에서 손이 솟아 5초 남는다. 큰 장판에 맞았으면 1초 만에 사라진다 (플레이테스트)
             Vector3 face = PlayerFlat - bigPos;
             ShowHand(bigPos + Vector3.up * 2f, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : Vector3.forward),
-                     new Vector3(2.5f, 4f, 1f));
+                     new Vector3(2.5f, 4f, 1f), HandPose.Rise);
             handGroggyUntil = -1f;
             state = State.Rise;
             timer = bigHit ? riseTimeWhenHit : riseTime;
@@ -441,7 +450,8 @@ namespace TowerClimb
                 handDownUntil = Time.time + handGroggy;
                 // 땅에 떨어져 납작하게 엎어진다
                 hand.transform.position = handPos + Vector3.up * 0.75f;
-                hand.transform.localScale = new Vector3(handLaneWidth, 1.5f, handLength);
+                SetHandBox(new Vector3(handLaneWidth, 1.5f, handLength));
+                PoseHandVisual(HandPose.Down);
             }
             else if (state == State.Rise && info.kind == HitKind.Strike && handGroggyUntil <= 0f)
             {
@@ -463,6 +473,7 @@ namespace TowerClimb
             Vector3 away = p.sqrMagnitude > 1f ? -p.normalized : Vector3.forward;
             TeleportTo(away * 12f + Vector3.up * transform.localScale.y);
             FaceTarget(Player != null ? Player.position : Vector3.zero);
+            StrikeFollowAnim(1, appearAnimTime);   // 등장: 몸을 웅크렸다 두 팔을 들며 포효하는 동작(zombie_roar)
             state = State.Roam;
             timer = roamTime;
         }
@@ -471,6 +482,7 @@ namespace TowerClimb
         {
             // 그로기·페이즈 전환: 하던 공격을 정리한다
             SetController(true);
+            ChargeAnimEnd();
             ReleaseClones();
             pc?.Unroot();
             if (Phase >= 2)
@@ -535,6 +547,7 @@ namespace TowerClimb
             dashLeft = FlatDistanceTo(Player.position) + dashOvershoot;
             hitDone = false;
             FlashAttack();
+            ChargeAnimStart();      // 두 손을 앞으로 뻗고 날아드는 자세
             SetController(false);   // 유령이라 벽·기둥·플레이어를 통과한다 (아레나 밖으로는 나가지 않음)
             state = State.Dashing;
         }
@@ -566,6 +579,7 @@ namespace TowerClimb
             if (dashLeft > 0f && flat.magnitude < arenaRadius) return;
 
             SetController(true);
+            ChargeAnimEnd();
             dashIndex++;
             if (dashIndex < 4) { state = State.DashGap; timer = 0.35f; }
             else { state = State.Roam; timer = roamTime; }
@@ -639,7 +653,8 @@ namespace TowerClimb
                     dashDir = FlatDir(dasher.position, Player.position);
                     dashLeft = FlatDistance(dasher.position, Player.position) + dashOvershoot;
                     hitDone = false;
-                    if (dasher == transform) { FlashAttack(); SetController(false); }
+                    if (dasher == transform) { FlashAttack(); ChargeAnimStart(); SetController(false); }
+                    else dasher.GetComponent<GhostPart>()?.DashAnim(true);
                     cloneStep = CloneStep.Dash;
                     break;
 
@@ -676,7 +691,8 @@ namespace TowerClimb
 
                     Vector3 flat = new Vector3(dasher.position.x, 0f, dasher.position.z);
                     if (dashLeft > 0f && flat.magnitude < arenaRadius) return;
-                    if (dasher == transform) SetController(true);
+                    if (dasher == transform) { SetController(true); ChargeAnimEnd(); }
+                    else dasher.GetComponent<GhostPart>()?.DashAnim(false);
                     cloneStep = CloneStep.Gap;
                     timer = cloneGap;
                     break;
@@ -721,6 +737,21 @@ namespace TowerClimb
 
         GhostPart MakeClone(Vector3 ground)
         {
+            if (clonePrefab != null)
+            {
+                // 본체와 같은 3D 모델(밝은 반투명 재질). 판정은 거리로 하므로 CharacterController는 꺼서 플레이어를 막지 않게 한다
+                Vector3 scale = transform.localScale * 1.15f;
+                var c = Instantiate(clonePrefab, ground + Vector3.up * scale.y, Quaternion.LookRotation(FlatDir(ground, PlayerFlat)));
+                c.name = "GhostClone";
+                c.transform.localScale = scale;
+                var cc = c.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                c.owner = this;
+                c.isClone = true;
+                c.kind = EnemyKind.Boss;
+                c.displayName = "분신";
+                return c;
+            }
             var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             go.name = "GhostClone";
             go.transform.localScale = transform.localScale * 1.15f;   // 본체보다 조금 크다
@@ -761,6 +792,25 @@ namespace TowerClimb
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "GhostHand";
             if (handMaterial != null) go.GetComponent<Renderer>().sharedMaterial = handMaterial;
+            if (handVisualPrefab != null)
+            {
+                // 상자는 판정만 하고 3D 손을 보여 준다. GhostPart가 붙기 전에 자식으로 넣어야 맞을 때 번쩍임에 함께 들어간다
+                go.GetComponent<Renderer>().enabled = false;
+                handVisual = Instantiate(handVisualPrefab, go.transform, false).transform;
+                handVisual.name = "Visual";
+                Bounds b = new Bounds();
+                bool any = false;
+                foreach (Renderer r in handVisual.GetComponentsInChildren<Renderer>())
+                {
+                    if (!any) { b = r.bounds; any = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+                if (any) handMeshSize = b.size;
+            }
+            handBox = go.GetComponent<BoxCollider>();
+            // 유령이라 플레이어가 손을 그대로 통과한다(플레이어 이동만 막지 않음, 검·검기 판정은 그대로 맞는다)
+            var playerCol = Player != null ? Player.GetComponent<CharacterController>() : null;
+            if (playerCol != null && handBox != null) Physics.IgnoreCollision(playerCol, handBox, true);
             hand = go.AddComponent<GhostPart>();
             hand.owner = this;
             hand.kind = EnemyKind.Boss;
@@ -821,12 +871,67 @@ namespace TowerClimb
             SetColor(r, color);
         }
 
-        void ShowHand(Vector3 pos, Quaternion rot, Vector3 scale)
+        void ShowHand(Vector3 pos, Quaternion rot, Vector3 size, HandPose pose)
         {
             hand.transform.SetPositionAndRotation(pos, rot);
-            hand.transform.localScale = scale;
+            SetHandBox(size);
+            PoseHandVisual(pose);
             hand.StopWarn();
             hand.gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// 손 판정 상자 크기. 3D 외형이 있으면 손의 배율은 1로 두고 BoxCollider 크기만 바꾼다
+        /// (비균등 배율 아래에서 외형을 비스듬히 돌리면 찌그러지므로). 외형이 없으면 예전처럼 상자 자체를 늘린다.
+        /// </summary>
+        void SetHandBox(Vector3 size)
+        {
+            handBoxSize = size;
+            if (handVisual != null && handBox != null)
+            {
+                hand.transform.localScale = Vector3.one;
+                handBox.size = size;
+                handBox.center = Vector3.zero;
+            }
+            else hand.transform.localScale = size;
+        }
+
+        /// <summary>
+        /// 손 3D 외형을 판정 상자에 맞춘다(외형 배율은 균등이라 손 모양 비율이 그대로다).
+        /// 돌진: 손가락이 진행 방향(+Z)이고 손을 handDashPitch(45°)만큼 들어 올린 모습, 손끝을 상자 앞끝에 맞춘다.
+        /// 떨어짐: 손바닥을 땅에 대고 납작하게 엎드림. 솟은 손: 손가락이 위, 손바닥이 플레이어 쪽, 높이 riseVisualHeight, 0.4 m를 땅에 묻는다.
+        /// 아래끝은 상자 바닥(땅)에 맞춘다.
+        /// </summary>
+        void PoseHandVisual(HandPose pose)
+        {
+            if (handVisual == null) return;
+            Vector3 m = handMeshSize;
+            float k, pitch, sink = 0f;
+            bool alignFront = true;
+            switch (pose)
+            {
+                case HandPose.Rise:
+                    k = riseVisualHeight / Mathf.Max(0.01f, m.z);
+                    pitch = 90f;   // X축 -90°: 손가락(+Z) → 위, 손바닥(아래) → +Z(플레이어 쪽)
+                    sink = 0.4f;
+                    alignFront = false;
+                    break;
+                case HandPose.Down:
+                    k = handLength * 0.95f / Mathf.Max(0.01f, m.z);
+                    pitch = 0f;
+                    break;
+                default:
+                    k = handLength / Mathf.Max(0.01f, m.z);
+                    pitch = handDashPitch;
+                    break;
+            }
+            float c = Mathf.Abs(Mathf.Cos(pitch * Mathf.Deg2Rad)), s = Mathf.Abs(Mathf.Sin(pitch * Mathf.Deg2Rad));
+            float halfH = 0.5f * k * (c * m.y + s * m.z);   // 돌린 외형의 위아래 반높이
+            float halfL = 0.5f * k * (c * m.z + s * m.y);   // 돌린 외형의 앞뒤 반길이
+            handVisual.localRotation = Quaternion.Euler(-pitch, 0f, 0f);
+            handVisual.localScale = Vector3.one * k;
+            float z = alignFront ? handBoxSize.z * 0.5f - halfL : 0f;
+            handVisual.localPosition = new Vector3(0f, -handBoxSize.y * 0.5f + halfH - sink, z);
         }
 
         void HideHand()

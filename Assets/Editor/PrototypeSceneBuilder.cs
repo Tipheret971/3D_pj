@@ -185,11 +185,25 @@ public static class PrototypeSceneBuilder
 
         // 20층 보스 고스트 (04 8.2, 7.11): 반투명 몸, 크기 1.3배. HP 30%에서 나타난다(페이즈 전환). 그로기 게이지 없음
         var ghostPrefab = MakeEnemyPrefab<Ghost>("Boss_Ghost", MakeTransparentMaterial("BossGhost", new Color(0.6f, 0.7f, 0.9f, 0.55f)),
-            1200, 16, null, EnemyKind.Boss, 1.3f, "고스트");   // 플레이테스트: HP 600 → 1200
+            1200, 16, null, EnemyKind.Boss, 1.3f, "고스트", model: "Ghost",   // 플레이테스트: HP 600 → 1200
+            attackStart: GhostAttackStart, attackSearchEnd: GhostAttackEnd, attackFollowThrough: 0.2f, attackHit: GhostAttackHit, extraAttacks: GhostAttacks());
         ghostPrefab.phase2Threshold = 0.3f;
         ghostPrefab.markerMaterial = MakeTransparentMaterial("GhostMarker", new Color(1f, 1f, 1f, 0.4f));
         ghostPrefab.handMaterial = MakeTransparentMaterial("GhostHand", new Color(0.85f, 0.9f, 1f, 0.75f));
         ghostPrefab.cloneMaterial = MakeTransparentMaterial("GhostClone", new Color(0.85f, 0.95f, 1f, 0.6f));
+        // 3D 외형 (M6-8, 05 12.6): 거대한 유령 손 소품, 분신은 본체 모델을 더 밝고 투명하게
+        ghostPrefab.handVisualPrefab = MakePropVisualPrefab("Prop_GhostHand", "GhostHandProp", 1f, false, GhostHandPropRotation);
+        var ghostClone = MakeEnemyPrefab<GhostPart>("Boss_GhostClone", ghostPrefab.cloneMaterial, 1, 0, null, EnemyKind.Boss, 1.3f, "분신", model: "Ghost",
+            attackStart: GhostAttackStart, attackSearchEnd: GhostAttackEnd, attackFollowThrough: 0.2f, attackHit: GhostAttackHit);
+        if (ghostClone.GetComponentInChildren<EnemyAnimator>() != null)
+        {
+            var cloneSkin = MakeMaterial("Char_GhostClone", Color.white);
+            cloneSkin.CopyPropertiesFromMaterial(AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Char_Ghost.mat"));
+            MakeGhostly(cloneSkin, new Color(1f, 1f, 1f, 0.45f));
+            EditorUtility.SetDirty(cloneSkin);
+            SetModelMaterial(ghostClone, cloneSkin);
+            ghostPrefab.clonePrefab = AssetDatabase.LoadAssetAtPath<GhostPart>("Assets/Prefabs/Boss_GhostClone.prefab");
+        }
         PrefabUtility.SavePrefabAsset(ghostPrefab.gameObject);
 
         // 25층 보스 마법사 (04 8.3, 7.12): 크기 1.5배, 2페이즈 HP 35%. 화살 패링은 게이지가 없어 게이지를 작게
@@ -359,6 +373,8 @@ public static class PrototypeSceneBuilder
         if (enemy is Berserker && model != null) AttachHandProp(go, "AxeProp", "RightHand", 1.6f, 0.25f, new Vector3(0f, -0.7f, 0.7f));
         // 마법사: 떠다니는 망령이라 무릎 아래를 없애고 띄워 천천히 출렁인다(사용자 결정)
         if (enemy is Mage && model != null) MakeFloating(go, 0.1f, 0.06f, 2.6f, "LeftLeg", "RightLeg");
+        // 고스트·분신: 드레스 자락이 발을 덮은 채 떠서 천천히 출렁인다. 이동 동작 없이 대기 동작으로 미끄러지듯 움직인다(05 12.6)
+        if ((enemy is Ghost || enemy is GhostPart) && model != null) MakeFloating(go, 0.25f, 0.08f, 3f);
         // 지휘관: 왼손에 등불을 매단다(늘 수직, 주황 빛). 걷기 동작이라 원래 속도의 기준을 1.5 m/s로
         if (enemy is Commander && model != null)
         {
@@ -466,6 +482,14 @@ public static class PrototypeSceneBuilder
     }
 
     /// <summary>소환사 추가 공격 동작(05 12.6). Attack2 = 장판</summary>
+    // 고스트 돌진 예고 = zombie_roar 중 두 손을 얼굴로 모았다(2.9초) 앞으로 몸을 내미는(3.3초) 구간. 예고가 끝나면 바로 돌진 동작(Charge)으로 (05 12.6)
+    const float GhostAttackStart = 2.6f, GhostAttackEnd = 3.6f, GhostAttackHit = 3.3f;
+    /// <summary>유령 손 소품(FBX) 방향 보정: 손가락이 +Z, 손바닥이 아래로 오게 돌린다</summary>
+    static readonly Quaternion GhostHandPropRotation = Quaternion.identity;
+
+    /// <summary>고스트 추가 동작: Attack2 = 3단계 등장(zombie_roar 전체, 몸을 웅크렸다 두 팔을 들며 포효)</summary>
+    static AttackSpec[] GhostAttacks() => new[] { new AttackSpec("Attack2", 2.0f, 3.6f, 2.5f, hit: 2.2f) };
+
     static AttackSpec[] SummonerAttacks() => new[]
     {
         // 장판 = magic_ground_attack_1(3.3초) 중 무릎을 꿇고 땅에 손을 짚는 1.25초. 장판은 예고가 없어 StrikeFollowAnim으로 이 순간부터 0.8초만 보인다
@@ -841,7 +865,7 @@ public static class PrototypeSceneBuilder
     /// 날아가는 소품(칼·돌·사슬)용 3D 외형 프리팹. layDown이면 세로(+Y)로 선 FBX를 +Z(진행 방향)로 눕히고 Z 길이를 worldSize에 맞춘다.
     /// 아니면 그대로 두고 가장 긴 변을 worldSize에 맞춘다(돌). 가운데를 원점에 둔다. 파일이 없으면 null(기존 대체 외형).
     /// </summary>
-    static GameObject MakePropVisualPrefab(string prefabName, string prop, float worldSize, bool layDown)
+    static GameObject MakePropVisualPrefab(string prefabName, string prop, float worldSize, bool layDown, Quaternion? extraRotation = null)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
         if (source == null) return null;
@@ -855,6 +879,7 @@ public static class PrototypeSceneBuilder
         inst.transform.SetParent(root.transform, false);
         inst.transform.localPosition = Vector3.zero;
         if (layDown) inst.transform.localRotation = Quaternion.Euler(90f, 0f, 0f) * importRot;   // +Y(끝) → +Z(앞)
+        else if (extraRotation.HasValue) inst.transform.localRotation = extraRotation.Value * importRot;   // 유령 손: 손가락 +Z, 손바닥 아래
         inst.transform.localScale = Vector3.one;
         Bounds b = RendererBounds(inst);
         float measured = layDown ? b.size.z : Mathf.Max(b.size.x, b.size.y, b.size.z);
@@ -893,8 +918,42 @@ public static class PrototypeSceneBuilder
             mat.SetTexture("_BumpMap", normal);
             mat.EnableKeyword("_NORMALMAP");
         }
+        // 20층 고스트(본체·유령 손): 반투명 (05 12.6)
+        if (model.StartsWith("Ghost")) MakeGhostly(mat, new Color(0.85f, 0.92f, 1f, 0.6f));
         EditorUtility.SetDirty(mat);
         return mat;
+    }
+
+    /// <summary>
+    /// URP Lit 재질을 반투명(알파 블렌딩)으로 바꾼다. 몸이 자기 자신과 겹쳐 비치는 얼룩을 막으려고 깊이는 쓴다(ZWrite 1).
+    /// 알파는 _BaseColor의 a. Enemy가 맞을 때 번쩍임·SetBaseAlpha로 이 색을 바꾼다.
+    /// </summary>
+    static void MakeGhostly(Material mat, Color tint)
+    {
+        mat.SetFloat("_Surface", 1f);
+        mat.SetFloat("_Blend", 0f);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetInt("_ZWrite", 1);
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        mat.SetColor("_BaseColor", tint);
+    }
+
+    /// <summary>프리팹 안 모델(SkinnedMeshRenderer)의 재질을 모두 mat으로 바꾼다 (고스트 분신)</summary>
+    static void SetModelMaterial(Component prefab, Material mat)
+    {
+        string path = AssetDatabase.GetAssetPath(prefab.gameObject);
+        var root = PrefabUtility.LoadPrefabContents(path);
+        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            var ms = new Material[smr.sharedMaterials.Length];
+            for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+            smr.sharedMaterials = ms;
+        }
+        PrefabUtility.SaveAsPrefabAsset(root, path);
+        PrefabUtility.UnloadPrefabContents(root);
     }
 
     static Transform FindNamed(Transform root, string name)

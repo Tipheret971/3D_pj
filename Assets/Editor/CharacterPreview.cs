@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public static class CharacterPreview
 {
-    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab", "Assets/Prefabs/Boss_Archmage.prefab", "Assets/Prefabs/Boss_ArchmageRe.prefab", "Assets/Prefabs/Boss_Summoner.prefab" };
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab", "Assets/Prefabs/Boss_Archmage.prefab", "Assets/Prefabs/Boss_ArchmageRe.prefab", "Assets/Prefabs/Boss_Summoner.prefab", "Assets/Prefabs/Boss_Ghost.prefab" };
 
     public static void BuildAndRender()
     {
@@ -207,6 +207,31 @@ public static class CharacterPreview
             Debug.Log($"[CharacterPreview] {prefab.name}: attack {(anim.attack != null ? anim.attack.length : 0f):0.00}s hit {anim.attackHitTime:0.00}s, run {(anim.move != null ? anim.move.length : 0f):0.00}s, back {(anim.moveBack != null ? anim.moveBack.length : 0f):0.00}s, left {(anim.moveLeft != null ? anim.moveLeft.length : 0f):0.00}s, right {(anim.moveRight != null ? anim.moveRight.length : 0f):0.00}s, death {(anim.death != null ? anim.death.length : 0f):0.00}s, hitL {(anim.hitLight != null ? anim.hitLight.length : 0f):0.00}s, hitS {(anim.hitStrong != null ? anim.hitStrong.length : 0f):0.00}s");
             Object.DestroyImmediate(go);
         }
+        // 소품 외형: 앞(+Z 쪽에서)·옆(+X 쪽에서)·위에서 본 모습. 유령 손은 손가락이 +Z, 손바닥이 아래여야 한다
+        foreach (string path in PropPrefabs)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) continue;
+            var go = Object.Instantiate(prefab);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            (string label, Vector3 dir)[] views = { ("front", Vector3.forward), ("side", Vector3.right), ("top", Vector3.up + Vector3.forward * 0.01f), ("persp", new Vector3(0.7f, 0.6f, 0.7f)) };
+            foreach (var view in views)
+            {
+                cam.transform.position = view.dir.normalized * 3f;
+                cam.transform.LookAt(Vector3.zero);
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(outDir, $"{prefab.name}_{view.label}.png"), tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+            }
+            Object.DestroyImmediate(go);
+        }
         Debug.Log("[CharacterPreview] 저장: " + outDir);
     }
+
+    static readonly string[] PropPrefabs = { "Assets/Prefabs/Prop_GhostHand.prefab" };
 }

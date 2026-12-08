@@ -26,6 +26,13 @@ namespace TowerClimb
 
         public void StopWarn() => CancelTelegraph();
 
+        /// <summary>분신 돌진 동작을 켜고 끈다 (3D 모델이 있을 때만 보인다, 05 12.6)</summary>
+        public void DashAnim(bool on)
+        {
+            if (on) ChargeAnimStart();
+            else ChargeAnimEnd();
+        }
+
         protected override int ModifyIncomingDamage(in DamageInfo info, int amount)
         {
             if (owner != null) owner.OnPartHit(this, info, amount);
