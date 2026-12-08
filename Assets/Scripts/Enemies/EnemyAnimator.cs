@@ -258,10 +258,55 @@ namespace TowerClimb
         {
             if (dead || currentClip != charge) return;
             lockUntil = 0f;
-            if (!withRecoil || recoil == null) return;
+            if (withRecoil) PlayRecoil(seconds);
+        }
+
+        /// <summary>어지러움·휘청임(recoil) 동작을 seconds초 동안 보여 준다 (40층 쌍검 기사 회오리 직후 등).</summary>
+        public void PlayRecoil(float seconds)
+        {
+            if (dead || recoil == null) return;
             Play(recoil, false, Enemy.TimeScale, 0.06f);
             captureYaw = true;
             lockUntil = Time.time + Mathf.Min(seconds, recoil.length);
+        }
+
+        /// <summary>
+        /// 예고 없이 즉시 타격하거나 전환 중 고정 자세로 이어지는 패턴에서 공격 클립의 타격 시점부터 여운을 재생한다.
+        /// clipWindow > 0이면 hit~hit+clipWindow 구간을 seconds(적 시계 기준) 동안 늘려 재생한다(40층 페이즈 전환 검무).
+        /// </summary>
+        public void PlayStrikeFollowThrough(int index, float seconds, float clipWindow = -1f)
+        {
+            if (dead || index < 0) return;
+            AnimationClip clip = attack;
+            float hitTime = attackHitTime;
+            bool locksHips = attackLocksHips;
+            if (index > 0 && index <= extraAttacks.Length && extraAttacks[index - 1].clip != null)
+            {
+                var v = extraAttacks[index - 1];
+                clip = v.clip; hitTime = v.hitTime; locksHips = v.locksHips;
+            }
+            if (clip == null) return;
+            float hit = Mathf.Clamp(hitTime, 0f, Mathf.Max(0f, clip.length - 0.05f));
+            float avail = Mathf.Max(0.05f, clip.length - hit);
+            float ts = Mathf.Max(0.05f, Enemy.TimeScale);
+            float speed;
+            float lockSeconds;
+            if (clipWindow > 0f)
+            {
+                float span = Mathf.Min(avail, clipWindow);
+                speed = (span / Mathf.Max(0.05f, seconds)) * Enemy.TimeScale;
+                lockSeconds = seconds / ts;
+            }
+            else
+            {
+                speed = Enemy.TimeScale;
+                lockSeconds = Mathf.Min(avail, seconds) / ts;
+            }
+            activeAttack = clip;
+            activeAttackLocksHips = locksHips;
+            Play(clip, false, speed, 0.04f);
+            current.SetTime(hit);
+            lockUntil = Time.time + lockSeconds;
         }
 
         /// <summary>예고가 끊겼다(경직 등).</summary>

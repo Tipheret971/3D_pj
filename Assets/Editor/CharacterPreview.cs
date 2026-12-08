@@ -14,7 +14,13 @@ using UnityEngine;
 /// </summary>
 public static class CharacterPreview
 {
-    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab" };
+    static readonly string[] Prefabs = { "Assets/Prefabs/Enemy_Charger.prefab", "Assets/Prefabs/Enemy_Thrower.prefab", "Assets/Prefabs/Enemy_Bomber.prefab", "Assets/Prefabs/Enemy_ShieldBearer.prefab", "Assets/Prefabs/Elite_Berserker.prefab", "Assets/Prefabs/Elite_Mage.prefab", "Assets/Prefabs/Elite_Commander.prefab", "Assets/Prefabs/Boss_Golem.prefab", "Assets/Prefabs/Boss_GolemRe.prefab", "Assets/Prefabs/Boss_Knight.prefab", "Assets/Prefabs/Boss_KnightRe.prefab" };
+
+    public static void BuildAndRender()
+    {
+        PrototypeSceneBuilder.BuildAll();
+        RenderAll();
+    }
 
     [MenuItem("Tools/TowerClimb/Render Character Previews")]
     public static void RenderAll()
@@ -70,8 +76,9 @@ public static class CharacterPreview
                     clip.SampleAnimation(model, t);
                     if (ok) model.transform.localRotation = Quaternion.Euler(0f, -y, 0f);
                 }
+                float dist = Mathf.Max(4.5f, 3.8f * go.transform.localScale.y);
                 Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-                cam.transform.position = new Vector3(0f, 0.2f, 0f) + dir * 4.5f + Vector3.up * 0.4f;
+                cam.transform.position = new Vector3(0f, 0.2f, 0f) + dir * dist + Vector3.up * 0.4f;
                 cam.transform.LookAt(new Vector3(0f, 0f, 0f));
                 // 편집 모드에서 SampleAnimation으로 뼈만 옮기면 스키닝이 갱신되지 않을 때가 있어 렌더마다 다시 계산하게 한다
                 foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.forceMatrixRecalculationPerRender = true;
@@ -118,6 +125,37 @@ public static class CharacterPreview
                 Shot("charge_front", anim.charge, anim.charge.length * 0.25f, 30f);
             }
             if (anim.recoil != null) for (int i = 0; i < 3; i++) Shot($"recoil_{i}", anim.recoil, anim.recoil.length * (i + 1) / 4f, 90f);
+            // 기본·추가 공격 손 궤적도 함께 기록해 정확한 시작·타격 구간을 고를 수 있게 한다
+            {
+                Transform rh0 = null, lh0 = null;
+                foreach (Transform tr in model.GetComponentsInChildren<Transform>())
+                {
+                    if (tr.name == "RightHand") rh0 = tr;
+                    if (tr.name == "LeftHand") lh0 = tr;
+                }
+                void DumpHandTrack(string trackName, AnimationClip c)
+                {
+                    if (c == null) return;
+                    var sb0 = new System.Text.StringBuilder();
+                    for (float tt = 0f; tt <= c.length; tt += 0.1f)
+                    {
+                        model.transform.localRotation = Quaternion.identity;
+                        c.SampleAnimation(model, tt);
+                        float y0 = 0f;
+                        if (anim.hips != null)
+                        {
+                            y0 = EnemyAnimator.BodyYaw(model.transform, anim.hips, anim.idleHipsRelative, out bool ok0);
+                            if (ok0) model.transform.localRotation = Quaternion.Euler(0f, -y0, 0f);
+                        }
+                        Vector3 r = rh0 != null ? go.transform.InverseTransformPoint(rh0.position) : Vector3.zero;
+                        Vector3 l = lh0 != null ? go.transform.InverseTransformPoint(lh0.position) : Vector3.zero;
+                        sb0.Append($"{tt:0.0}: R({r.y:0.00},{r.z:0.00}) L({l.y:0.00},{l.z:0.00}) yaw={y0:0}").AppendLine();
+                    }
+                    File.WriteAllText(Path.Combine(outDir, $"{prefab.name}_{trackName}_hands.txt"), sb0.ToString());
+                }
+                DumpHandTrack("attack", anim.attack);
+                for (int k = 0; k < anim.extraAttacks.Length; k++) DumpHandTrack($"atk{k + 1}", anim.extraAttacks[k].clip);
+            }
             // 후보 동작: 프리팹과 같은 모델 폴더의 Candidates/*.fbx를 0.15초 간격으로(골반 방향 고정 적용)
             string modelDir = AssetDatabase.GetAssetPath(anim.idle);
             if (!string.IsNullOrEmpty(modelDir))

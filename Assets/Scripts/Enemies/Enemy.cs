@@ -71,6 +71,8 @@ namespace TowerClimb
         /// <summary>돌진 동작(EnemyAnimator.charge). 끝낼 때 recoil이면 충돌 경직 동작을 seconds초 보여 준다.</summary>
         protected void ChargeAnimStart() => Anim?.OnChargeStart();
         protected void ChargeAnimEnd(bool recoil = false, float seconds = 0f) => Anim?.OnChargeEnd(recoil, seconds);
+        protected void RecoilAnim(float seconds) => Anim?.PlayRecoil(seconds);
+        protected void StrikeFollowAnim(int index, float seconds, float clipWindow = -1f) => Anim?.PlayStrikeFollowThrough(index, seconds, clipWindow);
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         Vector3 spawnPos;
 

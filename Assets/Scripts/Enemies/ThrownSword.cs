@@ -15,23 +15,33 @@ namespace TowerClimb
         Enemy owner;
         Vector3 direction;
         float speed, remaining, hitRadius;
+        float landY = 0.5f;
         int damage;
         bool hitDone;
         PlayerHealth player;
         PlayerParry parry;
 
         public static ThrownSword Spawn(Enemy owner, Vector3 from, Vector3 direction, float distance, float speed,
-                                        int damage, float hitRadius, Material mat)
+                                        int damage, float hitRadius, Material mat, GameObject visualPrefab = null)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "ThrownSword";
-            Destroy(go.GetComponent<Collider>());
+            GameObject go;
+            if (visualPrefab != null)
+            {
+                go = Instantiate(visualPrefab);
+                go.name = "ThrownSword";
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "ThrownSword";
+                Destroy(go.GetComponent<Collider>());
+                go.transform.localScale = new Vector3(0.15f, 0.15f, 1.4f);
+                if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
+            }
             direction.y = 0f;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : owner.transform.forward;
             go.transform.position = from;
             go.transform.rotation = Quaternion.LookRotation(direction);
-            go.transform.localScale = new Vector3(0.15f, 0.15f, 1.4f);
-            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
 
             var s = go.AddComponent<ThrownSword>();
             s.owner = owner;
@@ -40,6 +50,7 @@ namespace TowerClimb
             s.speed = speed;
             s.damage = damage;
             s.hitRadius = hitRadius;
+            s.landY = visualPrefab != null ? 0.25f : 0.5f;
             s.player = FindAnyObjectByType<PlayerHealth>();
             if (s.player != null) s.parry = s.player.GetComponent<PlayerParry>();
             return s;
@@ -97,7 +108,7 @@ namespace TowerClimb
             Landed = true;
             // 바닥에 꽂힌 모양으로 비스듬히 세운다
             Vector3 p = transform.position;
-            p.y = 0.5f;
+            p.y = landY;
             transform.position = p;
             transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(60f, 0f, 0f);
         }

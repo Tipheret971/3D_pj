@@ -159,11 +159,14 @@ public static class PrototypeSceneBuilder
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
 
-        // 10층 보스 쌍검 기사 (04 3.3, 7.7): 크기 1.5배, 2페이즈는 HP 25%
+        // 10층 보스 쌍검 기사 (04 3.3, 7.7): 크기 1.5배, 2페이즈는 HP 25%. 3D 모델 = 경갑 + 찢어진 망토의 언데드 쌍검 기사(04 0.1)
         var knightMat = MakeMaterial("BossKnight", new Color(0.25f, 0.28f, 0.4f));
-        var knightPrefab = MakeEnemyPrefab<Knight>("Boss_Knight", knightMat, 800, 14, null, EnemyKind.Boss, 1.5f, "쌍검 기사");
+        var knightPrefab = MakeEnemyPrefab<Knight>("Boss_Knight", knightMat, 800, 14, null, EnemyKind.Boss, 1.5f, "쌍검 기사", model: "Knight",
+            // 정면 찌르기 = forward_sword_stab(6.0초) 중 오른손을 허리 뒤로 당기는 0.95초부터 정면으로 길게 찌르는 1.80초 구간
+            attackStart: 0.95f, attackSearchEnd: 1.95f, attackFollowThrough: 0.35f, attackHit: 1.80f, extraAttacks: KnightAttacks(false));
         knightPrefab.phase2Threshold = 0.25f;
         knightPrefab.swordMaterial = MakeMaterial("KnightSword", new Color(0.85f, 0.85f, 0.9f));
+        knightPrefab.swordVisualPrefab = MakeSwordVisualPrefab("Prop_KnightSword", "KnightSwordProp", 0.87f);
         knightPrefab.markerMaterial = MakeTransparentMaterial("KnightMarker", new Color(0.9f, 0.85f, 1f, 0.35f));
         knightPrefab.markerFillMaterial = MakeMaterial("KnightMarkerFill", new Color(0.25f, 0.1f, 0.45f));
         PrefabUtility.SavePrefabAsset(knightPrefab.gameObject);
@@ -221,9 +224,10 @@ public static class PrototypeSceneBuilder
         dragonPrefab.fireMaterial = MakeMaterial("DragonFireball", new Color(1f, 0.45f, 0.1f));
         PrefabUtility.SavePrefabAsset(dragonPrefab.gameObject);
 
-        // 40층 보스 쌍검 기사(re) (04 8.6, 7.15): 10층 기사와 같은 클래스에 강화 옵션. 2페이즈 HP 50%, 전환 4초 검무
+        // 40층 보스 쌍검 기사(re) (04 8.6, 7.15): 10층 기사와 같은 클래스에 강화 옵션. 2페이즈 HP 50%, 전환 4초 검무. 3D 모델 = 흑염 강화판(04 0.1)
         var knightRePrefab = MakeEnemyPrefab<Knight>("Boss_KnightRe", MakeMaterial("BossKnightRe", new Color(0.12f, 0.08f, 0.18f)),
-            1800, 28, null, EnemyKind.Boss, 1.5f, "흑염 쌍검 기사");
+            1800, 28, null, EnemyKind.Boss, 1.5f, "흑염 쌍검 기사", model: "KnightRe",
+            attackStart: 0.95f, attackSearchEnd: 1.95f, attackFollowThrough: 0.35f, attackHit: 1.80f, extraAttacks: KnightAttacks(true));
         knightRePrefab.phase2Threshold = 0.5f;
         knightRePrefab.transitionTime = 4f;
         knightRePrefab.phase2Multiplier = 1.3f;
@@ -234,6 +238,7 @@ public static class PrototypeSceneBuilder
         knightRePrefab.spinEnabled = true;
         knightRePrefab.swordDance = true;
         knightRePrefab.swordMaterial = MakeMaterial("KnightReSword", new Color(0.35f, 0.15f, 0.5f));
+        knightRePrefab.swordVisualPrefab = MakeSwordVisualPrefab("Prop_KnightReSword", "KnightReSwordProp", 0.87f);
         knightRePrefab.crossMaterial = MakeMaterial("KnightCross", new Color(0.3f, 0.05f, 0.45f));
         knightRePrefab.markerMaterial = knightPrefab.markerMaterial;
         knightRePrefab.markerFillMaterial = knightPrefab.markerFillMaterial;
@@ -353,6 +358,13 @@ public static class PrototypeSceneBuilder
             var ga = go.GetComponentInChildren<EnemyAnimator>();
             if (ga != null) ga.moveClipSpeed = 2.5f * scale / 2.2f;
         }
+        // 쌍검 기사: 양손 손가락 뼈(HandLoRA_Bip01_R/L_Finger*) 기준으로 손바닥 안에 단검(기존 절반 크기 0.58 m)을 역수로 쥐게 한다
+        if (enemy is Knight && model != null)
+        {
+            string swordProp = model == "KnightRe" ? "KnightReSwordProp" : "KnightSwordProp";
+            AttachHandProp(go, swordProp, "RightHand", 0.58f, 0.13f, new Vector3(0.1f, -0.1f, -0.98f), "RightSword", useFingerGrip: true, reverseGrip: true);
+            AttachHandProp(go, swordProp, "LeftHand", 0.58f, 0.13f, new Vector3(-0.1f, -0.1f, -0.98f), "LeftSword", useFingerGrip: true, reverseGrip: true);
+        }
 
         string path = "Assets/Prefabs/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -373,9 +385,31 @@ public static class PrototypeSceneBuilder
     /// <summary>추가 공격 동작: {model}_{file}.fbx의 start부터 재생하고 searchEnd까지에서 손이 가장 빠른 순간을 타격으로 본다 (05 12.6)</summary>
     struct AttackSpec
     {
-        public string file; public float start, searchEnd, followThrough; public bool locksHips;
-        public AttackSpec(string file, float start, float searchEnd, float followThrough, bool locksHips = true)
-        { this.file = file; this.start = start; this.searchEnd = searchEnd; this.followThrough = followThrough; this.locksHips = locksHips; }
+        public string file; public float start, searchEnd, followThrough, hit; public bool locksHips;
+        public AttackSpec(string file, float start, float searchEnd, float followThrough, bool locksHips = true, float hit = -1f)
+        { this.file = file; this.start = start; this.searchEnd = searchEnd; this.followThrough = followThrough; this.locksHips = locksHips; this.hit = hit; }
+    }
+
+    /// <summary>쌍검 기사 추가 공격 동작(05 12.6). Attack2 = X자 베기/검기, Attack3 = 칼 던지기, Attack4 = 돌진 준비, Attack5 = 뒤 내려치기, (re만) Attack6 = 쌍검 회오리</summary>
+    static AttackSpec[] KnightAttacks(bool re)
+    {
+        var list = new System.Collections.Generic.List<AttackSpec>
+        {
+            // X자 베기·흑염 검기 = dual_sword_attack07(7.7초) 중 양손 쌍검을 머리 위로 교차해 들었다가(3.5~3.6초) 동시에 X자로 베어 내리는 3.20~4.00초
+            new AttackSpec("Attack2", 3.20f, 4.15f, 0.35f, hit: 4.00f),
+            // 칼 던지기 = forward_throw(12.4초) 중 오른팔을 뒤로 크게 젖혔다가 앞으로 뿌리는 0.80~1.50초
+            new AttackSpec("Attack3", 0.80f, 1.65f, 0.35f, hit: 1.50f),
+            // 돌진 준비 = fast_sword_dodge04(13.5초) 중 몸을 낮춰 도약 자세로 웅크리는 3.85~4.35초
+            new AttackSpec("Attack4", 3.85f, 4.45f, 0.05f, hit: 4.35f),
+            // 순간이동 뒤 내려치기 = forward_sword_stab(6.0초) 후반부 양손 검을 나란히 머리 위로 높이 들었다가(3.1초) 정면으로 찍어 내리는 2.60~3.50초
+            new AttackSpec("Attack5", 2.60f, 3.65f, 0.40f, hit: 3.50f),
+        };
+        if (re)
+        {
+            // 쌍검 회오리 = spin_dual_attack04(7.1초) 중 양팔을 좌우 수평으로 크게 벌려 회전 베기를 하는 0.40~1.30초 (회전 유지를 위해 골반 고정 끔)
+            list.Add(new AttackSpec("Attack6", 0.40f, 1.45f, 3.0f, locksHips: false, hit: 1.30f));
+        }
+        return list.ToArray();
     }
 
     /// <summary>골렘 추가 공격 동작(05 12.6). Attack2 = 돌 던지기, Attack3 = 내려찍기, (re만) Attack4 = 사슬, Attack5 = 균열</summary>
@@ -482,7 +516,7 @@ public static class PrototypeSceneBuilder
                 {
                     v.startTime = Mathf.Clamp(spec.start, 0f, clip.length);
                     float end = spec.searchEnd > spec.start ? Mathf.Min(spec.searchEnd, clip.length) : clip.length * 0.85f;
-                    v.hitTime = FindStrikeTime(inst, clip, v.startTime, end);
+                    v.hitTime = spec.hit > 0f ? Mathf.Min(spec.hit, clip.length) : FindStrikeTime(inst, clip, v.startTime, end);
                     Debug.Log($"[PrototypeSceneBuilder] 추가 공격: {model}_{spec.file} 구간 {v.startTime:0.00}~{v.hitTime:0.00}s / {clip.length:0.00}s");
                 }
                 list.Add(v);
@@ -642,7 +676,7 @@ public static class PrototypeSceneBuilder
         anim.hoverPeriod = period;
     }
 
-    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal)
+    static void AttachHandProp(GameObject go, string prop, string boneName, float length, float gripFromBottom, Vector3 headDirLocal, string childName = null, bool useFingerGrip = false, bool reverseGrip = false)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
         var anim = go.GetComponentInChildren<EnemyAnimator>();
@@ -653,7 +687,7 @@ public static class PrototypeSceneBuilder
 
         var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
         PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-        inst.name = prop;
+        inst.name = string.IsNullOrEmpty(childName) ? prop : childName;
         Object.DestroyImmediate(inst.GetComponent<Animator>());
         Quaternion importRot = inst.transform.localRotation;   // FBX 루트의 축 보정 회전은 그대로 둔다
         inst.transform.SetParent(go.transform, false);
@@ -682,24 +716,39 @@ public static class PrototypeSceneBuilder
         Vector3 bottom = inst.transform.InverseTransformPoint(new Vector3(axisPoint.x, b.min.y, axisPoint.z));
         Vector3 top = inst.transform.InverseTransformPoint(new Vector3(axisPoint.x, b.max.y, axisPoint.z));
         Vector3 grip = Vector3.Lerp(bottom, top, gripFromBottom);
-        // 날이 튀어나온 쪽(자루 → 경계 상자 중심, 수평)
+        // 날이 튀어나온 쪽(자루 → 경계 상자 중심, 수평). 직검처럼 좌우 대칭인 무기는 코등이·날 폭이 더 넓은 수평 축을 날 평면으로 쓴다
         Vector3 bladeSrc = b.center - axisPoint; bladeSrc.y = 0f;
-        if (bladeSrc.sqrMagnitude < 1e-6f) bladeSrc = Vector3.right;
+        float horizMax = Mathf.Max(b.size.x, b.size.z);
+        if (bladeSrc.magnitude < horizMax * 0.2f) bladeSrc = b.size.x >= b.size.z ? Vector3.right : Vector3.forward;
 
-        // 쥐는 방향: 손가락 뼈(Biped: Finger0 = 엄지, Finger2 = 가운뎃손가락)가 있으면 자루는 엄지 쪽, 날은 주먹 앞(손가락이 뻗은 쪽)을 향한다(아직 실제로 쓰인 적 없음).
-        // 손가락 뼈를 못 찾으면 대기 자세에서 자루는 headDirLocal(적 기준), 날은 적의 뒤쪽을 향하게 쥔다.
-        // 광전사는 손가락 뼈를 찾지 못해 이쪽을 쓴다. 날을 앞쪽으로 두었더니 모든 동작에서 도끼를 반대로 들어서 뒤쪽으로 바꿨다(플레이테스트).
-        Transform thumb = FindNamed(anim.transform, "Bip01_R_Finger02") ?? FindNamed(anim.transform, "Bip01_R_Finger0");
-        Transform middle = FindNamed(anim.transform, "Bip01_R_Finger2");
+        // 쥐는 방향: 손가락 뼈(VARCO humanoid-fingers: HandLoRA_Bip01_R/L_Finger0 = 엄지, Finger2 = 가운뎃손가락)가 있고 useFingerGrip이면
+        // 손바닥 가운데(손목~가운뎃손가락 마디 70%)에 자루를 두고, 엄지 쪽에서 손가락 방향으로 약 25° 기울인 자연스러운 검 파지 각도로 쥔다.
+        // 광전사는 기존 플레이테스트 방향(대체 경로)을 유지하기 위해 useFingerGrip = false를 쓴다.
+        string sideTag = boneName.Contains("Left") ? "Bip01_L_" : "Bip01_R_";
+        Transform thumb = useFingerGrip ? (FindBoneEndingWith(anim.transform, sideTag + "Finger02") ?? FindBoneEndingWith(anim.transform, sideTag + "Finger0")) : null;
+        Transform middle = useFingerGrip ? FindBoneEndingWith(anim.transform, sideTag + "Finger2") : null;
         Vector3 handlePivot = bone.position;
         Vector3 headDir, bladeDir;
-        if (boneName == "RightHand" && thumb != null && middle != null)
+        if (useFingerGrip && thumb != null && middle != null)
         {
             Vector3 finger = (middle.position - bone.position).normalized;
             Vector3 t = thumb.position - bone.position;
-            headDir = (t - Vector3.Dot(t, finger) * finger).normalized;
+            Vector3 thumbOrtho = (t - Vector3.Dot(t, finger) * finger).normalized;
+            // 열린 손 메시의 엄지(Finger02)는 손바닥 안쪽으로 약 27° 오므라져 있어 손등 방향(outward)으로 보정한다.
+            Vector3 outward = (boneName.Contains("Left") ? Vector3.Cross(finger, thumbOrtho) : Vector3.Cross(thumbOrtho, finger)).normalized;
+            if (reverseGrip)
+            {
+                // 역수 파지: 칼날이 새끼손가락 쪽(-thumbOrtho)으로 뻗고 폼멜이 엄지 쪽으로 나오며, 몸·전완 갑옷에 닿지 않게 바깥쪽(+outward)과 손가락 쪽으로 약간 연다
+                Vector3 pinkyDir = Vector3.ProjectOnPlane(-thumbOrtho - outward * 0.30f, finger).normalized;
+                headDir = Vector3.Slerp(pinkyDir, finger, 0.08f).normalized;
+            }
+            else
+            {
+                Vector3 palmThumb = (thumbOrtho + outward * 0.65f).normalized;
+                headDir = Vector3.Slerp(palmThumb, finger, 0.25f).normalized;
+            }
             bladeDir = finger;
-            handlePivot = Vector3.Lerp(bone.position, middle.position, 0.6f);   // 주먹 가운데
+            handlePivot = Vector3.Lerp(bone.position, middle.position, 0.7f);   // 손바닥 안쪽 주먹 중심
         }
         else
         {
@@ -720,6 +769,46 @@ public static class PrototypeSceneBuilder
                 r.sharedMaterials = ms;
             }
         Debug.Log($"[PrototypeSceneBuilder] 무기 연결: {prop} → {boneName}, 배율 {k:0.###}, 원본 크기 {b.size / k}");
+    }
+
+    /// <summary>
+    /// 던지는 칼(ThrownSword·UpSword)용 3D 외형 프리팹을 만든다. 세로(+Y 칼끝)로 선 검 FBX를 +Z(진행 방향)로 눕히고 길이를 worldLength(m)에 맞춘다.
+    /// 파일이 없으면 null을 돌려줘 기존 막대 상자 대체 외형을 쓴다.
+    /// </summary>
+    static GameObject MakeSwordVisualPrefab(string prefabName, string prop, float worldLength)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        if (source == null) return null;
+
+        var root = new GameObject(prefabName);
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = "Mesh";
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        Quaternion importRot = inst.transform.localRotation;
+        inst.transform.SetParent(root.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = Quaternion.Euler(90f, 0f, 0f) * importRot;   // +Y(칼끝) → +Z(앞)
+        inst.transform.localScale = Vector3.one;
+        Bounds b = RendererBounds(inst);
+        float k = b.size.z > 0.01f ? worldLength / b.size.z : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        inst.transform.position -= b.center;
+
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+            }
+
+        string path = "Assets/Prefabs/" + prefabName + ".prefab";
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+        Object.DestroyImmediate(root);
+        return prefab;
     }
 
     /// <summary>{model}_BaseColor.png(필수)와 {model}_Normal.png로 URP Lit 재질을 만든다. Materials/Char_{model}.mat</summary>
@@ -745,6 +834,13 @@ public static class PrototypeSceneBuilder
     {
         foreach (Transform t in root.GetComponentsInChildren<Transform>())
             if (t.name == name) return t;
+        return null;
+    }
+
+    static Transform FindBoneEndingWith(Transform root, string suffix)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>())
+            if (t.name.EndsWith(suffix)) return t;
         return null;
     }
 
