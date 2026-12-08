@@ -142,6 +142,7 @@ namespace TowerClimb
                             // 좌우 2연타: 두 번째는 0.4초 뒤. 그동안 플레이어 쪽으로 다시 돌아선다
                             FaceTarget(Player.position);
                             state = State.PunchSecond;
+                            SelectAttackAnim(0);   // 3D 모델: 둘째 펀치도 같은 펀치 동작(05 12.6)
                             BeginTelegraph(punchSecondDelay, NormalTelegraph);
                         }
                         else EnterRecover(punchRecover);
@@ -225,6 +226,7 @@ namespace TowerClimb
             if (Now >= slamReadyAt)
             {
                 state = State.SlamWindup;
+                SelectAttackAnim(2);   // 3D 모델: 내려찍기 = 두 주먹으로 땅을 치는 동작
                 BeginTelegraph(slamTelegraph, UnparryableTelegraph, instant: true);
                 ShowIndicator();
                 return;
@@ -235,6 +237,7 @@ namespace TowerClimb
             {
                 riftReadyAt = Now + riftCooldown;
                 state = State.RiftWindup;
+                SelectAttackAnim(4);   // 3D 모델: 균열 = 땅에 흑마법을 거는 동작(30층 모델만, 없으면 기본 펀치)
                 BeginTelegraph(riftTelegraph, UnparryableTelegraph, instant: true);
                 return;
             }
@@ -242,6 +245,7 @@ namespace TowerClimb
             {
                 chainReadyAt = Now + chainCooldown;
                 state = State.ChainWindup;
+                SelectAttackAnim(3);   // 3D 모델: 사슬 = 끌어당기는 동작(30층 모델만)
                 BeginTelegraph(chainTelegraph, ChainTelegraph);
                 return;
             }
@@ -251,11 +255,13 @@ namespace TowerClimb
             if (punch)
             {
                 state = State.PunchWindup;
+                SelectAttackAnim(0);   // 3D 모델: 펀치
                 BeginTelegraph(punchTelegraph, NormalTelegraph);   // 예고가 시작되면 방향 고정
             }
             else
             {
                 state = State.ThrowWindup;
+                SelectAttackAnim(1);   // 3D 모델: 돌 던지기
                 BeginTelegraph(throwTelegraph, NormalTelegraph);
             }
         }
@@ -393,6 +399,7 @@ namespace TowerClimb
                 pc.Root(chainRootTime);
             }
             state = State.PunchWindup;
+            SelectAttackAnim(0);
             BeginTelegraph(chainPunchTelegraph, NormalTelegraph);
         }
 
@@ -446,9 +453,10 @@ namespace TowerClimb
         void ShowIndicator()
         {
             HideIndicator();
+            // 3D 모델이 있으면 몸 재질이 텍스처라 원판이 무늬로 보인다 → 돌 재질(단색)을 쓴다
             Renderer body = GetComponentInChildren<Renderer>();
             slamIndicatorRenderer = AoeZone.MakeDisc(null, "GolemSlam", 0f, slamRadius * 2f,
-                body != null ? body.sharedMaterial : null, new Color(0.85f, 0.1f, 0.1f));
+                rockMaterial != null ? rockMaterial : body != null ? body.sharedMaterial : null, new Color(0.85f, 0.1f, 0.1f));
             slamIndicatorRenderer.transform.position = Feet + Vector3.up * 0.02f;
             slamIndicator = slamIndicatorRenderer.gameObject;
         }

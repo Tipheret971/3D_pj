@@ -148,9 +148,13 @@ public static class PrototypeSceneBuilder
         var commanderPrefab = MakeEnemyPrefab<Commander>("Elite_Commander",
             // 지휘관 = 등불을 든 해골 사제(04 0.1). 공격하지 않으므로 공격 동작 없음. 걷기·뒷걸음·게걸음으로 거리를 유지한다 (05 12.6)
             MakeMaterial("EliteCommander", new Color(0.75f, 0.65f, 0.3f)), 120, 0, null, EnemyKind.Elite, 1.3f, "지휘관", model: "Commander");
-        // 5층 보스 문지기 골렘 (04 3.3, 7.5): 크기 2.2배
+        // 5층 보스 문지기 골렘 (04 3.3, 7.5): 크기 2.2배. 3D 모델 = 보라 균열이 빛나는 거친 바위 골렘(04 0.1).
+        // 공격 동작: 펀치 = boxing_punch(기본), 돌 던지기 = throw_baseball(Attack2), 내려찍기 = gorilla_pound_attack(Attack3).
+        // Golem이 SelectAttackAnim으로 고른다 (05 12.6)
         var golemMat = MakeMaterial("BossGolem", new Color(0.45f, 0.42f, 0.38f));
-        var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘");
+        var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 2.2f, "문지기 골렘", model: "Golem",
+            // 펀치 = boxing_punch(3.7초)의 둘째(오른손) 큰 주먹만 쓴다(첫 잽 1.0초를 건너뛴다)
+            attackStart: 1.3f, attackSearchEnd: 2.4f, attackFollowThrough: 0.4f, extraAttacks: GolemAttacks(false));
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
 
@@ -191,8 +195,11 @@ public static class PrototypeSceneBuilder
         PrefabUtility.SavePrefabAsset(archmagePrefab.gameObject);
 
         // 30층 보스 골렘(re) (04 8.4, 7.13): 5층 골렘과 같은 클래스에 흑마법 강화 옵션을 켠다. 크기 2.4배, 2페이즈 HP 50%
+        // 3D 모델 = 흑마법 강화판(검은 바위·보라 결정, 04 0.1). 동작은 5층과 같고 사슬 = magic_pull(Attack4), 균열 = magic_ground_slam(Attack5)을 더한다
         var golemReMat = MakeMaterial("BossGolemRe", new Color(0.25f, 0.2f, 0.3f));
-        var golemRePrefab = MakeEnemyPrefab<Golem>("Boss_GolemRe", golemReMat, 1400, 22, null, EnemyKind.Boss, 2.4f, "흑마법 골렘");
+        var golemRePrefab = MakeEnemyPrefab<Golem>("Boss_GolemRe", golemReMat, 1400, 22, null, EnemyKind.Boss, 2.4f, "흑마법 골렘", model: "GolemRe",
+            // 펀치 = boxing_punch(3.7초)의 둘째(오른손) 큰 주먹만 쓴다(첫 잽 1.0초를 건너뛴다)
+            attackStart: 1.3f, attackSearchEnd: 2.4f, attackFollowThrough: 0.4f, extraAttacks: GolemAttacks(true));
         golemRePrefab.phase2Threshold = 0.5f;
         golemRePrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         golemRePrefab.darkMaterial = MakeMaterial("GolemDark", new Color(0.35f, 0.1f, 0.5f));
@@ -338,6 +345,13 @@ public static class PrototypeSceneBuilder
             if (ca != null) ca.moveClipSpeed = 1.5f;
         }
 
+        // 골렘: 무거운 걷기(gorilla_heavy_walk) 동작이라 원래 속도의 기준을 2.5 m/s(골렘 이동 속도)로
+        if (enemy is Golem && model != null)
+        {
+            var ga = go.GetComponentInChildren<EnemyAnimator>();
+            if (ga != null) ga.moveClipSpeed = 2.5f;
+        }
+
         string path = "Assets/Prefabs/" + name + ".prefab";
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         Object.DestroyImmediate(go);
@@ -360,6 +374,26 @@ public static class PrototypeSceneBuilder
         public string file; public float start, searchEnd, followThrough; public bool locksHips;
         public AttackSpec(string file, float start, float searchEnd, float followThrough, bool locksHips = true)
         { this.file = file; this.start = start; this.searchEnd = searchEnd; this.followThrough = followThrough; this.locksHips = locksHips; }
+    }
+
+    /// <summary>골렘 추가 공격 동작(05 12.6). Attack2 = 돌 던지기, Attack3 = 내려찍기, (re만) Attack4 = 사슬, Attack5 = 균열</summary>
+    static AttackSpec[] GolemAttacks(bool re)
+    {
+        var list = new System.Collections.Generic.List<AttackSpec>
+        {
+            // 돌 던지기 = throw_baseball(3.4초): 0.5초부터 팔을 젖혀 2.2초 무렵 던진다
+            new AttackSpec("Attack2", 0.5f, 2.5f, 0.4f),
+            // 내려찍기 = gorilla_pound_attack(6.4초): 두 팔을 드는 1.5초부터, 두 주먹이 땅에 닿는 2.6초 무렵. 두 번째 내려치기(4초) 전에 끊는다
+            new AttackSpec("Attack3", 1.5f, 2.9f, 0.5f),
+        };
+        if (re)
+        {
+            // 사슬 = magic_pull(7.4초): 팔을 뻗는 1.1초에 사슬을 쏘고, 끌어당기는 자세를 1초 이어 간다
+            list.Add(new AttackSpec("Attack4", 0.25f, 1.3f, 1.0f));
+            // 균열 = magic_ground_slam(7.6초): 팔을 드는 2초부터 땅을 치는 4.4초 무렵
+            list.Add(new AttackSpec("Attack5", 2.0f, 4.8f, 0.5f));
+        }
+        return list.ToArray();
     }
 
     static void AttachCharacterModel(GameObject go, string model, float attackStart, float attackSearchEnd, float attackFollowThrough, bool attackLocksHips,
