@@ -233,6 +233,38 @@ public static class CharacterPreview
             }
             Object.DestroyImmediate(go);
         }
+        // 45층 라이프코어: 뼈대 없는 결정 + 붉은 정육면체. 시각을 바꿔 가며 회전·흔들림·밝기를 비교한다
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Boss_LifeCore.prefab");
+            if (prefab != null)
+            {
+                var go = Object.Instantiate(prefab);
+                go.transform.SetPositionAndRotation(new Vector3(0f, 2f, 0f), Quaternion.identity);
+                var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                floor.transform.localScale = Vector3.one * 2f;
+                float[] times = { 0f, 1.4f, 2.6f, 4.1f };
+                var vis = go.GetComponentInChildren<LifeCoreVisual>();
+                Random.InitState(7);
+                if (vis != null) vis.ResetMotion();
+                float now = 0f;
+                for (int i = 0; i < times.Length; i++)
+                {
+                    while (vis != null && now < times[i] - 1e-4f) { vis.Tick(0.05f); now += 0.05f; }
+                    cam.transform.position = new Vector3(6f, 4.5f, 8f);
+                    cam.transform.LookAt(new Vector3(0f, 1.8f, 0f));
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(outDir, $"Boss_LifeCore_t{i}.png"), tex.EncodeToPNG());
+                    Object.DestroyImmediate(tex);
+                }
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(go);
+            }
+        }
         Debug.Log("[CharacterPreview] 저장: " + outDir);
     }
 

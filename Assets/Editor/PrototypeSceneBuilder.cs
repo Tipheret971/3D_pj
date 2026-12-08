@@ -391,6 +391,9 @@ public static class PrototypeSceneBuilder
             if (ca != null) ca.moveClipSpeed = 1.5f;
         }
 
+        // 라이프코어: 꼭짓점을 세운 거친 보라 광물 정육면체 + 붉은 반투명 정육면체 하나, 접근 제한 벽(사용자 결정, 04 0.1·7.16)
+        if (enemy is LifeCore) AttachLifeCoreModel(go);
+
         // 골렘: 무거운 걷기(gorilla_heavy_walk). 걸음 폭이 몸 크기에 비례하므로 원래 속도의 기준도 배율에 비례(2.2배일 때 2.5 m/s)
         if (enemy is Golem && model != null)
         {
@@ -896,6 +899,134 @@ public static class PrototypeSceneBuilder
     /// 날아가는 소품(칼·돌·사슬)용 3D 외형 프리팹. layDown이면 세로(+Y)로 선 FBX를 +Z(진행 방향)로 눕히고 Z 길이를 worldSize에 맞춘다.
     /// 아니면 그대로 두고 가장 긴 변을 worldSize에 맞춘다(돌). 가운데를 원점에 둔다. 파일이 없으면 null(기존 대체 외형).
     /// </summary>
+    /// <summary>
+    /// 45층 라이프코어 외형(04 0.1, 05 12.6, 사용자 결정 2026-12-09): 캡슐 대신 거친 보라 광물 정육면체 결정(LifeCoreCrystal, 뼈대 없는 소품 모델)을
+    /// 꼭짓점이 위·아래를 향하게 세우고, 같은 자리에 붉은 반투명 정육면체 하나를 겹친다. 움직임은 LifeCoreVisual(세로축 회전·위아래 흔들림, 붉은 정육면체 1초마다 축 회전).
+    /// 결정 한 변은 로컬 1.2(크기 2배라 2.4 m), 가운데가 캡슐 가운데보다 0.3(0.6 m) 높아 아래 꼭짓점이 바닥에서 약 0.5 m 뜬다.
+    /// 접근 제한: 몸에 부딪치지 못하게 보이지 않는 원기둥 벽(KeepOut, 반지름 1.2 = 2.4 m, 높이 20 m)을 둔다. 플레이어 검(사거리 2.5 m)은 벽 표면까지 재서 닿는다.
+    /// 모델 파일이 없어도 접근 제한은 둔다.
+    /// </summary>
+    static void AttachLifeCoreModel(GameObject go)
+    {
+        // 접근 제한 벽: 보스 자식 콜라이더라 플레이어 공격(OverlapSphere → 부모의 IDamageable)과 검기 통과 규칙은 몸과 같다
+        var keep = new GameObject("KeepOut");
+        keep.transform.SetParent(go.transform, false);
+        var keepCol = keep.AddComponent<CapsuleCollider>();
+        keepCol.radius = 1.2f;
+        keepCol.height = 10f;
+        keepCol.direction = 1;
+
+        const string prop = "LifeCoreCrystal";
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        if (source == null) { Debug.LogWarning("[PrototypeSceneBuilder] 라이프코어 모델 없음 — 캡슐 유지"); return; }
+        Object.DestroyImmediate(go.GetComponent<MeshRenderer>());
+        Object.DestroyImmediate(go.GetComponent<MeshFilter>());
+        var nose = go.transform.Find("Nose");
+        if (nose != null) Object.DestroyImmediate(nose.gameObject);
+        var cc = go.GetComponent<CharacterController>();
+        if (cc != null) cc.radius = 0.75f;
+
+        const float edge = 1.2f;
+        var root = new GameObject("Model").transform;
+        root.SetParent(go.transform, false);
+        var pivot = new GameObject("Pivot").transform;
+        pivot.SetParent(root, false);
+        pivot.localPosition = new Vector3(0f, 0.3f, 0f);
+        // 꼭짓점이 위·아래로: 정육면체 대각선 (1, 1, 1)을 세로(0, 1, 0)로 돌린다
+        var tilt = new GameObject("Tilt").transform;
+        tilt.SetParent(pivot, false);
+        tilt.localRotation = Quaternion.FromToRotation(new Vector3(1f, 1f, 1f).normalized, Vector3.up);
+
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = "Crystal";
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        Quaternion importRot = inst.transform.localRotation;
+        inst.transform.SetParent(tilt, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = importRot;
+        inst.transform.localScale = Vector3.one;
+        // 크기·가운데는 tilt 기준 로컬 좌표로 잰다(세운 뒤 월드 경계 상자는 대각선이라 크다).
+        // 튀어나온 결정 조각은 빼고 몸통으로 재려고, 축마다 가운데에서 정점까지 거리의 90% 지점을 몸통 반 변으로 본다
+        Bounds full = MeshLocalBounds(inst, tilt);
+        float measured = MeshBodyEdge(inst, tilt, full.center, 0.9f);
+        float s = go.transform.lossyScale.y;
+        inst.transform.localScale = Vector3.one * (measured > 0.01f ? edge / measured : 1f);
+        inst.transform.localPosition -= MeshLocalBounds(inst, tilt).center;
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+        {
+            mat.SetFloat("_Smoothness", 0.15f);   // 거친 광물
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+            }
+        }
+
+        // 결정 안쪽의 보라 빛
+        var lightGo = new GameObject("CoreLight");
+        lightGo.transform.SetParent(pivot, false);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = new Color(0.75f, 0.3f, 1f);
+        light.range = 6f;
+        light.intensity = 2f;
+        light.shadows = LightShadows.None;
+
+        // 붉은 반투명 정육면체 하나: 결정과 같은 축으로 겹치고, LifeCoreVisual이 1초마다 축 하나로 돌린다
+        var red = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        red.name = "RedCube";
+        Object.DestroyImmediate(red.GetComponent<Collider>());
+        red.transform.SetParent(tilt, false);
+        red.transform.localScale = Vector3.one * edge * 1.1f;
+        var rr = red.GetComponent<Renderer>();
+        rr.sharedMaterial = MakeTransparentMaterial("LifeCoreAfterimage", new Color(1f, 0.12f, 0.1f, 0.2f));
+        rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        var vis = root.gameObject.AddComponent<LifeCoreVisual>();
+        vis.pivot = pivot;
+        vis.redCube = red.transform;
+        Bounds placed = MeshLocalBounds(inst, go.transform);
+        Debug.Log($"[PrototypeSceneBuilder] 라이프코어 모델 연결: 몸통 {measured:0.##} → 한 변 {edge * s:0.##} m, 조각 포함 높이 {(placed.min.y + 1f) * s:0.##}~{(placed.max.y + 1f) * s:0.##} m, 가로 반폭 {Mathf.Max(placed.extents.x, placed.extents.z) * s:0.##} m");
+    }
+
+    /// <summary>frame 기준으로 center에서 축마다 정점까지 거리의 quantile 지점 × 2 중 가장 큰 값(튀어나온 조각을 뺀 몸통 한 변)</summary>
+    static float MeshBodyEdge(GameObject inst, Transform frame, Vector3 center, float quantile)
+    {
+        var xs = new System.Collections.Generic.List<float>(); var ys = new System.Collections.Generic.List<float>(); var zs = new System.Collections.Generic.List<float>();
+        foreach (var mf in inst.GetComponentsInChildren<MeshFilter>())
+        {
+            if (mf.sharedMesh == null) continue;
+            foreach (var v in mf.sharedMesh.vertices)
+            {
+                Vector3 p = frame.InverseTransformPoint(mf.transform.TransformPoint(v)) - center;
+                xs.Add(Mathf.Abs(p.x)); ys.Add(Mathf.Abs(p.y)); zs.Add(Mathf.Abs(p.z));
+            }
+        }
+        if (xs.Count == 0) return 0f;
+        float Q(System.Collections.Generic.List<float> l) { l.Sort(); return l[Mathf.Clamp(Mathf.RoundToInt(quantile * (l.Count - 1)), 0, l.Count - 1)]; }
+        return 2f * Mathf.Max(Q(xs), Q(ys), Q(zs));
+    }
+
+    /// <summary>소품 메시 정점들을 frame 기준 로컬 좌표로 옮겨 잰 경계 상자</summary>
+    static Bounds MeshLocalBounds(GameObject inst, Transform frame)
+    {
+        bool any = false;
+        var b = new Bounds();
+        foreach (var mf in inst.GetComponentsInChildren<MeshFilter>())
+        {
+            if (mf.sharedMesh == null) continue;
+            foreach (var v in mf.sharedMesh.vertices)
+            {
+                Vector3 p = frame.InverseTransformPoint(mf.transform.TransformPoint(v));
+                if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p);
+            }
+        }
+        return b;
+    }
+
     static GameObject MakePropVisualPrefab(string prefabName, string prop, float worldSize, bool layDown, Quaternion? extraRotation = null)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");

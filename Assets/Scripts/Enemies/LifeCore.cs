@@ -72,6 +72,7 @@ namespace TowerClimb
         GameObject[] rings, sectors, pillars, falls;
         GameObject[,] cells;
         Renderer barrier, blastDisc;
+        Collider keepOut;   // 접근 제한 벽(씬 빌더가 만든 KeepOut, 05 12.6)
         readonly bool[] picked = new bool[30];
         float pillarYaw;
 
@@ -90,6 +91,13 @@ namespace TowerClimb
         {
             base.Start();
             TeleportTo(new Vector3(0f, transform.localScale.y, 0f));   // 맵 중앙에 고정
+            var k = transform.Find("KeepOut");
+            if (k != null)
+            {
+                keepOut = k.GetComponent<Collider>();
+                var own = GetComponent<CharacterController>();
+                if (keepOut != null && own != null) Physics.IgnoreCollision(own, keepOut);
+            }
             BuildFx();
             patternAt = Now + firstDelay;
         }
@@ -100,6 +108,7 @@ namespace TowerClimb
             bool g = IsGroggy;
             if (g && !wasGroggy) groggyCount++;
             wasGroggy = g;
+            if (keepOut != null) keepOut.enabled = !IsDead;   // 쓰러지면 벽도 없앤다
             base.Update();
         }
 
@@ -472,6 +481,12 @@ namespace TowerClimb
             Destroy(b.GetComponent<Collider>());
             b.transform.SetParent(transform, false);
             b.transform.localScale = new Vector3(1.6f, 2.4f, 1.6f);   // 캡슐(지름 1 × 높이 2)을 감싼다. 크기 배율이 곱해진다
+            if (transform.Find("Model") != null)
+            {
+                // 3D 모델: 세운 붉은 정육면체(한 변 1.32, 반대각선 1.14)가 가운데보다 0.3 높고 ±0.08 흔들려 그만큼 올려서 감싼다
+                b.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+                b.transform.localScale = Vector3.one * 2.5f;
+            }
             barrier = b.GetComponent<Renderer>();
             if (effectMaterial != null) barrier.sharedMaterial = effectMaterial;
             SetColor(b, BarrierColor);
