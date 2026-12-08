@@ -601,6 +601,8 @@ MonoBehaviour:
   phase2RockSize: 1.5
   rockDamageMultiplier: 0.8
   rockMaterial: {fileID: 2100000, guid: cb8582fa1a8c13149b9d290afa22249f, type: 2}
+  rockVisualPrefab: {fileID: 5069676991466365777, guid: afbe1c90308c4a74a9b4fe47dc479479, type: 3}
+  rockSpinSpeed: 360
   slamRadius: 30
   slamTelegraph: 1.6
   slamCooldown: 14
@@ -628,6 +630,8 @@ MonoBehaviour:
   chainPullTime: 0.3
   chainRootTime: 1
   chainPunchTelegraph: 0.6
+  chainSegmentPrefab: {fileID: 3292466215991139591, guid: cfa82b0c0cf3e864fbc6df5db350899f, type: 3}
+  chainSegmentLength: 1.5
   riftEnabled: 1
   riftTelegraph: 0.8
   riftCount: 3

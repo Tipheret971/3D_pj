@@ -157,6 +157,7 @@ public static class PrototypeSceneBuilder
             // (플레이테스트: 복싱 펀치는 사람 같고, werewolf_anger_swing_1은 팔을 든 채 시작해 예고 동안 준비 동작이 없음)
             attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(false));
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
+        golemPrefab.rockVisualPrefab = MakePropVisualPrefab("Prop_GolemRock", "GolemRockProp", 1f, false);
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
 
         // 10층 보스 쌍검 기사 (04 3.3, 7.7): 크기 1.5배, 2페이즈는 HP 25%. 3D 모델 = 경갑 + 찢어진 망토의 언데드 쌍검 기사(04 0.1)
@@ -213,6 +214,9 @@ public static class PrototypeSceneBuilder
         golemRePrefab.slamBurstsPhase1 = 2;
         golemRePrefab.slamBurstsPhase2 = 3;
         golemRePrefab.chainEnabled = true;
+        golemRePrefab.rockVisualPrefab = MakePropVisualPrefab("Prop_GolemReRock", "GolemReRockProp", 1f, false);
+        golemRePrefab.chainSegmentLength = 1.5f;
+        golemRePrefab.chainSegmentPrefab = MakePropVisualPrefab("Prop_GolemReChain", "GolemReChainProp", golemRePrefab.chainSegmentLength, true);
         golemRePrefab.riftEnabled = true;
         PrefabUtility.SavePrefabAsset(golemRePrefab.gameObject);
 
@@ -776,6 +780,13 @@ public static class PrototypeSceneBuilder
     /// 파일이 없으면 null을 돌려줘 기존 막대 상자 대체 외형을 쓴다.
     /// </summary>
     static GameObject MakeSwordVisualPrefab(string prefabName, string prop, float worldLength)
+        => MakePropVisualPrefab(prefabName, prop, worldLength, true);
+
+    /// <summary>
+    /// 날아가는 소품(칼·돌·사슬)용 3D 외형 프리팹. layDown이면 세로(+Y)로 선 FBX를 +Z(진행 방향)로 눕히고 Z 길이를 worldSize에 맞춘다.
+    /// 아니면 그대로 두고 가장 긴 변을 worldSize에 맞춘다(돌). 가운데를 원점에 둔다. 파일이 없으면 null(기존 대체 외형).
+    /// </summary>
+    static GameObject MakePropVisualPrefab(string prefabName, string prop, float worldSize, bool layDown)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
         if (source == null) return null;
@@ -788,10 +799,11 @@ public static class PrototypeSceneBuilder
         Quaternion importRot = inst.transform.localRotation;
         inst.transform.SetParent(root.transform, false);
         inst.transform.localPosition = Vector3.zero;
-        inst.transform.localRotation = Quaternion.Euler(90f, 0f, 0f) * importRot;   // +Y(칼끝) → +Z(앞)
+        if (layDown) inst.transform.localRotation = Quaternion.Euler(90f, 0f, 0f) * importRot;   // +Y(끝) → +Z(앞)
         inst.transform.localScale = Vector3.one;
         Bounds b = RendererBounds(inst);
-        float k = b.size.z > 0.01f ? worldLength / b.size.z : 1f;
+        float measured = layDown ? b.size.z : Mathf.Max(b.size.x, b.size.y, b.size.z);
+        float k = measured > 0.01f ? worldSize / measured : 1f;
         inst.transform.localScale = Vector3.one * k;
         b = RendererBounds(inst);
         inst.transform.position -= b.center;

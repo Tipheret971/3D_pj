@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TowerClimb
@@ -40,6 +41,8 @@ namespace TowerClimb
         [Tooltip("2페이즈 돌 크기")] public float phase2RockSize = 1.5f;
         [Tooltip("공격력 대비 돌 피해 배율")] public float rockDamageMultiplier = 0.8f;
         public Material rockMaterial;
+        [Tooltip("날아가는 돌 3D 외형 프리팹(지름 1 m 기준, rockSize로 키운다). 없으면 구")] public GameObject rockVisualPrefab;
+        [Tooltip("날아가는 돌이 굴러가는 속도(도/초)")] public float rockSpinSpeed = 360f;
 
         [Header("땅 내려찍기")]
         [Tooltip("플레이테스트: 10 m → 30 m (보스 아레나 전체를 덮는다)")] public float slamRadius = 30f;
@@ -76,6 +79,8 @@ namespace TowerClimb
         [Tooltip("사슬에 맞은 플레이어가 끌려오는 데 걸리는 시간")] public float chainPullTime = 0.3f;
         public float chainRootTime = 1f;
         [Tooltip("끌려온 뒤 바로 이어지는 펀치 2연타의 첫 예고")] public float chainPunchTelegraph = 0.6f;
+        [Tooltip("사슬 한 토막 3D 외형 프리팹(+Z 방향으로 누운 고리 여러 개). 없으면 검보라 선")] public GameObject chainSegmentPrefab;
+        [Tooltip("사슬 토막 한 개의 길이(m). 프리팹을 만들 때 맞춘 길이와 같아야 한다")] public float chainSegmentLength = 1.5f;
 
         [Header("30층 강화: 어둠의 균열 (2페이즈)")]
         public bool riftEnabled;
@@ -97,6 +102,8 @@ namespace TowerClimb
         Vector3 chainDir, chainHead;
         float chainTraveled;
         LineRenderer chainLine;
+        Transform chainRoot;
+        readonly List<Transform> chainSegments = new List<Transform>();
         GameObject slamIndicator;
         Renderer slamIndicatorRenderer;
 
@@ -307,12 +314,25 @@ namespace TowerClimb
                              + transform.forward * (transform.localScale.x * 0.5f + size * 0.5f + 0.3f);
             Vector3 aim = Player.position + Vector3.up * 1.0f;
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Rock";
-            Destroy(go.GetComponent<Collider>());
+            GameObject go;
+            if (rockVisualPrefab != null)
+            {
+                // 3D 돌: 빈 루트(Projectile이 진행 방향으로 돌린다) 아래에서 외형만 굴린다
+                go = new GameObject("Rock");
+                var visual = Instantiate(rockVisualPrefab, go.transform);
+                visual.transform.localPosition = Vector3.zero;
+                visual.transform.localRotation = Random.rotation;
+                visual.AddComponent<SpinVisual>().degreesPerSecond = rockSpinSpeed;
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                go.name = "Rock";
+                Destroy(go.GetComponent<Collider>());
+                if (rockMaterial != null) go.GetComponent<Renderer>().sharedMaterial = rockMaterial;
+            }
             go.transform.position = muzzle;
             go.transform.localScale = Vector3.one * size;
-            if (rockMaterial != null) go.GetComponent<Renderer>().sharedMaterial = rockMaterial;
 
             var p = go.AddComponent<Projectile>();
             p.speed = rockSpeed;
@@ -324,7 +344,7 @@ namespace TowerClimb
                 p.blastRadius = rockBlastRadius;
                 p.blastDamage = PhaseDamage(rockBlastDamageMultiplier);
                 p.blastMaterial = darkMaterial;
-                if (darkMaterial != null) go.GetComponent<Renderer>().sharedMaterial = darkMaterial;
+                if (darkMaterial != null && rockVisualPrefab == null) go.GetComponent<Renderer>().sharedMaterial = darkMaterial;
             }
             p.Launch(aim - muzzle, PhaseDamage(rockDamageMultiplier));
         }
@@ -340,16 +360,62 @@ namespace TowerClimb
             chainDir = transform.forward;
             chainHead = ChainOrigin;
             chainTraveled = 0f;
-            if (chainLine == null)
+            if (chainSegmentPrefab != null)
             {
-                var go = new GameObject("GolemChain");
-                chainLine = go.AddComponent<LineRenderer>();
-                chainLine.positionCount = 2;
-                chainLine.widthMultiplier = 0.25f;
-                if (darkMaterial != null) chainLine.sharedMaterial = darkMaterial;
+                if (chainRoot == null) chainRoot = new GameObject("GolemChain").transform;
+                chainRoot.gameObject.SetActive(true);
             }
-            chainLine.gameObject.SetActive(true);
+            else
+            {
+                if (chainLine == null)
+                {
+                    var go = new GameObject("GolemChain");
+                    chainLine = go.AddComponent<LineRenderer>();
+                    chainLine.positionCount = 2;
+                    chainLine.widthMultiplier = 0.25f;
+                    if (darkMaterial != null) chainLine.sharedMaterial = darkMaterial;
+                }
+                chainLine.gameObject.SetActive(true);
+            }
+            LayoutChain(chainHead, chainHead);   // 지난번 사슬 토막이 한 프레임 남아 보이지 않게 모두 숨긴다
             state = State.ChainFly;
+        }
+
+        /// <summary>
+        /// 사슬 외형을 시작점부터 머리까지 다시 놓는다. 3D 사슬은 토막(chainSegmentLength)을 이어 붙이고,
+        /// 머리 쪽 마지막 토막은 머리에 끝이 닿도록 뒤로 겹쳐 놓는다(길이를 늘이지 않는다).
+        /// </summary>
+        void LayoutChain(Vector3 from, Vector3 to)
+        {
+            if (chainSegmentPrefab == null)
+            {
+                if (chainLine == null) return;
+                chainLine.SetPosition(0, from);
+                chainLine.SetPosition(1, to);
+                return;
+            }
+            if (chainRoot == null) return;
+
+            Vector3 delta = to - from;
+            float length = delta.magnitude;
+            float seg = Mathf.Max(0.1f, chainSegmentLength);
+            int count = length < 0.01f ? 0 : Mathf.CeilToInt(length / seg);
+            Quaternion rot = length < 0.01f ? Quaternion.identity : Quaternion.LookRotation(delta / length);
+            while (chainSegments.Count < count)
+            {
+                var s = Instantiate(chainSegmentPrefab, chainRoot);
+                chainSegments.Add(s.transform);
+            }
+            for (int i = 0; i < chainSegments.Count; i++)
+            {
+                var t = chainSegments[i];
+                bool on = i < count;
+                if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
+                if (!on) continue;
+                // 토막 가운데 위치. 마지막 토막은 끝이 머리에 오도록 앞 토막과 겹쳐 놓는다
+                float center = i == count - 1 ? length - seg * 0.5f : (i + 0.5f) * seg;
+                t.SetPositionAndRotation(from + rot * Vector3.forward * center, rot);
+            }
         }
 
         void UpdateChain(float dt)
@@ -357,8 +423,7 @@ namespace TowerClimb
             float step = chainSpeed * dt;
             chainHead += chainDir * step;
             chainTraveled += step;
-            chainLine.SetPosition(0, ChainOrigin);
-            chainLine.SetPosition(1, chainHead);
+            LayoutChain(ChainOrigin, chainHead);
 
             // 사슬 머리가 플레이어 몸에 닿았나 (수평 0.9 m, 높이는 발~머리)
             Vector3 p = Player.position;
@@ -410,6 +475,7 @@ namespace TowerClimb
         void EndChain()
         {
             if (chainLine != null) chainLine.gameObject.SetActive(false);
+            if (chainRoot != null) chainRoot.gameObject.SetActive(false);
         }
 
         // ---- 어둠의 균열 (30층 2페이즈) ----
@@ -498,7 +564,12 @@ namespace TowerClimb
         }
 
         void OnDisable() { HideIndicator(); EndChain(); }
-        void OnDestroy() { HideIndicator(); if (chainLine != null) Destroy(chainLine.gameObject); }
+        void OnDestroy()
+        {
+            HideIndicator();
+            if (chainLine != null) Destroy(chainLine.gameObject);
+            if (chainRoot != null) Destroy(chainRoot.gameObject);
+        }
 
         protected override void OnAttackCancelled()
         {
