@@ -24,7 +24,7 @@ namespace TowerClimb
         public float fireCooldown = 4f;
         public float fireTelegraph = 0.5f;
         [Tooltip("투척병 투사체(14 m/s)의 절반")] public float projectileSpeed = 7f;
-        [Tooltip("투척병 투사체 지름 0.35 m보다 크다")] public float projectileSize = 0.8f;
+        [Tooltip("투척병 투사체 지름 0.4 m보다 크다")] public float projectileSize = 0.8f;
         public Material projectileMaterial;
 
         [Header("순간이동")]

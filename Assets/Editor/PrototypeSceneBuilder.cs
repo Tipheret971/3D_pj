@@ -110,7 +110,7 @@ public static class PrototypeSceneBuilder
         var aoeMat = MakeMaterial("AoeZone", new Color(0.6f, 0.3f, 0.9f));
 
         var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null, displayName: "돌격병", model: "Charger",
-            // 공격 = VARCO two_hand_attack(32초) 중 양손을 머리 위로 들었다 앞으로 내려치는 4.1~4.7초 구간 (05 12.6)
+            // 공격 = VARCO two_hand_attack(32초) 중 양손을 머리 위로 들었다 앞으로 내려치는 4.1~4.6초 구간(타격 4.6초는 4.9초까지 자동 탐색, 05 12.6)
             attackStart: 4.1f, attackSearchEnd: 4.9f, attackFollowThrough: 0.35f);
         // 투척병 = 해골 궁수(04 0.1). 투사체는 화살 모양(뼈 색)
         var arrowMat = MakeMaterial("Arrow", new Color(0.85f, 0.78f, 0.6f));

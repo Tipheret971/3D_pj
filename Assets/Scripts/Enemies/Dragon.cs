@@ -4,9 +4,9 @@ namespace TowerClimb
 {
     /// <summary>
     /// 35층 보스 드래곤 (04 8.5, 7.14). HP 50% 아래에서 2페이즈.
-    /// - 앞발 2연타(주황, 패링 가능) · 꼬리 휩쓸기(플레이어가 뒤쪽 120°에 있을 때, 주황).
+    /// - 앞발 2연타(주황, 패링 가능) · 꼬리 휩쓸기(빨강, 패링 불가, 주위 전체): 플레이어가 뒤쪽 120°에 있을 때, 그리고 평타 사이에 무작위로 섞여.
     /// - 부채꼴 브레스(붉게, 패링·회피 불가): 2초 동안 0.5초마다 피해. 2페이즈는 왼쪽→오른쪽으로 훑는 회전 브레스(120°).
-    /// - 비행 돌진: 날아올라(맞지 않음) 경로를 바닥에 표시한 뒤 아레나를 가로질러 활공. 대시로 피한다. 2페이즈는 2연속.
+    /// - 비행 돌진: 날갯짓하며 날아올라(맞지 않음) 경로를 바닥에 표시한 뒤, 공중에서 곡선으로 내려오며 아레나를 가로질러 활공. 대시로 피한다. 2페이즈는 2연속.
     /// - 드래곤 피어(파랑): 아레나 전체 1.5초 속박 → 앞발 2연타 또는 비행 돌진으로 연계(브레스는 연계하지 않음).
     /// - 화염 비(2페이즈): 날아올라 아레나 위를 돌며 화염구를 떨어뜨리고, 끝에 착지 충격(점프로 파훼).
     /// 비행 돌진과 화염 비 동안에는 그로기 게이지가 잠긴다. 공중에 있는 동안은 피해를 받지 않는다.
@@ -124,7 +124,7 @@ namespace TowerClimb
         Renderer breathFanR, sweepFanR, sweepBeamR, dashLaneR;
 
         float BodyRadius => transform.localScale.x * 0.5f;
-        Vector3 Feet => new Vector3(transform.position.x, groundY - transform.localScale.y, transform.position.z);
+        Vector3 Feet => new Vector3(transform.position.x, transform.position.y - transform.localScale.y, transform.position.z);   // 지금 높이 기준(공중이면 발도 공중)
         int Dmg(float mul) => Mathf.Max(1, Mathf.RoundToInt(AttackDamage * mul));
 
         bool Airborne => state == State.DashRise || state == State.DashAim || state == State.RainRise
@@ -504,7 +504,8 @@ namespace TowerClimb
                 float along = Mathf.Clamp(Vector3.Dot(p - pos, dir), 0f, step);
                 float side = Vector3.Distance(p, pos + dir * along);
                 bool inLane = side <= dashWidth * 0.5f && Vector3.Dot(p - pos, dir) >= -BodyRadius && Vector3.Dot(p - pos, dir) <= step + BodyRadius;
-                if (inLane && Player.position.y - Feet.y < 3f)
+                float dy = Player.position.y - Feet.y;   // 발이 플레이어보다 2 m 넘게 위에 있으면(아직 내려오는 중) 맞지 않는다
+                if (inLane && dy < 3f && dy > -2f)
                     dashHit = Hit(Dmg(dashDamageMultiplier), dashKnockback, parryable: false, dodgeable: true);
             }
 

@@ -103,7 +103,7 @@ namespace TowerClimb
             else
             {
                 if (Type == FloorType.Elite) PlanEliteFloor();
-                else PlanMinionFloor();   // 아직 보스를 만들지 않은 보스 층(15층~)은 잡몹 층으로 처리한다
+                else PlanMinionFloor();   // 아직 보스를 만들지 않은 보스 층(지금은 모든 보스 층에 보스가 있어 쓰이지 않음)은 잡몹 층으로 처리한다
                 AddCommander();
             }
             TotalEnemies = 0;
