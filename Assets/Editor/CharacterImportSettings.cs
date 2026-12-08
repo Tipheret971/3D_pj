@@ -12,6 +12,9 @@ public class CharacterImportSettings : AssetPostprocessor
     const string Root = "Assets/Art/Characters/";
     const float Fps = 30f;   // VARCO FBX 프레임 속도
 
+    // 설정을 바꾸면 올려서 캐릭터 FBX를 모두 다시 가져오게 한다
+    public override uint GetVersion() => 1;
+
     // 반복 클립 중 앞뒤에 서 있는 구간이 있는 것(서 있다 → 걷기 → 멈춤)은 걷는 구간만 잘라 쓴다(초, 원본 기준).
     // 시작과 끝의 발 자세가 같아지도록 걸음 주기 단위로 골랐다(05 12.6). 파일 이름 → (시작, 끝)
     static readonly System.Collections.Generic.Dictionary<string, (float start, float end)> LoopRanges = new()
@@ -48,8 +51,9 @@ public class CharacterImportSettings : AssetPostprocessor
         bool loop = file.EndsWith("_Idle") || file.EndsWith("_Run") || file.EndsWith("_Walk")
                  || file.EndsWith("_Back") || file.EndsWith("_Left") || file.EndsWith("_Right") || file.EndsWith("_Charge");
 
-        ModelImporterClipAnimation[] clips = importer.clipAnimations;
-        if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+        // 늘 파일의 기본 클립(전체 길이)에서 시작한다. .meta에 저장된 clipAnimations를 쓰면 같은 이름으로 FBX를 바꿔 넣었을 때
+        // 예전 클립의 길이(프레임 범위)가 그대로 남는다(골렘 돌 던지기 교체 때 3.4초로 잘림)
+        ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
         bool trim = LoopRanges.TryGetValue(file, out var range);
         foreach (var c in clips)
         {

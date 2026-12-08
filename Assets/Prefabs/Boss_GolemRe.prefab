@@ -1320,9 +1320,9 @@ MonoBehaviour:
   moveLeft: {fileID: 0}
   moveRight: {fileID: 0}
   attack: {fileID: 1827226128182048838, guid: 03b6572916c7bba4a8ff67fa0e1fe7a6, type: 3}
-  attackStartTime: 1.3
-  attackHitTime: 2.1166658
-  attackFollowThrough: 0.4
+  attackStartTime: 0
+  attackHitTime: 0.45000017
+  attackFollowThrough: 0.5
   hitLight: {fileID: 1827226128182048838, guid: c083bf2d5b02bba43ab89d88636419fc, type: 3}
   hitStrong: {fileID: 1827226128182048838, guid: 66bfbbcd2fb37924aad586a272f822dd, type: 3}
   death: {fileID: 1827226128182048838, guid: 3d9479145a566a947aa02186a681f238, type: 3}
@@ -1342,8 +1342,8 @@ MonoBehaviour:
   attackLocksHips: 1
   extraAttacks:
   - clip: {fileID: 1827226128182048838, guid: 386a170b62e52494fb28628a02719ae2, type: 3}
-    startTime: 0.5
-    hitTime: 2.2499983
+    startTime: 3.4
+    hitTime: 4.6000075
     followThrough: 0.4
     locksHips: 1
   - clip: {fileID: 1827226128182048838, guid: 11c36aba1b2d5cc45968ce873f3d3fbd, type: 3}
