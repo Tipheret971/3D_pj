@@ -16,15 +16,15 @@ namespace TowerClimb
         public enum Shape { Slash1, Slash2, Thrust }
 
         static readonly List<SwordWave> Active = new List<SwordWave>();
-        static Material sharedMaterial;
 
         Shape shape;
         int damage;
-        System.Action<int> onDamageDealt;   // 흡혈 등 피해를 준 뒤의 처리
+        System.Action<int, Vector3> onDamageDealt;   // 흡혈 등 피해를 준 뒤의 처리 (피해량, 적중 위치)
         float length, size, maxDistance, traveled;
         Vector3 direction;
         Quaternion rotation;
         Renderer rend;
+        MaterialPropertyBlock mpb;
         readonly HashSet<IDamageable> hitSet = new HashSet<IDamageable>();
         readonly Collider[] overlap = new Collider[32];
 
@@ -35,12 +35,16 @@ namespace TowerClimb
             Active.Clear();
         }
 
-        public static SwordWave Spawn(Vector3 origin, Quaternion camRotation, Shape shape, int level, int damage, System.Action<int> onDamageDealt = null)
+        public static SwordWave Spawn(Vector3 origin, Quaternion camRotation, Shape shape, int level, int damage, System.Action<int, Vector3> onDamageDealt = null)
         {
             int i = Mathf.Clamp(level, 1, AbilityRules.MaxLevel) - 1;
-            GameObject go = GameObject.CreatePrimitive(shape == Shape.Thrust ? PrimitiveType.Sphere : PrimitiveType.Cube);
-            go.name = "SwordWave";
-            Destroy(go.GetComponent<Collider>());
+            var go = new GameObject("SwordWave");
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = shape == Shape.Thrust ? VfxAssets.ThrustMesh : VfxAssets.CrescentMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = VfxAssets.SlashMeshAdditive;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             var w = go.AddComponent<SwordWave>();
             w.shape = shape;
@@ -48,6 +52,8 @@ namespace TowerClimb
             w.onDamageDealt = onDamageDealt;
             w.direction = camRotation * Vector3.forward;
             w.maxDistance = AbilityRules.WaveDistance[i];
+            w.rend = mr;
+            w.mpb = new MaterialPropertyBlock();
 
             if (shape == Shape.Thrust)
             {
@@ -57,31 +63,60 @@ namespace TowerClimb
             }
             else
             {
-                // 카메라 기준으로 기울인 가는 막대. 1타는 오른쪽 아래→왼쪽 위(-), 2타는 왼쪽 아래→오른쪽 위(+)
+                // 카메라 기준으로 기울인 입체 초승달 검기. 1타는 오른쪽 아래→왼쪽 위(-), 2타는 왼쪽 아래→오른쪽 위(+)
                 float roll = shape == Shape.Slash1 ? -AbilityRules.WaveSlashAngle : AbilityRules.WaveSlashAngle;
                 w.length = AbilityRules.WaveLength[i];
                 w.rotation = camRotation * Quaternion.Euler(0f, 0f, roll);
-                go.transform.localScale = new Vector3(w.length, 0.08f, AbilityRules.WaveThickness * 0.5f);
+                go.transform.localScale = new Vector3(w.length, 1.35f, AbilityRules.WaveThickness * 1.4f);
             }
 
             go.transform.SetPositionAndRotation(origin, w.rotation);
-            w.rend = go.GetComponent<Renderer>();
-            w.rend.sharedMaterial = GetMaterial();
-            w.rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            w.ApplyColor(1f);
+            w.AttachTrailParticles();
             Active.Add(w);
             return w;
         }
 
-        static Material GetMaterial()
+        void ApplyColor(float alpha)
         {
-            if (sharedMaterial != null) return sharedMaterial;
-            Shader s = Shader.Find("Universal Render Pipeline/Unlit");
-            if (s == null) s = Shader.Find("Sprites/Default");
-            sharedMaterial = new Material(s) { name = "SwordWave (runtime)" };
-            Color c = new Color(0.55f, 0.9f, 1f);
-            if (sharedMaterial.HasProperty("_BaseColor")) sharedMaterial.SetColor("_BaseColor", c);
-            if (sharedMaterial.HasProperty("_Color")) sharedMaterial.SetColor("_Color", c);
-            return sharedMaterial;
+            if (rend == null) return;
+            // HDR 급 밝기(>1)로 날아가는 초승달이 배경에 묻히지 않고 선명하게 보이도록 강조
+            Color baseCol = shape == Shape.Thrust ? CombatVfx.StrikeGold : new Color(0.85f, 0.97f, 1f, 1f);
+            Color c = new Color(baseCol.r * 1.6f, baseCol.g * 1.6f, baseCol.b * 1.6f, alpha);
+            mpb.SetColor("_BaseColor", c);
+            mpb.SetColor("_Color", c);
+            rend.SetPropertyBlock(mpb);
+        }
+
+        void AttachTrailParticles()
+        {
+            var pGo = new GameObject("WaveTrail");
+            pGo.transform.SetParent(transform, false);
+            var ps = pGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.28f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.24f);
+            main.startColor = shape == Shape.Thrust ? CombatVfx.StrikeGold : CombatVfx.SteelCyan;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 60;
+
+            var em = ps.emission;
+            em.rateOverTime = 85f;
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = shape == Shape.Thrust ? Vector3.one * 0.25f : new Vector3(0.85f, 0.05f, 0.1f);
+
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f)));
+
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = VfxAssets.GlowAdditive;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
         }
 
         void OnDestroy() => Active.Remove(this);
@@ -105,14 +140,16 @@ namespace TowerClimb
 
             if (blocked || traveled >= maxDistance)
             {
+                if (blocked) CombatVfx.SpawnWaveImpact(transform.position, -direction);
                 Destroy(gameObject);
                 return;
             }
 
-            // 끝으로 갈수록 조금 가늘어지게 해서 사거리를 보여 준다
+            // 끝으로 갈수록 조금 얇고 투명해지며 사거리를 보여 준다
             float t = traveled / maxDistance;
-            if (shape == Shape.Thrust) transform.localScale = Vector3.one * size * Mathf.Lerp(1f, 0.6f, t);
-            else transform.localScale = new Vector3(length, Mathf.Lerp(0.08f, 0.03f, t), AbilityRules.WaveThickness * 0.5f);
+            if (shape == Shape.Thrust) transform.localScale = Vector3.one * size * Mathf.Lerp(1f, 0.65f, t);
+            else transform.localScale = new Vector3(length, Mathf.Lerp(1.35f, 0.65f, t), AbilityRules.WaveThickness * Mathf.Lerp(1.4f, 0.7f, t));
+            ApplyColor(Mathf.Lerp(1f, 0.35f, t * t));
         }
 
         void HitEnemies()
@@ -138,7 +175,12 @@ namespace TowerClimb
                     kind = HitKind.Normal,
                     sourcePosition = transform.position - direction,
                 });
-                if (dealt) onDamageDealt?.Invoke(damage);
+                if (dealt)
+                {
+                    Vector3 hitPos = overlap[k].ClosestPoint(transform.position);
+                    CombatVfx.SpawnWaveImpact(hitPos, -direction);
+                    onDamageDealt?.Invoke(damage, hitPos);
+                }
             }
         }
     }

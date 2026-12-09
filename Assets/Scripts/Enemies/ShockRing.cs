@@ -17,6 +17,7 @@ namespace TowerClimb
         int damage;
         bool hitDone;
         LineRenderer line;
+        ParticleSystem ringPs;
         PlayerHealth player;
 
         public static void DestroyAll()
@@ -52,6 +53,7 @@ namespace TowerClimb
             block.SetColor("_Color", color);
             line.SetPropertyBlock(block);
             ring.line = line;
+            ring.ringPs = AttachRingSparks(go.transform, color);
             ring.player = FindAnyObjectByType<PlayerHealth>();
             ring.UpdateLine();
             Active.Add(ring);
@@ -95,11 +97,53 @@ namespace TowerClimb
         void UpdateLine()
         {
             Vector3 c = transform.position + Vector3.up * 0.15f;
+            if (ringPs != null)
+            {
+                var sh = ringPs.shape;
+                sh.radius = r;
+                var em = ringPs.emission;
+                em.rateOverTime = Mathf.Clamp(r * 10f, 18f, 95f);
+            }
             for (int i = 0; i < Segments; i++)
             {
                 float a = i * Mathf.PI * 2f / Segments;
                 line.SetPosition(i, c + new Vector3(Mathf.Sin(a) * r, 0f, Mathf.Cos(a) * r));
             }
+        }
+
+        static ParticleSystem AttachRingSparks(Transform parent, Color color)
+        {
+            var go = new GameObject("RingSparks");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.up * 0.15f;
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            main.startColor = color;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 90;
+
+            var em = ps.emission;
+            em.rateOverTime = 24f;
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Circle;
+            sh.radius = 0.5f;
+            sh.radiusThickness = 0f; // 테두리에서만 방출
+            sh.rotation = new Vector3(-90f, 0f, 0f);
+
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f)));
+
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = VfxAssets.GlowAdditive;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+            return ps;
         }
     }
 }

@@ -35,6 +35,7 @@ namespace TowerClimb
             r.player = FindAnyObjectByType<PlayerHealth>();
             // 회피·패링 불가 장판 = 반투명 보라(05 12.9). 터지지 않고 머무르는 장판이라 안쪽 원은 없다
             AoeZone.MakeDisc(root.transform, "Rift", 0.025f, radius * 2f, mat, AttackPalette.Zone(true));
+            EnemyVfx.AttachDarkRiftParticles(root.transform, radius);
             Active.Add(r);
             return r;
         }

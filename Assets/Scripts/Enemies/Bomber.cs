@@ -73,15 +73,7 @@ namespace TowerClimb
 
         void SpawnBlast()
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Blast";
-            Destroy(go.GetComponent<Collider>());
-            go.transform.position = transform.position;
-            go.transform.localScale = Vector3.one * (blastRadius * 2f);
-            var r = GetComponentInChildren<Renderer>();
-            Material m = blastMaterial != null ? blastMaterial : r != null ? r.sharedMaterial : null;
-            if (m != null) go.GetComponent<Renderer>().sharedMaterial = m;
-            Destroy(go, 0.15f);
+            EnemyVfx.SpawnBomberExplosion(transform.position, blastRadius);
         }
     }
 }

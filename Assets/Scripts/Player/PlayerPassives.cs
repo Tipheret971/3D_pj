@@ -38,20 +38,22 @@ namespace TowerClimb
             lifestealLevel = SaveManager.AbilityLevel(AbilityType.Lifesteal);
         }
 
-        /// <summary>플레이어가 적에게 피해를 준 뒤 부른다. 흡혈 회복을 처리한다.</summary>
-        public void OnDamageDealt(int amount)
+        /// <summary>플레이어가 적에게 피해를 준 뒤 부른다. 흡혈 회복을 처리하고 실제 회복량(>0이면 이펙트 표시 가능)을 돌려준다.</summary>
+        public int OnDamageDealt(int amount, Vector3 hitPos = default)
         {
-            if (lifestealLevel <= 0 || amount <= 0 || health == null || health.IsDead) return;
+            if (lifestealLevel <= 0 || amount <= 0 || health == null || health.IsDead) return 0;
             healRemainder += amount * AbilityRules.LifestealRatio[lifestealLevel - 1];
             int heal = Mathf.FloorToInt(healRemainder);
-            if (heal <= 0) return;
+            if (heal <= 0) return 0;
             healRemainder -= heal;
             int healed = health.Heal(heal);
             if (healed > 0)
             {
                 LastHealAmount = healed;
                 LastHealTime = Time.time;
+                if (hitPos != default) CombatVfx.SpawnLifestealOrbs(hitPos, transform);
             }
+            return healed;
         }
     }
 }

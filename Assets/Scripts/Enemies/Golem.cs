@@ -497,6 +497,8 @@ namespace TowerClimb
         {
             FlashAttack();
             FlashIndicator();
+            bool reinforced = punchHits > 1 || slamBurstsPhase1 > 1 || riftCount > 0;
+            EnemyVfx.SpawnGolemSlamBurst(Feet, slamRadius, reinforced);
 
             var stats = Player.GetComponent<PlayerStats>();
             float safeHeight = (stats != null && stats.config != null ? stats.config.jumpHeight : 1.2f) + slamHeightMargin;

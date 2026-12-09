@@ -124,6 +124,7 @@ namespace TowerClimb
         Transform fx;
         GameObject breathFan, sweepFan, sweepBeam, landRing;
         Renderer breathFanR, sweepFanR, sweepBeamR;
+        EnemyVfx.DragonBreathFx breathFx;
 
         float BodyRadius => transform.localScale.x * 0.5f;
         Vector3 Feet => new Vector3(transform.position.x, transform.position.y - transform.localScale.y, transform.position.z);   // 지금 높이 기준(공중이면 발도 공중)
@@ -397,6 +398,14 @@ namespace TowerClimb
                 SetColor(sweepFanR, new Color(1f, 0.25f, 0.1f, 0.15f));
             }
             else SetColor(breathFanR, FireColor);
+            if (breathFx != null)
+            {
+                bool sweep = Phase >= 2;
+                float startYaw = sweep ? -(sweepAngle - sweepBeamAngle) * 0.5f : 0f;
+                Quaternion rot = breathRotation * Quaternion.Euler(4f, startYaw, 0f);
+                Vector3 mouth = BreathOrigin(rot);
+                breathFx.PlayBreath(mouth, rot, sweep ? sweepBeamAngle : breathAngle, breathRange);
+            }
             StrikeFollowAnim(1, breathDuration, breathClipWindow);   // 불을 뿜는 구간을 브레스 시간만큼 늘려 재생
             UpdateBreath(0f);
         }
@@ -412,6 +421,11 @@ namespace TowerClimb
                 float half = (sweepAngle - sweepBeamAngle) * 0.5f;
                 beamYaw = Mathf.Lerp(-half, half, Mathf.Clamp01(stateTimer / breathDuration));
                 PlaceOnGround(sweepBeam, breathRotation * Quaternion.Euler(0f, beamYaw, 0f));
+            }
+            if (breathFx != null)
+            {
+                Quaternion rot = breathRotation * Quaternion.Euler(4f, beamYaw, 0f);
+                breathFx.UpdatePose(BreathOrigin(rot), rot, sweep ? sweepBeamAngle : breathAngle, breathRange);
             }
 
             if (stateTimer >= nextTick && stateTimer < breathDuration)
@@ -434,11 +448,14 @@ namespace TowerClimb
             }
         }
 
+        Vector3 BreathOrigin(Quaternion rot) => Feet + Vector3.up * 2.1f + (rot * Vector3.forward) * (BodyRadius * 0.65f);
+
         void HideBreath()
         {
             if (breathFan != null) breathFan.SetActive(false);
             if (sweepFan != null) sweepFan.SetActive(false);
             if (sweepBeam != null) sweepBeam.SetActive(false);
+            if (breathFx != null) breathFx.StopBreath();
         }
 
         // ---- 비행 돌진 ----
@@ -683,6 +700,7 @@ namespace TowerClimb
             sweepFan.SetActive(false);
             sweepBeam.SetActive(false);
             landRing.SetActive(false);
+            breathFx = EnemyVfx.CreateDragonBreath(fx);
         }
 
         /// <summary>바닥 부채꼴(+z가 가운데 방향). 양면이라 감기 방향을 신경 쓰지 않는다</summary>

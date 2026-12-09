@@ -51,18 +51,26 @@ namespace TowerClimb
             w.player = FindAnyObjectByType<PlayerHealth>();
             if (w.player != null) w.parry = w.player.GetComponent<PlayerParry>();
 
-            // 두 팔: 폭 width, 각도 ±armAngle (바닥 아래로 들어간 부분은 바닥에 가려진다)
+            // 두 팔: 폭 width, 각도 ±armAngle의 입체 초승달 흑염 검광 (바닥 아래로 들어간 부분은 바닥에 가려진다)
             float armLength = width / Mathf.Cos(armAngle * Mathf.Deg2Rad);
+            var mpb = new MaterialPropertyBlock();
+            Color darkFlame = new Color(EnemyVfx.DarkPurple.r * 1.6f, EnemyVfx.DarkPurple.g * 1.4f, EnemyVfx.DarkPurple.b * 1.6f, 0.95f);
+            mpb.SetColor("_BaseColor", darkFlame);
+            mpb.SetColor("_Color", darkFlame);
             for (int side = -1; side <= 1; side += 2)
             {
-                var arm = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                arm.name = "Arm";
-                Destroy(arm.GetComponent<Collider>());
+                var arm = new GameObject("Arm");
                 arm.transform.SetParent(root.transform, false);
                 arm.transform.localRotation = Quaternion.Euler(0f, 0f, side * armAngle);
-                arm.transform.localScale = new Vector3(armLength, ArmThickness, 0.25f);
-                if (mat != null) arm.GetComponent<Renderer>().sharedMaterial = mat;
+                arm.transform.localScale = new Vector3(armLength, 1.5f, 0.95f);
+                var mf = arm.AddComponent<MeshFilter>();
+                mf.sharedMesh = VfxAssets.CrescentMesh;
+                var mr = arm.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = VfxAssets.SlashMeshAdditive;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.SetPropertyBlock(mpb);
             }
+            EnemyVfx.AttachOrbTrail(root.transform, EnemyVfx.DarkPurple, 0.5f);
             Active.Add(w);
             return w;
         }
@@ -76,6 +84,7 @@ namespace TowerClimb
             if (Physics.Raycast(transform.position, direction, out RaycastHit wall, step + 0.2f, ~0, QueryTriggerInteraction.Ignore)
                 && wall.collider.GetComponentInParent<IDamageable>() == null)
             {
+                EnemyVfx.SpawnMagicImpact(transform.position, EnemyVfx.DarkPurple, 1.3f);
                 Destroy(gameObject);
                 return;
             }
@@ -121,7 +130,11 @@ namespace TowerClimb
                 attacker = null,     // 투사체 패링은 그로기 게이지가 없다 (05 8.4)
                 projectile = true,
             });
-            if (parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time)) Destroy(gameObject);
+            if (parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time))
+            {
+                EnemyVfx.SpawnMagicImpact(transform.position, CombatVfx.ParryCyan, 1.4f);
+                Destroy(gameObject);
+            }
         }
     }
 }

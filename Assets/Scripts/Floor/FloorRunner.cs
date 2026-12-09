@@ -225,6 +225,7 @@ namespace TowerClimb
                 DarkRift.DestroyAll();
                 CrossWave.DestroyAll();
                 DarkOrb.DestroyAll();
+                CombatVfx.DestroyAll();
                 SceneManager.LoadScene(prepareScene);
             }
         }
@@ -397,6 +398,7 @@ namespace TowerClimb
             DarkRift.DestroyAll();
             CrossWave.DestroyAll();
             DarkOrb.DestroyAll();
+            CombatVfx.DestroyAll();
             GroggyLog.Write(Floor, cleared ? "clear" : reason, ElapsedTime, FailCountThisRun);
 
             // 결과 처리 (02 2.3). 연습 모드는 아무것도 바꾸지 않는다 (02 2.5).

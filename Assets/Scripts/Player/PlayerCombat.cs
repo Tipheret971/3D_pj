@@ -181,17 +181,25 @@ namespace TowerClimb
         /// 시선 평면에서 좌우 각도가 halfArc 이내이고, 시선 평면에서 위아래로 attackHalfHeight 이내이며, 거리가 range 이내면 맞는다.
         /// 아래를 내려다보면 부채꼴도 아래로 기울어 발밑의 적을 칠 수 있다.
         /// </summary>
-        bool InAttackFan(Collider col, Vector3 origin, float range, float halfArc)
+        bool InAttackFan(Collider col, Vector3 origin, float range, float halfArc, out Vector3 hitPos)
         {
             // CharacterController는 ClosestPoint를 지원하지 않아 경계 상자로 대신한다
-            Vector3 closest = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
-            Vector3 d = closest - origin;
+            hitPos = col is CharacterController ? col.bounds.ClosestPoint(origin) : col.ClosestPoint(origin);
+            Vector3 d = hitPos - origin;
             if (d.magnitude > range) return false;
 
             Vector3 local = Quaternion.Inverse(controller.cameraPivot.rotation) * d;
             if (Mathf.Abs(local.y) > Config.attackHalfHeight) return false;
             Vector3 flat = new Vector3(local.x, 0f, local.z);
             return flat.sqrMagnitude <= 0.0001f || Vector3.Angle(Vector3.forward, flat) <= halfArc;
+        }
+
+        static HitVfxStyle ResolveHitStyle(IDamageable target, in DamageInfo info, bool executed, bool heavyAttack)
+        {
+            if (executed) return HitVfxStyle.Execution;
+            if (target is ShieldBearer sb && sb.IsShielded(info)) return HitVfxStyle.Shielded;
+            if (info.kind == HitKind.Strike) return HitVfxStyle.Strike;
+            return heavyAttack ? HitVfxStyle.Heavy : HitVfxStyle.Normal;
         }
 
         /// <summary>검 공격 범위(4.2)와 같은 부채꼴에 한 번 피해를 준다. 일격이 쓴다. 맞힌 적 수를 돌려준다.</summary>
@@ -211,11 +219,11 @@ namespace TowerClimb
                 IDamageable target = col.GetComponentInParent<IDamageable>();
                 if (target == null || target.Team == Team.Player || target.IsDead || !seen.Add(target)) continue;
 
-                if (!InAttackFan(col, origin, range, halfArc)) continue;
+                if (!InAttackFan(col, origin, range, halfArc, out Vector3 hitPos)) continue;
 
                 var info = new DamageInfo
                 {
-                    amount = triggers.ApplyExecution(target, amount, out _),
+                    amount = triggers.ApplyExecution(target, amount, out bool executed),
                     kind = kind,
                     sourcePosition = transform.position,
                     knockbackDistance = knockback,
@@ -225,7 +233,8 @@ namespace TowerClimb
                 {
                     hits++;
                     total += info.amount;
-                    passives.OnDamageDealt(info.amount);
+                    passives.OnDamageDealt(info.amount, hitPos);
+                    CombatVfx.SpawnHitSpark(hitPos, hitPos - origin, ResolveHitStyle(target, info, executed, true));
                 }
             }
 
@@ -268,11 +277,11 @@ namespace TowerClimb
                 if (target == null || target.Team == Team.Player || target.IsDead) continue;
                 if (hitSet.Contains(target)) continue;
 
-                if (!InAttackFan(col, origin, range, halfArc)) continue;
+                if (!InAttackFan(col, origin, range, halfArc, out Vector3 hitPos)) continue;
 
                 hitSet.Add(target);
 
-                int amount = triggers.ApplyExecution(target, StepDamage, out _);
+                int amount = triggers.ApplyExecution(target, StepDamage, out bool executed);
                 var info = new DamageInfo
                 {
                     amount = amount,
@@ -286,8 +295,10 @@ namespace TowerClimb
                 {
                     hits++;
                     totalDamage += amount;
-                    passives.OnDamageDealt(amount);
+                    passives.OnDamageDealt(amount, hitPos);
                     maxStop = Mathf.Max(maxStop, step.hitStop);
+                    bool heavyAttack = stepIndex >= StepCount - 1 || isAirAttack;
+                    CombatVfx.SpawnHitSpark(hitPos, hitPos - origin, ResolveHitStyle(target, info, executed, heavyAttack));
                 }
             }
 

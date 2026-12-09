@@ -79,7 +79,7 @@ namespace TowerClimb
         }
 
         /// <summary>방패로 막는 공격인가: 출발점이 정면 부채꼴 안이고 패링 반격이 아니다</summary>
-        bool IsShielded(in DamageInfo info)
+        public bool IsShielded(in DamageInfo info)
         {
             if (info.kind == HitKind.Parry) return false;
             Vector3 to = info.sourcePosition - transform.position;

@@ -94,6 +94,13 @@ namespace TowerClimb
             cooldownUntil = Time.time + AbilityRules.StrikeCooldown[level - 1];
             recoverUntil = Time.time + RecoverTime;
 
+            if (controller.cameraPivot != null)
+            {
+                var passives = GetComponent<PlayerPassives>();
+                float range = stats.config.attackRange * (passives != null ? passives.RangeMultiplier : 1f) * AbilityRules.StrikeRangeMultiplier;
+                CombatVfx.SpawnStrikeSlash(controller.cameraPivot.position, controller.cameraPivot.rotation, range);
+            }
+
             int amount = Mathf.Max(1, Mathf.FloorToInt(stats.config.baseDamage * AbilityRules.StrikeMultiplier[level - 1] * stats.AttackMultiplier));
             combat.DoAreaHit(amount, HitKind.Strike, 1.5f, 0.12f, 3f, "일격", AbilityRules.StrikeRangeMultiplier);
         }

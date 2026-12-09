@@ -129,6 +129,7 @@ namespace TowerClimb
                         combat.ResetAirAttack();
                         verticalVelocity = Mathf.Sqrt(2f * Config.gravity * Config.jumpHeight);
                         DoubleJumpTime = Time.time;
+                        CombatVfx.SpawnDoubleJumpRing(transform.position);
                     }
                 }
 

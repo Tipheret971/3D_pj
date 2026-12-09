@@ -18,11 +18,56 @@ namespace TowerClimb
         Enemy[] cached = new Enemy[0];
         float nextScan;
         float strafeDir = 1f, strafeFlipAt;
+        ParticleSystem auraPs;
+        readonly System.Collections.Generic.List<LineRenderer> tethers = new System.Collections.Generic.List<LineRenderer>();
+        const int TetherPoints = 8;
 
         protected override void Awake()
         {
             if (transform.Find("Model") == null) BuildBannerVisual();   // 3D 모델이 있으면 깃발 대신 모델의 등불(05 12.6)
             base.Awake();
+            auraPs = EnemyVfx.AttachCommanderAura(transform);
+            Died += _ =>
+            {
+                if (auraPs != null) auraPs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                HideTethers();
+            };
+        }
+
+        protected override void OnRespawned()
+        {
+            if (auraPs != null && !auraPs.isPlaying) auraPs.Play();
+        }
+
+        void OnDisable() => HideTethers();
+
+        void HideTethers()
+        {
+            for (int i = 0; i < tethers.Count; i++)
+                if (tethers[i] != null) tethers[i].enabled = false;
+        }
+
+        LineRenderer GetTether(int index)
+        {
+            while (tethers.Count <= index)
+            {
+                var go = new GameObject("BuffTether_" + tethers.Count);
+                go.transform.SetParent(transform, false);
+                var lr = go.AddComponent<LineRenderer>();
+                lr.useWorldSpace = true;
+                lr.positionCount = TetherPoints;
+                lr.widthCurve = new AnimationCurve(
+                    new Keyframe(0f, 0.10f), new Keyframe(0.5f, 0.055f), new Keyframe(1f, 0.10f));
+                lr.sharedMaterial = VfxAssets.TrailAdditive;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var g = new Gradient();
+                g.SetKeys(
+                    new[] { new GradientColorKey(EnemyVfx.CommandAmber, 0f), new GradientColorKey(CombatVfx.StrikeGold, 0.5f), new GradientColorKey(EnemyVfx.CommandAmber, 1f) },
+                    new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.55f, 0.5f), new GradientAlphaKey(0.85f, 1f) });
+                lr.colorGradient = g;
+                tethers.Add(lr);
+            }
+            return tethers[index];
         }
 
         protected override void Update()
@@ -40,13 +85,32 @@ namespace TowerClimb
                 nextScan = Time.time + scanInterval;
             }
             float r2 = buffRadius * buffRadius;
+            Vector3 from = transform.position + Vector3.up * 1.35f;
+            int activeTethers = 0;
             foreach (Enemy e in cached)
             {
                 if (e == null || e == this || e.IsDead || e.kind != EnemyKind.Minion) continue;
                 Vector3 d = e.transform.position - transform.position;
                 d.y = 0f;
-                if (d.sqrMagnitude <= r2) e.RefreshCommand(scanInterval + 0.1f);
+                if (d.sqrMagnitude <= r2)
+                {
+                    e.RefreshCommand(scanInterval + 0.1f);
+                    // 지휘관과 강화 중인 잡몹 사이를 빛나는 주황 끈으로 연결
+                    var lr = GetTether(activeTethers++);
+                    lr.enabled = true;
+                    Vector3 to = e.transform.position + Vector3.up * 1.0f;
+                    for (int p = 0; p < TetherPoints; p++)
+                    {
+                        float t = p / (float)(TetherPoints - 1);
+                        Vector3 pos = Vector3.Lerp(from, to, t);
+                        float sag = Mathf.Sin(t * Mathf.PI);
+                        pos.y += sag * (0.28f + 0.08f * Mathf.Sin(Time.time * 6f + activeTethers + t * 4f));
+                        lr.SetPosition(p, pos);
+                    }
+                }
             }
+            for (int i = activeTethers; i < tethers.Count; i++)
+                if (tethers[i] != null) tethers[i].enabled = false;
         }
 
         protected override void Think(float dt)

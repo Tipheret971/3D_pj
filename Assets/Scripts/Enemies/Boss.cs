@@ -174,6 +174,7 @@ namespace TowerClimb
             CancelTelegraph();
             OnAttackCancelled();
             transitionUntil = Now + transitionTime;
+            EnemyVfx.SpawnPhaseBarrier(this, transitionTime);
             OnPhaseChanged(Phase);
         }
     }

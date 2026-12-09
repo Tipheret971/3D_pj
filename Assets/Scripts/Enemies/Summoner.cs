@@ -156,6 +156,7 @@ namespace TowerClimb
                 Enemy prefab = PrefabFor(set[i]);
                 if (prefab == null) continue;
                 Vector3 pos = FindSpot(start + 360f * i / set.Length);
+                EnemyVfx.SpawnSummonPortal(pos);
                 Enemy e = runner.Summon(prefab, pos, Player.position - pos);
                 if (e != null && e.kind == EnemyKind.Elite)
                     e.ApplyScaling(e.HpMultiplier * summonEliteHpRatio, e.AttackMultiplier);

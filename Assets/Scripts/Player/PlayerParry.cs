@@ -115,10 +115,15 @@ namespace TowerClimb
                 if (dealt && amount > 0)
                 {
                     var passives = GetComponent<PlayerPassives>();
-                    if (passives != null) passives.OnDamageDealt(amount);
+                    if (passives != null) passives.OnDamageDealt(amount, attacker.transform.position + Vector3.up * 1f);
                 }
             }
 
+            if (controller.cameraPivot != null)
+            {
+                Vector3 flashPos = controller.cameraPivot.position + controller.cameraPivot.forward * 0.75f + controller.cameraPivot.right * 0.08f;
+                CombatVfx.SpawnParryFlash(flashPos, controller.cameraPivot.forward, level >= 3);
+            }
             controller.Freeze(0.10f);
             if (shake != null) shake.Shake(1.5f);
             return true;

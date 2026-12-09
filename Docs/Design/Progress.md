@@ -1,6 +1,6 @@
 # 진행 현황 (구현 로드맵)
 
-> 갱신: 2026-12-09 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
+> 갱신: 2026-12-10 · 다른 컴퓨터·세션에서 이어 작업할 때 가장 먼저 읽는다. 단계를 끝낼 때마다 이 문서를 고친다.
 > 기획 내용은 [README](README.md)의 문서들이 기준이고, 이 문서는 "어디까지 만들었고 무엇이 남았나"만 적는다.
 
 ## 1. 이어서 작업하는 방법
@@ -38,6 +38,8 @@
 | M6-10 | 45층 라이프코어 3D 모델(꼭짓점을 세운 거친 보라 광물 정육면체, 뼈대 없음) + 1초마다 축을 바꿔 도는 붉은 반투명 정육면체(`LifeCoreVisual`), 접근 제한 벽 | 9a11c3c |
 | M6-11 | 옥상 장검 기사 3D 모델(보라 균열 갑옷의 언데드 검사), 보라 균열 양손 장검 소품, 모든 동작을 양손검 동작으로(사용자가 고른 믹사모 동작을 VARCO 뼈대로 옮겨 구움 `MixamoRetarget`, 걷기 4방향, 도약·충격파 역수 파지, 반격 발동은 회전베기, 동작별 검 방향, 그로기 동작) | ad0bfe0 |
 | M6-12 | 플레이어 1인칭 검(장갑 손 + 수수한 강철 장검) 3D 모델, `SwordView` 코드 자세(사용자 그림대로 1타 오른쪽 아래 → 왼쪽 위, 2타 반대, 3타 가운데 찌르기, 일격 위로 치켜들어 수직 내려베기, 패링·대시), 자세 미리보기 `SwordViewPreview` | 000ccb7 |
+| M6-13 | 공격 표시 규칙 통일(`AttackPalette`, `JumpPlanes`): 색은 판정으로만(몸 색·반투명 장판·솟는 면·10층 노랑 예외·돌진 경로 제거), 드래곤 착지 순간 맵 전체 충격 | d070c5c |
+| M6-14 | 전투 이펙트 1·2단계(`VfxAssets`, `CombatVfx`, `EnemyVfx`): 플레이어 검 궤적·타격·패링 섬광·일격·검기 입체 초승달/창·패시브 + 보스 페이즈 보호막·자폭체 살점 파편·마법사/50층 순수 흑마법 구체·지휘관 버프 끈·소환사 보라 연기·골렘 자갈/흑마법 스파크·메테오 범위 화염/불똥·드래곤 3중 화염 브레스·X자 흑염 검광·사망 영혼 소멸 | 미커밋 (작업 중) |
 
 ## 3. 남은 작업
 
@@ -48,14 +50,14 @@
 - **게임 기능:** 1층~옥상 전 구간이 플레이 가능하다(M0~M5 완료). 특수 능력 9종, 잡몹 4종, 엘리트 3종, 5~50층 보스 10종과 옥상 최종 보스, 옥상 클리어 처리까지 있다. 모든 보스를 사용자가 한 번 이상 플레이해 수치를 고쳤다.
 - **3D 모델(M6):** 잡몹·엘리트 전부와 보스 11종(5~50층, 옥상)을 모두 VARCO 3D 모델로 바꿨다. 옥상 장검 기사는 동작만 사용자가 고른 믹사모 동작을 옮겨 썼다(`MixamoRetarget`, 05 12.6).
 - **확인:** M6-11 옥상 장검 기사까지 모든 모델을 사용자가 확인했다(2026-12-09). 장검 기사의 경직·도약 동작은 아직 예전 Great Sword Pack 동작이라, 어색하면 믹사모에서 받아 같은 방법으로 바꾼다.
-- **기획서:** 2026-12-08 문서 점검으로 코드와 맞췄다(04 v7.0, 05 v0.56, 01 v0.4, 02 v0.9, 03 v0.19).
+- **기획서:** 2026-12-10 문서 점검으로 코드와 맞췄다(01 v0.5, 02 v0.9, 03 v0.19, 04 v7.5, 05 v0.66).
 
 **다음 할 일 (순서대로)**
 
 1. 그로기 밸런싱(05 8.4) **1차 반영(2026-12-09):** 기록 장치 `GroggyLog`(05 8.4.1)로 5층~옥상을 한 번씩 플레이한 기록을 보고 골렘 500 → 300, 소환사 200 → 80, 대마법사 300 → 200으로 줄였다. 나머지는 클리어한 판 기준 1~3번이라 그대로(쌍검 기사 2, 골렘(re) 2, 드래곤 2, 쌍검 기사(re) 3, 라이프코어 2~3, 마법사(re) 2+기사 1, 장검 기사는 패턴 그로기 4번·게이지 0번). 고친 값으로 한 번 더 플레이해 확인한다.
    - 같은 플레이테스트 반영: 투척병 화살 3D 모델, 엘리트 HP 바를 머리 바로 위로, 소환사가 부른 엘리트 최대 HP 60%, 고스트 벽 통과·아레나 18 m 안 제한(외벽 끼임), 대마법사 얼음 화살 1/3 속도·2페이즈 되돌아옴, 드래곤 HP -10%·2페이즈 발밑 장판, 장검 기사 3페이즈 차징 파훼 그로기 8초(04 v7.3).
    - 기록에서 본 것: 페이즈 전환과 패턴 그로기가 끝날 때 게이지가 0이 되어 쌓던 게이지가 사라진다(장검 기사가 게이지로 한 번도 그로기되지 않은 이유). 사용자 결정(2026-12-09): 규칙은 그대로 둔다(05 C6). 수정한 값은 사용자가 플레이로 확인했다.
-2. **범위 표시 규칙을 통일했다(2026-12-09, 05 12.9, 사용자 플레이 확인 전)** — 색은 판정으로만, 근접·돌진은 바닥 표시 없이 몸 색, 장판 반투명 빨강/보라 + 안쪽 원, 점프 장판은 솟는 면, 10층 낙하 장판만 희미한 노랑. 남은 것: 이펙트 일괄 교체(아래 작업 메모, 장검 기사 갑옷 틈의 일렁이는 영혼 포함), 효과음(VARCO Sound), 실제 UI 교체(3.4). **플레이어 1인칭 검은 넣었다(M6-12, 2026-12-09, 05 12.8)** — 장갑 손 + 수수한 강철 장검, 공격·패링·일격 자세는 코드.
+2. **범위 표시 규칙을 통일했다(2026-12-09, 05 12.9)** — 색은 판정으로만, 근접·돌진은 바닥 표시 없이 몸 색, 장판 반투명 빨강/보라 + 안쪽 원, 점프 장판은 솟는 면, 10층 낙하 장판만 희미한 노랑. **플레이어 1인칭 검은 넣었다(M6-12, 2026-12-09, 05 12.8)** — 장갑 손 + 수수한 강철 장검, 공격·패링·일격 자세는 코드. **이펙트 1단계(플레이어 전투·능력)와 2단계(공용 적·보스 + 피드백 8건 반영, 드래곤 브레스 포함)를 완료했다(2026-12-09, 05 12.10, 플레이 확인 완료)** — 선명한 스타일라이즈드 판타지 톤(`VfxAssets`, `CombatVfx`, `EnemyVfx`). 남은 것: 이펙트 3단계(장검 기사 갑옷 틈 영혼·차징 기 흡수·차징 종베기·회전베기 맵 전체 효과·반격 폭발, 대마법사 배리어, 고스트 안개/바람, 라이프코어), 효과음(VARCO Sound), 실제 UI 교체(3.4).
 3. 레벨 디자인 뒤 전투 수치 확정(C5).
 
 시험은 준비화면 F10·F11로 해당 층에 들어가 한다.
@@ -169,7 +171,7 @@
 - **문서 점검 (2026-12-08)**: 코드와 기획서 전체 대조. 코드 수정 1건 — 드래곤 비행 돌진이 공중에서도 맞히던 문제(위 M6-9). 나머지는 기획서를 코드에 맞춤: 04 v7.0(모델 구현 표시, 지휘관 이동 1 m/s, 엘리트 수, 방패병 자리, 모든 보스 층 구현, 브레스 사거리, 피어 연계, 라이프코어 2페이즈 확률), 05 v0.56(방패병 HP·감소율, 피격 경직·넉백, 강공격·회피 불가 목록, 패링 테두리, 애니메이션 훅, 보스는 피격 동작을 쓰지 않음, 검 판정 유지 0.1초), 01 v0.4·02 v0.9·03 v0.19(구현 상태, Title 미구현, 보스 예고). 보스 피격 동작(`HitLight`·`HitStrong`)이 재생되지 않는 것은 지금 동작 그대로 두고 기록만 했다(05 12.6).
 - 플레이테스트 반영: 달리기 동작이 옆을 보고, 공격 준비 동작이 반대로 돌아가던 문제 → 매 프레임 골반 방향을 정면으로 고정(05 12.6). 돌려 베기는 잡몹에 번거로워 단순한 내려치기로 교체(사용자 의견).
 - **Git LFS:** FBX·PNG·JPG·TGA·PSD·EXR·GLB·OBJ·WAV·MP3·OGG는 LFS로 올린다(`.gitattributes`). FBX 하나가 약 10 MB(모델·텍스처가 동작 파일마다 들어 있음)라서다.
-- 프리미티브 도형을 VARCO 3D 모델로, 효과음·음악은 VARCO Sound로 교체. 패링 성공 문구는 모션·이펙트로 대체한다.
+- 프리미티브 도형을 VARCO 3D 모델로 교체 완료(M6-1~M6-12), 패링 성공 문구는 모션·이펙트로 대체했다(05 12.10). 효과음·음악은 VARCO Sound로 교체 예정.
 - 임시 IMGUI HUD·준비화면을 실제 UI로 교체(한글 글꼴 결정 포함).
 
 ### 3.5 그 밖의 미결·보류
@@ -186,9 +188,10 @@
 
 | 영역 | 파일 |
 |---|---|
-| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput`, `CameraShake` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `HangFromBone`(손에 매단 소품, 지휘관 등불), `AoeZone`, `Boss`(보스 기반), `GroggyLog`(그로기 밸런싱 기록, 05 8.4.1), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `DarkOrb`(50층 어둠의 구체), `Dragon`, `LifeCore`, `LifeCoreVisual`(라이프코어 결정·붉은 정육면체 움직임), `LongswordKnight`(옥상), `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `SpinVisual`(굴러가는 돌 회전 외형), `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `SwordView`(1인칭 검), `PlayerPassives`, `GameInput`, `CameraShake` |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화·버프 끈, `Enemy.RefreshCommand`), `HangFromBone`(손에 매단 소품, 지휘관 등불), `AttackPalette`(공격 표시 색 통일), `JumpPlanes`(점프 회피 솟는 면), `AoeZone`, `Boss`(보스 기반), `GroggyLog`(그로기 밸런싱 기록, 05 8.4.1), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `DarkOrb`(50층 어둠의 구체), `Dragon`, `LifeCore`, `LifeCoreVisual`(라이프코어 결정·붉은 정육면체 움직임), `LongswordKnight`(옥상), `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `SpinVisual`(굴러가는 돌 회전 외형), `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
+| 이펙트 | `Assets/Scripts/Vfx/` — `VfxAssets`(URP 파티클/트레일 공용 재질·프로시저럴 텍스처·검기 메시), `CombatVfx`(플레이어 전투·능력 이펙트 팩토리), `EnemyVfx`(공용 적·보스 이펙트 팩토리) |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |
 | 저장 | `Assets/Scripts/Core/SaveManager.cs` (`save.json`은 `Application.persistentDataPath`) |

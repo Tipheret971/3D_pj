@@ -71,6 +71,7 @@ namespace TowerClimb
                 frenzyUntil = Time.time + AbilityRules.FrenzyDuration[frenzyLevel - 1];
                 frenzyReadyAt = Time.time + AbilityRules.FrenzyRearm;
                 Announce("폭주!");
+                CombatVfx.SpawnFrenzyBurst(transform.position + Vector3.up * 0.9f);
             }
 
             // 시간 감속: 새 저스트 회피가 생겼으면 발동
@@ -82,6 +83,7 @@ namespace TowerClimb
                     slowUntil = Time.time + AbilityRules.TimeSlowDuration[slowLevel - 1];
                     slowReadyAt = Time.time + AbilityRules.TimeSlowRearm[slowLevel - 1];
                     Announce("시간 감속!");
+                    CombatVfx.SpawnTimeSlowBurst(transform.position + Vector3.up * 0.5f);
                 }
             }
 
@@ -133,7 +135,8 @@ namespace TowerClimb
                                   : stepIndex == 1 ? SwordWave.Shape.Slash2
                                   : SwordWave.Shape.Thrust;
             var passives = GetComponent<PlayerPassives>();
-            SwordWave.Spawn(origin, cam.rotation, shape, waveLevel, damage, passives != null ? passives.OnDamageDealt : (System.Action<int>)null);
+            System.Action<int, Vector3> onHit = passives != null ? (dmg, pos) => passives.OnDamageDealt(dmg, pos) : null;
+            SwordWave.Spawn(origin, cam.rotation, shape, waveLevel, damage, onHit);
         }
     }
 }

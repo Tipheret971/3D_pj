@@ -58,9 +58,15 @@ namespace TowerClimb
         PlayerCombat combat;
         PlayerParry parry;
         PlayerStrike strike;
+        PlayerTriggers triggers;
         PlayerController controller;
         PlayerHealth health;
         Transform model;
+
+        TrailRenderer slashTrail;
+        ParticleSystem chargePs;
+        ParticleSystem frenzyPs;
+        Gradient trailNormalGrad, trailStrikeGrad, trailFrenzyGrad;
 
         Pose current;
         Pose swingStart;   // 이번 타를 시작할 때의 자세 (준비 동작은 여기서 출발)
@@ -73,6 +79,7 @@ namespace TowerClimb
             combat = GetComponentInParent<PlayerCombat>();
             parry = GetComponentInParent<PlayerParry>();
             strike = GetComponentInParent<PlayerStrike>();
+            triggers = GetComponentInParent<PlayerTriggers>();
             controller = GetComponentInParent<PlayerController>();
             health = GetComponentInParent<PlayerHealth>();
             if (modelPrefab != null)
@@ -81,19 +88,173 @@ namespace TowerClimb
                 model.localRotation = Quaternion.Euler(0f, modelTwist, 0f);
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // 1인칭 소품은 그림자를 드리우지 않는다
+                SetupSwordVfx();
             }
             current = rest;
             Apply(current);
             if (controller != null) lastPlayerPos = controller.transform.position;
         }
 
+        void SetupSwordVfx()
+        {
+            // 1. 칼날 궤적 (칼끝 근처에 부착, 휘두르는 순간에만 emitting)
+            var trailGo = new GameObject("SlashTrail");
+            trailGo.transform.SetParent(transform, false);
+            trailGo.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            slashTrail = trailGo.AddComponent<TrailRenderer>();
+            slashTrail.time = 0.13f;
+            slashTrail.minVertexDistance = 0.02f;
+            slashTrail.widthCurve = new AnimationCurve(
+                new Keyframe(0f, 0.24f), new Keyframe(0.45f, 0.14f), new Keyframe(1f, 0f));
+            slashTrail.sharedMaterial = VfxAssets.TrailAdditive;
+            slashTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            slashTrail.emitting = false;
+
+            trailNormalGrad = MakeTrailGrad(Color.white, CombatVfx.SteelCyan);
+            trailStrikeGrad = MakeTrailGrad(Color.white, CombatVfx.StrikeGold);
+            trailFrenzyGrad = MakeTrailGrad(CombatVfx.StrikeGold, CombatVfx.FrenzyRed);
+            slashTrail.colorGradient = trailNormalGrad;
+
+            // 2. 일격 차징 기 모으기 파티클 (검 손잡이~중간으로 빨려 들어감)
+            var chargeGo = new GameObject("StrikeChargeVfx");
+            chargeGo.transform.SetParent(transform, false);
+            chargeGo.transform.localPosition = new Vector3(0f, 0.32f, 0f);
+            chargePs = chargeGo.AddComponent<ParticleSystem>();
+            var cm = chargePs.main;
+            cm.playOnAwake = false;
+            cm.loop = true;
+            cm.startLifetime = 0.28f;
+            cm.startSpeed = 0f;
+            cm.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            cm.startColor = CombatVfx.StrikeGold;
+            cm.simulationSpace = ParticleSystemSimulationSpace.Local;
+            cm.maxParticles = 40;
+
+            var ce = chargePs.emission;
+            ce.rateOverTime = 35f;
+
+            var cs = chargePs.shape;
+            cs.shapeType = ParticleSystemShapeType.Sphere;
+            cs.radius = 0.55f;
+            cs.radiusThickness = 0.35f;
+
+            var cv = chargePs.velocityOverLifetime;
+            cv.enabled = true;
+            cv.radial = -2.0f;
+
+            var cc = chargePs.colorOverLifetime;
+            cc.enabled = true;
+            var cGrad = new Gradient();
+            cGrad.SetKeys(
+                new[] { new GradientColorKey(CombatVfx.StrikeGold, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            cc.color = cGrad;
+
+            var cr = chargePs.GetComponent<ParticleSystemRenderer>();
+            cr.sharedMaterial = VfxAssets.GlowAdditive;
+            cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // 3. 폭주 중 검날 붉은 불티 오라
+            var frenzyGo = new GameObject("FrenzySwordVfx");
+            frenzyGo.transform.SetParent(transform, false);
+            frenzyGo.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            frenzyPs = frenzyGo.AddComponent<ParticleSystem>();
+            var fm = frenzyPs.main;
+            fm.playOnAwake = false;
+            fm.loop = true;
+            fm.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.40f);
+            fm.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+            fm.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+            fm.startColor = CombatVfx.FrenzyRed;
+            fm.simulationSpace = ParticleSystemSimulationSpace.World;
+            fm.maxParticles = 32;
+
+            var fe = frenzyPs.emission;
+            fe.rateOverTime = 24f;
+
+            var fs = frenzyPs.shape;
+            fs.shapeType = ParticleSystemShapeType.Box;
+            fs.scale = new Vector3(0.06f, 0.55f, 0.06f);
+
+            var fc = frenzyPs.colorOverLifetime;
+            fc.enabled = true;
+            var fGrad = new Gradient();
+            fGrad.SetKeys(
+                new[] { new GradientColorKey(CombatVfx.StrikeGold, 0f), new GradientColorKey(CombatVfx.FrenzyRed, 0.5f), new GradientColorKey(CombatVfx.FrenzyRed, 1f) },
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fc.color = fGrad;
+
+            var fr = frenzyPs.GetComponent<ParticleSystemRenderer>();
+            fr.sharedMaterial = VfxAssets.GlowAdditive;
+            fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        static Gradient MakeTrailGrad(Color head, Color tail)
+        {
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(head, 0f), new GradientColorKey(tail, 0.35f), new GradientColorKey(tail, 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.65f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            return g;
+        }
+
+        void UpdateSwordVfx(bool alive, int stepNo)
+        {
+            if (triggers == null) triggers = GetComponentInParent<PlayerTriggers>();
+            bool frenzy = alive && triggers != null && triggers.FrenzyActive;
+            bool charging = alive && strike != null && strike.IsCharging;
+            bool releasing = alive && strike != null && strike.IsReleasing;
+
+            if (slashTrail != null)
+            {
+                bool emit = false;
+                if (alive && stepNo > 0 && combat != null)
+                {
+                    float swingAt = Mathf.Max(0.01f, combat.StepHitStart - 0.05f);
+                    emit = combat.StepElapsed >= swingAt && combat.StepElapsed <= swingAt + swingTime + 0.04f;
+                    slashTrail.colorGradient = frenzy ? trailFrenzyGrad : trailNormalGrad;
+                }
+                else if (releasing)
+                {
+                    emit = true;
+                    slashTrail.colorGradient = trailStrikeGrad;
+                }
+                slashTrail.emitting = emit;
+            }
+
+            if (chargePs != null)
+            {
+                if (charging)
+                {
+                    float p = strike.ChargeProgress;
+                    var em = chargePs.emission;
+                    em.rateOverTime = Mathf.Lerp(20f, strike.HasSuperArmor ? 75f : 55f, p);
+                    var cm = chargePs.main;
+                    cm.startColor = p >= 1f ? Color.white : (strike.HasSuperArmor ? new Color(1f, 0.9f, 0.45f) : CombatVfx.StrikeGold);
+                    if (!chargePs.isPlaying) chargePs.Play();
+                }
+                else if (chargePs.isPlaying)
+                {
+                    chargePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+            }
+
+            if (frenzyPs != null)
+            {
+                if (frenzy && !frenzyPs.isPlaying) frenzyPs.Play();
+                else if (!frenzy && frenzyPs.isPlaying) frenzyPs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+
         void LateUpdate()
         {
             if (model == null) return;
-            model.gameObject.SetActive(health == null || !health.IsDead);
+            bool alive = health == null || !health.IsDead;
+            model.gameObject.SetActive(alive);
             float dt = Time.deltaTime;
 
             int stepNo = combat != null ? combat.CurrentStepNumber : 0;
+            UpdateSwordVfx(alive, stepNo);
             if (stepNo > 0)
             {
                 if (stepNo != lastStep) swingStart = current;   // 새 타: 지금 자세에서 출발

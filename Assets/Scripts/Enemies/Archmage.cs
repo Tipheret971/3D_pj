@@ -159,7 +159,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     Meteor.Spawn(GroundAt(Player.position), meteorRadius, meteorDelay, Dmg(meteorDamageMultiplier), meteorHitHeight, 3f,
-                                 effectMaterial, rockMaterial, rockVisual: meteorVisualPrefab);
+                                 effectMaterial, rockMaterial, rockVisual: meteorVisualPrefab, darkFlame: darkOrbs);
                     if (Phase >= 2)
                     {
                         // 작은 메테오를 큰 메테오 예고 동안 나눠 떨어뜨려 이동을 방해한다
@@ -178,7 +178,7 @@ namespace TowerClimb
                     Vector3 spot = new Vector3(Player.position.x + o.x, 0f, Player.position.z + o.y);
                     if (spot.magnitude > 19f) spot = spot.normalized * 19f;
                     Meteor.Spawn(spot, smallMeteorRadius, smallMeteorDelay, Dmg(smallMeteorDamageMultiplier), meteorHitHeight, 1f,
-                                 effectMaterial, rockMaterial, rockVisual: meteorVisualPrefab);
+                                 effectMaterial, rockMaterial, rockVisual: meteorVisualPrefab, darkFlame: darkOrbs);
                     if (--pending <= 0) EnterRecover(meteorRecover);
                     break;
 

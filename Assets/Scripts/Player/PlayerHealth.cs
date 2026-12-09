@@ -51,6 +51,7 @@ namespace TowerClimb
                 {
                     lastJustDodgeDashTime = controller.DashStartTime;
                     LastJustDodgeTime = Time.time;
+                    CombatVfx.SpawnJustDodgeBurst(transform.position + Vector3.up * 0.9f);
                 }
                 return false;
             }

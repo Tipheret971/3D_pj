@@ -26,6 +26,7 @@ namespace TowerClimb
         Transform target;
         PlayerHealth player;
         PlayerParry parry;
+        EnemyVfx.DarkFlameOrbFx orbFx;
 
         /// <summary>쫓거나 되돌아가는 중이면 true (보스는 이때 다음 구체를 보내지 않는다)</summary>
         public bool Busy => mode != Mode.Orbit;
@@ -44,11 +45,8 @@ namespace TowerClimb
 
         public static DarkOrb Spawn(Archmage owner, float startAngle, float orbitRadius, float speed, float life, int damage, Material material)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "DarkOrb";
-            Destroy(go.GetComponent<Collider>());
-            go.transform.localScale = Vector3.one * Diameter;
-            if (material != null) go.GetComponent<Renderer>().sharedMaterial = material;
+            // 판정만 남기고 메시/머터리얼 없이 흑마법 그 자체가 타오르는 순수 이펙트 구체로 구현
+            var go = new GameObject("DarkOrb");
             var o = go.AddComponent<DarkOrb>();
             o.owner = owner;
             o.angle = startAngle;
@@ -59,6 +57,7 @@ namespace TowerClimb
             o.player = FindAnyObjectByType<PlayerHealth>();
             if (o.player != null) o.parry = o.player.GetComponent<PlayerParry>();
             o.transform.position = o.OrbitPoint();
+            o.orbFx = EnemyVfx.AttachDarkFlameOrb(go.transform, Diameter * 1.15f, EnemyVfx.DarkPurple, EnemyVfx.DarkMagenta);
             return o;
         }
 
@@ -103,6 +102,7 @@ namespace TowerClimb
                     transform.position = Vector3.MoveTowards(transform.position, home, ReturnSpeed * dt);
                     if ((transform.position - home).magnitude <= owner.transform.localScale.x * 0.5f + 0.2f)
                     {
+                        EnemyVfx.SpawnMagicImpact(transform.position, CombatVfx.ParryCyan, 1.5f);
                         owner.OnOrbReturned();
                         Destroy(gameObject);
                     }
@@ -127,8 +127,16 @@ namespace TowerClimb
                 projectile = true,
             });
 
-            if (parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time)) mode = Mode.Return;
-            else Destroy(gameObject);
+            if (parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time))
+            {
+                mode = Mode.Return;
+                if (orbFx != null) orbFx.SetColor(CombatVfx.ParryCyan, CombatVfx.StrikeGold, true);
+            }
+            else
+            {
+                EnemyVfx.SpawnMagicImpact(transform.position, EnemyVfx.DarkPurple, 1.1f);
+                Destroy(gameObject);
+            }
         }
     }
 }

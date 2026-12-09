@@ -365,6 +365,7 @@ namespace TowerClimb
             // 3D 모델이 있으면 쓰러지는 동작을 보여 준 뒤 사라진다 (M6)
             float deathTime = Anim != null && !vanish ? Anim.OnDeath() : 0f;
             if (deathTime <= 0f) SetVisible(false);
+            if (!vanish) EnemyVfx.SpawnDeathDissolve(transform.position, kind == EnemyKind.Boss);
             Died?.Invoke(this);
 
             if (respawnDelay > 0f) respawnAt = Time.time + Mathf.Max(respawnDelay, deathTime + 0.5f);

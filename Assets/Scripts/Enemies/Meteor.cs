@@ -13,6 +13,7 @@ namespace TowerClimb
 
         float radius, delay, elapsed, hitHeight, knockback;
         bool dodgeable;   // true면 대시 무적으로 피한다 (35층 드래곤 화염구)
+        bool darkFlame;   // true면 50층 보라 흑염, false면 25층·35층 화염/불똥
         int damage;
         bool exploded;
         Transform fill, rock;
@@ -27,7 +28,7 @@ namespace TowerClimb
         }
 
         public static Meteor Spawn(Vector3 groundPoint, float radius, float delay, int damage, float hitHeight, float knockback,
-                                   Material zoneMat, Material rockMat, bool dodgeable = false, GameObject rockVisual = null)
+                                   Material zoneMat, Material rockMat, bool dodgeable = false, GameObject rockVisual = null, bool darkFlame = false)
         {
             var root = new GameObject("Meteor");
             root.transform.position = groundPoint;
@@ -38,6 +39,7 @@ namespace TowerClimb
             m.hitHeight = hitHeight;
             m.knockback = knockback;
             m.dodgeable = dodgeable;
+            m.darkFlame = darkFlame;
 
             // 장판 색은 AttackPalette(대시로 피하면 빨강, 못 피하면 보라). 떨어지는 바위로 터질 때를 알 수 있어 안쪽 차오르는 원은 없다
             // (사용자 결정 2026-12-09, 05 12.9). 안쪽 원판은 터지는 순간의 번쩍임에만 쓴다
@@ -70,6 +72,7 @@ namespace TowerClimb
             rock.transform.localScale = Vector3.one * size;
             rock.transform.localPosition = Vector3.up * DropHeight;
             m.rock = rock.transform;
+            EnemyVfx.AttachMeteorTrail(rock.transform, darkFlame, size);
 
             Active.Add(m);
             return m;
@@ -90,6 +93,7 @@ namespace TowerClimb
         {
             exploded = true;
             fillRenderer.enabled = true;   // 같은 색을 밝게 번쩍인다
+            EnemyVfx.SpawnMeteorImpact(transform.position, radius, darkFlame);
             Destroy(gameObject, 0.15f);
 
             var player = FindAnyObjectByType<PlayerHealth>();

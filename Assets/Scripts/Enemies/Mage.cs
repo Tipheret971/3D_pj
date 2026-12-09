@@ -120,18 +120,16 @@ namespace TowerClimb
             Vector3 muzzle = transform.position + Vector3.up * 0.4f + transform.forward * (r + projectileSize * 0.5f + 0.2f);
             Vector3 aim = Player.position + Vector3.up * 1.2f;
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "MageOrb";
-            Destroy(go.GetComponent<Collider>());
+            // 판정만 남기고 메시/머터리얼 없이 흑마법으로 타오르는 순수 이펙트 구체로 구현
+            var go = new GameObject("MageOrb");
             go.transform.position = muzzle;
-            go.transform.localScale = Vector3.one * projectileSize;
-            if (projectileMaterial != null) go.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
 
             var p = go.AddComponent<Projectile>();
             p.speed = projectileSpeed;
             p.radius = projectileSize * 0.5f;
             p.lifetime = 8f;
             p.Launch(aim - muzzle, AttackDamage);
+            EnemyVfx.AttachDarkFlameOrb(go.transform, projectileSize, EnemyVfx.DarkPurple, EnemyVfx.DarkMagenta);
         }
 
         protected override void OnInterrupted()
