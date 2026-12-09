@@ -13,10 +13,6 @@ namespace TowerClimb
     /// </summary>
     public class Dragon : Boss
     {
-        static readonly Color NormalTelegraph = new Color(1f, 0.55f, 0.1f);       // 패링 가능: 주황
-        static readonly Color UnparryableTelegraph = Color.red;                   // 패링 불가: 빨강 (04 3.3)
-        static readonly Color FearTelegraph = new Color(0.2f, 0.45f, 1f);         // 드래곤 피어: 파랑 (04 8.5)
-        static readonly Color WarnColor = new Color(1f, 0.25f, 0.1f, 0.3f);
         static readonly Color FireColor = new Color(1f, 0.55f, 0.1f, 0.6f);
 
         [Tooltip("장판·경로·브레스 표시용 반투명 재질")] public Material effectMaterial;
@@ -101,6 +97,7 @@ namespace TowerClimb
         public float landRingSpeed = 20f;
         [Tooltip("착지 충격은 바닥에서 이 높이 아래에 있으면 맞는다(일반 점프로 넘음)")] public float landHitHeight = 0.6f;
         public float landDamageMultiplier = 1f;
+        [Tooltip("내려앉는 순간 맵 전체 충격(발이 landHitHeight 아래면 맞음, 점프로만 피함). 사용자 요청 2026-12-09, 배율은 임의")] public float landImpactDamageMultiplier = 1f;
         public float landRecover = 1.2f;
 
         [Header("3D 모델 동작 (05 12.6)")]
@@ -125,8 +122,8 @@ namespace TowerClimb
         float groundY;
 
         Transform fx;
-        GameObject breathFan, sweepFan, sweepBeam, dashLane, landRing;
-        Renderer breathFanR, sweepFanR, sweepBeamR, dashLaneR;
+        GameObject breathFan, sweepFan, sweepBeam, landRing;
+        Renderer breathFanR, sweepFanR, sweepBeamR;
 
         float BodyRadius => transform.localScale.x * 0.5f;
         Vector3 Feet => new Vector3(transform.position.x, transform.position.y - transform.localScale.y, transform.position.z);   // 지금 높이 기준(공중이면 발도 공중)
@@ -177,7 +174,7 @@ namespace TowerClimb
                         TurnToward(Player.position, 360f);   // 둘째 앞발은 다시 플레이어 쪽으로
                         state = State.PawSecond;
                         SelectAttackAnim(5);   // 둘째 앞발: 다른 발로 한 번 더 내려친다 (Attack6)
-                        BeginTelegraph(pawSecondDelay, NormalTelegraph);
+                        BeginTelegraph(pawSecondDelay);
                     }
                     break;
 
@@ -225,7 +222,7 @@ namespace TowerClimb
                     if (d <= PawReach * 0.8f || stateTimer >= 1.2f)
                     {
                         state = State.PawWindup;
-                        BeginTelegraph(pawTelegraph, NormalTelegraph);
+                        BeginTelegraph(pawTelegraph);
                     }
                     break;
                 }
@@ -284,7 +281,7 @@ namespace TowerClimb
                 fearReadyAt = Now + fearCooldown;
                 state = State.FearWindup;
                 SelectAttackAnim(2);   // 날개를 펼친 포효
-                BeginTelegraph(fearTelegraph, FearTelegraph);
+                BeginTelegraph(fearTelegraph, AttackKind.Unavoidable);   // 속박은 피할 수 없다 = 보라(예전 파랑)
                 return;
             }
             if (Now >= dashReadyAt && (d > PawReach || Random.value < 0.4f)) { StartDash(); return; }
@@ -295,7 +292,7 @@ namespace TowerClimb
                 state = State.BreathWindup;
                 breathRotation = transform.rotation;
                 SelectAttackAnim(1);   // 숨을 들이켰다 불을 뿜는 동작
-                BeginTelegraph(breathTelegraph, UnparryableTelegraph, instant: true);
+                BeginTelegraph(breathTelegraph, AttackKind.Unavoidable);   // 브레스는 패링·회피 불가
                 ShowBreathWarn();
                 return;
             }
@@ -303,17 +300,17 @@ namespace TowerClimb
             if (d <= PawReach)
             {
                 state = State.PawWindup;
-                BeginTelegraph(pawTelegraph, NormalTelegraph);
+                BeginTelegraph(pawTelegraph);
             }
         }
 
-        // 꼬리 휩쓸기: 몸을 틀며 꼬리로 주위를 한 바퀴 쓴다. 패링 불가(빨강, 플레이테스트 2026-12-08)
+        // 꼬리 휩쓸기: 몸을 틀며 꼬리로 주위를 한 바퀴 쓴다. 패링 불가(몸이 살짝 붉어짐, 플레이테스트 2026-12-08)
         void BeginTail()
         {
             tailReadyAt = Now + tailCooldown;
             state = State.TailWindup;
             SelectAttackAnim(3);   // 꼬리 휩쓸기 동작
-            BeginTelegraph(tailTelegraph, UnparryableTelegraph, instant: true);
+            BeginTelegraph(tailTelegraph, AttackKind.Unparryable);
         }
 
         void EnterRecover(float seconds)
@@ -347,9 +344,7 @@ namespace TowerClimb
         void SpawnPawZone()
         {
             Vector3 p = Player.position;
-            var zone = AoeZone.Spawn(new Vector3(p.x, 0f, p.z), pawZoneRadius, pawZoneDelay, Dmg(pawZoneDamageMultiplier), effectMaterial,
-                new Color(0.6f, 0.05f, 0.05f, 0.6f), new Color(1f, 0.15f, 0.1f, 0.7f));
-            zone.undodgeable = true;
+            AoeZone.Spawn(new Vector3(p.x, 0f, p.z), pawZoneRadius, pawZoneDelay, Dmg(pawZoneDamageMultiplier), effectMaterial, undodgeable: true);   // 보라
         }
 
         void Tail()
@@ -387,7 +382,7 @@ namespace TowerClimb
             bool sweep = Phase >= 2;
             GameObject fan = sweep ? sweepFan : breathFan;
             PlaceOnGround(fan, breathRotation);
-            SetColor(sweep ? sweepFanR : breathFanR, WarnColor);
+            SetColor(sweep ? sweepFanR : breathFanR, AttackPalette.Zone(true));   // 패링·회피 불가 범위 = 반투명 보라
             fan.SetActive(true);
         }
 
@@ -480,14 +475,9 @@ namespace TowerClimb
             dashEnd = start + dir * RayToArenaEdge(start, dir);
             transform.rotation = Quaternion.LookRotation(dir);
 
-            Vector3 mid = (dashStart + dashEnd) * 0.5f;
-            float length = Vector3.Distance(dashStart, dashEnd);
-            dashLane.transform.SetPositionAndRotation(mid + Vector3.up * 0.04f, Quaternion.LookRotation(dir));
-            dashLane.transform.localScale = new Vector3(dashWidth, 0.02f, length);
-            SetColor(dashLaneR, WarnColor);
-            dashLane.SetActive(true);
+            // 돌진 경로는 표시하지 않는다(05 12.9). 몸만 살짝 붉어진다
             SelectAttackAnim(-1);   // 공중 예고는 날갯짓을 그대로 둔다
-            BeginTelegraph(telegraph, UnparryableTelegraph, instant: true);
+            BeginTelegraph(telegraph, AttackKind.Unparryable);
         }
 
         /// <summary>start에서 dir 방향으로 아레나 경계(반지름 arenaRadius)까지의 거리</summary>
@@ -503,7 +493,6 @@ namespace TowerClimb
         {
             state = State.DashGo;
             dashHit = false;
-            SetColor(dashLaneR, FireColor);
             dashFromHeight = transform.position.y - groundY;   // 공중에서 그대로 출발해 곡선으로 내려온다(플레이테스트 2026-12-08: 예전에는 순간이동하듯 바닥으로 내려왔다)
             FlashAttack();
         }
@@ -537,13 +526,11 @@ namespace TowerClimb
             if (dashesLeft > 0)
             {
                 // 2페이즈: 다시 날아올라 플레이어를 향해 한 번 더 (순간이동하지 않고 떠오른다)
-                dashLane.SetActive(false);
                 SetHeight(0f, next);
                 secondRise = true;
                 BeginRise(State.DashRise);
                 return;
             }
-            dashLane.SetActive(false);
             FaceTarget(Player.position);
             ChargeAnimEnd();
             EnterRecover(dashRecover);
@@ -614,7 +601,7 @@ namespace TowerClimb
             landRing.SetActive(true);
             state = State.LandWindup;
             SelectAttackAnim(-1);
-            BeginTelegraph(landTelegraph, UnparryableTelegraph, instant: true);
+            BeginTelegraph(landTelegraph, AttackKind.Unavoidable);   // 충격 고리는 패링·대시 불가, 점프 한 번으로 넘는다
         }
 
         void Land()
@@ -622,6 +609,10 @@ namespace TowerClimb
             landRing.SetActive(false);
             SetHeight(0f, landPoint);
             FlashAttack();
+            // 내려앉는 순간 맵 전체 충격: 패링·대시 불가, 그 순간 점프해 떠 있으면 피한다(사용자 요청 2026-12-09).
+            // 이어서 퍼지는 충격 고리는 따로 한 번 더 맞을 수 있다(가까우면 곧바로 지나간다)
+            if (Player.position.y - landPoint.y < landHitHeight)
+                Hit(Dmg(landImpactDamageMultiplier), 1.5f, parryable: false, dodgeable: false);
             ShockRing.Spawn(landPoint, landRingSpeed, landRadius, 1f, landHitHeight, Dmg(landDamageMultiplier),
                             effectMaterial, new Color(1f, 0.4f, 0.15f, 0.7f));
             FaceTarget(Player.position);
@@ -635,7 +626,6 @@ namespace TowerClimb
         {
             HideBreath();
             ChargeAnimEnd();
-            if (dashLane != null) dashLane.SetActive(false);
             if (landRing != null) landRing.SetActive(false);
             // 공중이나 돌진 중에 끊기면 그 자리 바닥으로 내려온다
             Vector3 flat = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -684,19 +674,14 @@ namespace TowerClimb
             sweepBeam = MakeFan("SweepBeam", sweepBeamAngle, breathRange + BodyRadius, out sweepBeamR);
             SetColor(sweepBeamR, FireColor);
 
-            dashLane = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            dashLane.name = "DashLane";
-            Destroy(dashLane.GetComponent<Collider>());
-            dashLane.transform.SetParent(fx, false);
-            dashLaneR = dashLane.GetComponent<Renderer>();
-            if (effectMaterial != null) dashLaneR.sharedMaterial = effectMaterial;
-
-            landRing = AoeZone.MakeDisc(fx, "LandRing", 0f, landRadius * 2f, effectMaterial, WarnColor).gameObject;
+            landRing = new GameObject("LandMarker");
+            landRing.transform.SetParent(fx, false);
+            AoeZone.MakeDisc(landRing.transform, "LandRing", 0f, landRadius * 2f, effectMaterial, AttackPalette.Zone(true));   // 대시 불가 = 반투명 보라
+            JumpPlanes.Attach(landRing.transform, landRadius, false, effectMaterial);   // 점프 한 번으로 넘는다 = 빨강 면이 솟음
 
             breathFan.SetActive(false);
             sweepFan.SetActive(false);
             sweepBeam.SetActive(false);
-            dashLane.SetActive(false);
             landRing.SetActive(false);
         }
 

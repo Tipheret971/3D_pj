@@ -914,7 +914,7 @@ MonoBehaviour:
   zoneRadius: 3
   zoneDelay: 1.2
   zoneSpread: 16
-  aoeMaterial: {fileID: 2100000, guid: b7b89e762fb52c0478148040ceb13a08, type: 2}
+  aoeMaterial: {fileID: 2100000, guid: ea88693b0321bf646bf44ebfca063d2a, type: 2}
   hpThresholds:
   - 0.8
   - 0.6

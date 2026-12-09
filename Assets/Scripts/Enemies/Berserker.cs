@@ -139,7 +139,6 @@ namespace TowerClimb
                     state = State.AoeWindup;
                     SelectAttackAnim(1);   // 3D 모델: 광역 = 회전 베기(05 12.6)
                     BeginTelegraph(aoeTelegraph);
-                    ShowIndicator();
                     return;
                 }
                 if (Now >= frontReadyAt)
@@ -235,18 +234,6 @@ namespace TowerClimb
         }
 
         // ---- 광역 공격 범위 표시 (바닥 원) ----
-
-        void ShowIndicator()
-        {
-            HideIndicator();
-            Vector3 feet = transform.position;
-            feet.y -= transform.localScale.y;   // 캡슐 높이 2 × 배율의 절반
-            Renderer body = GetComponentInChildren<Renderer>();
-            Renderer disc = AoeZone.MakeDisc(null, "BerserkerAoe", 0f, meleeRange * 2f,
-                body != null ? body.sharedMaterial : null, new Color(0.9f, 0.45f, 0.1f));
-            disc.transform.position = feet + Vector3.up * 0.02f;
-            aoeIndicator = disc.gameObject;
-        }
 
         void HideIndicator()
         {

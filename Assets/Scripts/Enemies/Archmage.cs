@@ -19,7 +19,6 @@ namespace TowerClimb
     /// </summary>
     public class Archmage : Boss
     {
-        static readonly Color Orange = new Color(1f, 0.55f, 0.1f);
 
         public float moveSpeed = 2.5f;
         [Tooltip("이보다 멀면 천천히 다가온다")] public float approachDistance = 8f;
@@ -231,35 +230,35 @@ namespace TowerClimb
             {
                 nextBarrier = Now + barrierCooldown;
                 SelectAttackAnim(3);   // 3D 모델: 배리어 = 지팡이를 세우고 주문을 외는 동작(05 12.6)
-                BeginTelegraph(barrierCast, Orange);
+                BeginTelegraph(barrierCast);   // 공격이 아닌 시전: 몸 색 없음
                 state = State.BarrierWindup;
             }
             else if (darkOrbs && Now >= nextOrbs && orbs.Count == 0)
             {
                 nextOrbs = Now + orbCooldown;
                 SelectAttackAnim(4);   // 3D 모델: 흑마법 구체 = 지팡이로 마력을 모으는 동작(50층 모델만)
-                BeginTelegraph(orbTelegraph, Orange);
+                BeginTelegraph(orbTelegraph);
                 state = State.OrbWindup;
             }
             else if (Now >= nextMeteor)
             {
                 nextMeteor = Now + meteorCooldown;
                 SelectAttackAnim(1);   // 3D 모델: 메테오 = 지팡이를 하늘로 치켜드는 소환 동작
-                BeginTelegraph(meteorCast, Color.red, instant: true);   // 패링 불가 공격은 처음부터 빨강
+                BeginTelegraph(meteorCast, AttackKind.Unavoidable);   // 메테오는 패링·회피 불가 = 보라
                 state = State.MeteorWindup;
             }
             else if (Now >= nextWave)
             {
                 nextWave = Now + waveCooldown;
                 SelectAttackAnim(2);   // 3D 모델: 파동 = 땅을 내려치는 동작
-                BeginTelegraph(waveTelegraph, Color.red, instant: true);
+                BeginTelegraph(waveTelegraph, AttackKind.Unavoidable);   // 파동은 패링·대시 불가(점프로 넘음)
                 state = State.WaveWindup;
             }
             else if (Now >= nextArrow)
             {
                 nextArrow = Now + arrowCooldown;
                 SelectAttackAnim(0);   // 3D 모델: 마법 화살 = 지팡이를 앞으로 내지르는 시전 동작
-                BeginTelegraph(arrowTelegraph, Orange);
+                BeginTelegraph(arrowTelegraph);
                 state = State.ArrowWindup;
             }
         }
@@ -365,7 +364,7 @@ namespace TowerClimb
                     undodgeable = true,
                     heavy = true,
                 });
-                var flash = AoeZone.MakeDisc(null, "BarrierBlast", 0f, 44f, effectMaterial, new Color(1f, 0.85f, 1f, 0.6f));
+                var flash = AoeZone.MakeDisc(null, "BarrierBlast", 0f, 44f, effectMaterial, AttackPalette.Burst(true));
                 flash.transform.position = new Vector3(0f, 0.05f, 0f);
                 Destroy(flash.gameObject, 0.25f);
             }
@@ -392,8 +391,8 @@ namespace TowerClimb
         void SetBarrierColor(float t)
         {
             if (barrierRenderer == null) return;
-            // 2페이즈는 시간이 갈수록 붉어져 폭발을 알린다
-            Color c = Phase >= 2 ? Color.Lerp(new Color(0.7f, 0.5f, 1f, 0.35f), new Color(1f, 0.2f, 0.2f, 0.55f), t)
+            // 2페이즈는 시간이 갈수록 진한 보라가 되어 패링·회피 불가 폭발을 알린다(05 12.9, 예전에는 빨강으로 변함)
+            Color c = Phase >= 2 ? Color.Lerp(new Color(0.7f, 0.5f, 1f, 0.35f), new Color(0.55f, 0.1f, 1f, 0.6f), t)
                                  : new Color(0.7f, 0.5f, 1f, 0.35f);
             var block = new MaterialPropertyBlock();
             block.SetColor("_BaseColor", c);

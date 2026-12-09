@@ -33,8 +33,8 @@ namespace TowerClimb
             r.nextTick = 0f;
             r.damage = damage;
             r.player = FindAnyObjectByType<PlayerHealth>();
-            AoeZone.MakeDisc(root.transform, "Rift", 0.025f, radius * 2f, mat, new Color(0.25f, 0.05f, 0.35f, 0.75f));
-            AoeZone.MakeDisc(root.transform, "Core", 0.03f, radius * 0.8f, mat, new Color(0.6f, 0.15f, 0.9f, 0.8f));
+            // 회피·패링 불가 장판 = 반투명 보라(05 12.9). 터지지 않고 머무르는 장판이라 안쪽 원은 없다
+            AoeZone.MakeDisc(root.transform, "Rift", 0.025f, radius * 2f, mat, AttackPalette.Zone(true));
             Active.Add(r);
             return r;
         }

@@ -15,8 +15,8 @@ namespace TowerClimb
     /// </summary>
     public class LifeCore : Boss
     {
-        static readonly Color WarnColor = new Color(1f, 0.2f, 0.15f, 0.3f);
-        static readonly Color BurstColor = new Color(1f, 0.85f, 0.6f, 0.75f);
+        static readonly Color WarnColor = AttackPalette.Zone(true);   // 모든 공격이 패링·회피 불가 = 반투명 보라(05 12.9)
+        static readonly Color BurstColor = AttackPalette.Burst(true);
         static readonly Color BarrierColor = new Color(0.3f, 0.6f, 1f, 0.45f);
 
         [Tooltip("구역·레이저·배리어 표시용 반투명 재질")] public Material effectMaterial;

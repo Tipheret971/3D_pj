@@ -22,7 +22,7 @@ namespace TowerClimb
         }
 
         /// <summary>돌진 예고 색을 입힌다 (분신 돌진)</summary>
-        public void Warn(float seconds, Color color) => BeginTelegraph(seconds, color);
+        public void Warn(float seconds) => BeginTelegraph(seconds);   // 분신 돌진은 패링 가능해 보이는 함정이라 몸 색 없음(05 12.9)
 
         public void StopWarn() => CancelTelegraph();
 

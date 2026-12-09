@@ -6,7 +6,7 @@ namespace TowerClimb
     /// <summary>
     /// 마법사의 장판. 바닥에 원이 표시되고 안쪽 원이 바깥까지 차오르면 터진다.
     /// 터질 때 원 안, 바닥에서 (점프 높이 + 0.3 m) 안에 있는 플레이어가 맞는다. 한 번 점프로는 못 피하고 2단 점프로 피할 수 있다.
-    /// 패링할 수 없고 대시 무적으로도 피할 수 있다.
+    /// 패링할 수 없고 대시 무적으로도 피할 수 있다. 색은 AttackPalette: 반투명 빨강(대시로 못 피하면 보라), 안쪽 원은 조금 더 진하게 (05 12.9).
     /// </summary>
     public class AoeZone : MonoBehaviour
     {
@@ -33,18 +33,17 @@ namespace TowerClimb
             Active.Clear();
         }
 
-        public static AoeZone Spawn(Vector3 groundPoint, float radius, float delay, int damage, Material mat)
-            => Spawn(groundPoint, radius, delay, damage, mat, new Color(0.35f, 0.15f, 0.5f), new Color(0.75f, 0.35f, 1f));
-
-        /// <summary>색을 정해 장판을 깐다. 보스의 패링·회피 불가 장판은 빨강으로 쓴다.</summary>
-        public static AoeZone Spawn(Vector3 groundPoint, float radius, float delay, int damage, Material mat, Color ringColor, Color fillColor)
+        /// <summary>장판을 깐다. undodgeable이면 대시 무적으로도 못 피하고 보라로 그린다.</summary>
+        public static AoeZone Spawn(Vector3 groundPoint, float radius, float delay, int damage, Material mat, bool undodgeable = false)
         {
+            Color ringColor = AttackPalette.Zone(undodgeable), fillColor = AttackPalette.Fill(undodgeable);
             var root = new GameObject("AoeZone");
             root.transform.position = groundPoint;
             var zone = root.AddComponent<AoeZone>();
             zone.radius = radius;
             zone.delay = Mathf.Max(0.05f, delay);
             zone.damage = damage;
+            zone.undodgeable = undodgeable;
 
             MakeDisc(root.transform, "Ring", 0.02f, radius * 2f, mat, ringColor);
             zone.fillRenderer = MakeDisc(root.transform, "Fill", 0.03f, 0.01f, mat, fillColor);
@@ -91,7 +90,7 @@ namespace TowerClimb
         void Explode()
         {
             exploded = true;
-            SetColor(fillRenderer, Color.white);
+            SetColor(fillRenderer, AttackPalette.Burst(undodgeable));
             Destroy(gameObject, 0.15f);
 
             var player = FindAnyObjectByType<PlayerHealth>();

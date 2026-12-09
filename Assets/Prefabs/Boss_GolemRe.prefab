@@ -601,6 +601,7 @@ MonoBehaviour:
   phase2RockSize: 1.5
   rockDamageMultiplier: 0.8
   rockMaterial: {fileID: 2100000, guid: cb8582fa1a8c13149b9d290afa22249f, type: 2}
+  markerMaterial: {fileID: 2100000, guid: ea88693b0321bf646bf44ebfca063d2a, type: 2}
   rockVisualPrefab: {fileID: 5069676991466365777, guid: afbe1c90308c4a74a9b4fe47dc479479, type: 3}
   rockSpinSpeed: 360
   slamRadius: 30

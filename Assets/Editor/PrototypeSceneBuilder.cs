@@ -107,7 +107,7 @@ public static class PrototypeSceneBuilder
         var bomberMat = MakeMaterial("EnemyBomber", new Color(0.95f, 0.85f, 0.25f));
         var berserkerMat = MakeMaterial("EliteBerserker", new Color(0.55f, 0.1f, 0.15f));
         var mageMat = MakeMaterial("EliteMage", new Color(0.4f, 0.25f, 0.7f));
-        var aoeMat = MakeMaterial("AoeZone", new Color(0.6f, 0.3f, 0.9f));
+        var aoeMat = MakeTransparentMaterial("AoeZoneMarker", Color.white);   // 색·투명도는 AttackPalette가 장판마다 입힌다(05 12.9)
 
         var chargerPrefab = MakeEnemyPrefab<Charger>("Enemy_Charger", chargerMat, 30, 8, null, displayName: "돌격병", model: "Charger",
             // 공격 = VARCO two_hand_attack(32초) 중 양손을 머리 위로 들었다 앞으로 내려치는 4.1~4.6초 구간(타격 4.6초는 4.9초까지 자동 탐색, 05 12.6)
@@ -161,6 +161,7 @@ public static class PrototypeSceneBuilder
             attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(false));
         golemPrefab.groggyMax = 300f;   // 플레이테스트 2026-12-09: 500이면 다섯 판 모두 0번(05 8.4.1 기록) → 300
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
+        golemPrefab.markerMaterial = aoeMat;
         golemPrefab.rockVisualPrefab = MakePropVisualPrefab("Prop_GolemRock", "GolemRockProp", 1f, false);
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
 
@@ -173,7 +174,7 @@ public static class PrototypeSceneBuilder
         knightPrefab.swordMaterial = MakeMaterial("KnightSword", new Color(0.85f, 0.85f, 0.9f));
         knightPrefab.swordVisualPrefab = MakeSwordVisualPrefab("Prop_KnightSword", "KnightSwordProp", 0.87f);
         knightPrefab.markerMaterial = MakeTransparentMaterial("KnightMarker", new Color(0.9f, 0.85f, 1f, 0.35f));
-        knightPrefab.markerFillMaterial = MakeMaterial("KnightMarkerFill", new Color(0.25f, 0.1f, 0.45f));
+        knightPrefab.markerFillMaterial = MakeTransparentMaterial("MarkerFillTransparent", Color.white);   // 안쪽 원도 반투명(05 12.9)
         PrefabUtility.SavePrefabAsset(knightPrefab.gameObject);
 
         // 15층 보스 소환사 (04 8.1, 7.10): 크기 1.4배, 페이즈 전환 없음. 패링할 공격이 없어 그로기 게이지를 작게(3타·일격만)
@@ -236,6 +237,7 @@ public static class PrototypeSceneBuilder
             attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(true));
         golemRePrefab.phase2Threshold = 0.5f;
         golemRePrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
+        golemRePrefab.markerMaterial = aoeMat;
         golemRePrefab.darkMaterial = MakeMaterial("GolemDark", new Color(0.35f, 0.1f, 0.5f));
         golemRePrefab.punchHits = 2;
         golemRePrefab.rockBlastRadius = 2.5f;

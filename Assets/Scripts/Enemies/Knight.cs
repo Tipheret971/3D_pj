@@ -14,12 +14,8 @@ namespace TowerClimb
     /// </summary>
     public class Knight : Boss
     {
-        static readonly Color NormalTelegraph = new Color(1f, 0.55f, 0.1f);
-        static readonly Color UnparryableTelegraph = Color.red;
         // 순간이동 연쇄 낙하의 시작 예고는 파랑 (모션이 없어 평타·칼 던지기 예고와 구분하기 위해, 플레이테스트)
-        static readonly Color ChainTelegraph = new Color(0.2f, 0.45f, 1f);
         // 칼 던지기 예고는 초록 (플레이테스트)
-        static readonly Color ThrowTelegraph = new Color(0.2f, 0.85f, 0.3f);
 
         [Header("공통")]
         [Tooltip("플레이어 기본 이동 속도(6 m/s)와 같다")] public float moveSpeed = 6f;
@@ -215,7 +211,7 @@ namespace TowerClimb
                         FaceTarget(dashTarget);
                         state = State.DashWindup;
                         SelectAttackAnim(3);   // 돌진 준비 자세
-                        BeginTelegraph(dashTelegraph, UnparryableTelegraph, instant: true);
+                        BeginTelegraph(dashTelegraph, AttackKind.Unparryable);
                     }
                     break;
 
@@ -259,7 +255,7 @@ namespace TowerClimb
                             FaceTarget(dashTarget);
                             state = State.DashWindup;
                             SelectAttackAnim(3);
-                            BeginTelegraph(returnDashTelegraph, UnparryableTelegraph, instant: true);
+                            BeginTelegraph(returnDashTelegraph, AttackKind.Unparryable);
                             break;
                         }
                         RetrieveSword();
@@ -291,7 +287,6 @@ namespace TowerClimb
                         state = State.Spinning;
                         spinUntil = Now + spinDuration;
                         nextTick = Now;
-                        spinDisc = AoeZone.MakeDisc(null, "KnightSpin", 0f, spinRadius * 2f, markerMaterial, new Color(1f, 0.2f, 0.15f, 0.35f));
                     }
                     break;
 
@@ -310,11 +305,9 @@ namespace TowerClimb
                     break;
 
                 case State.BackWindup:
-                    UpdateRect();
                     if (TickTelegraph(dt))
                     {
                         FlashAttack();
-                        ClearRect();
                         RectHit(backSlashLength, backSlashWidth, 1f, 1.2f);
                         backIndex++;
                         state = State.BackPause;
@@ -342,8 +335,8 @@ namespace TowerClimb
             if (Now >= chainReadyAt)
             {
                 state = State.ChainWindup;
-                SelectAttackAnim(-1);   // 시작 예고는 모션 없이 파란 빛으로만 구분 (04 7.7)
-                BeginTelegraph(chainTelegraph, ChainTelegraph);
+                SelectAttackAnim(-1);   // 시작 예고는 모션 없음. 공격이 아니라 몸 색도 없다(05 12.9, 예전에는 파랑)
+                BeginTelegraph(chainTelegraph);
                 return;
             }
             if (spinEnabled && Phase >= 2 && Now >= spinReadyAt)
@@ -351,21 +344,21 @@ namespace TowerClimb
                 spinReadyAt = Now + spinCooldown;
                 state = State.SpinWindup;
                 SelectAttackAnim(5);    // 40층: 쌍검 회오리 회전 베기
-                BeginTelegraph(spinTelegraph, UnparryableTelegraph, instant: true);
+                BeginTelegraph(spinTelegraph, AttackKind.Unparryable);   // 회오리는 돌진처럼 쫓아오므로 바닥 표시 없음
                 return;
             }
             if (Now >= throwReadyAt && d >= throwMinDistance)
             {
                 state = State.ThrowWindup;
                 SelectAttackAnim(2);    // 칼 던지기
-                BeginTelegraph(throwTelegraph, ThrowTelegraph);
+                BeginTelegraph(throwTelegraph);
                 return;
             }
             if (crossWaveEnabled && Now >= crossReadyAt && d >= crossMinDistance)
             {
                 state = State.CrossWindup;
                 SelectAttackAnim(1);    // 40층 흑염 X자 검기 = X자 베기 동작 공유
-                BeginTelegraph(crossTelegraph, NormalTelegraph);
+                BeginTelegraph(crossTelegraph);
                 return;
             }
             if (d <= basicStartRange)
@@ -374,7 +367,7 @@ namespace TowerClimb
                 thrust = Random.value < 0.5f;
                 state = State.BasicWindup;
                 SelectAttackAnim(thrust ? 0 : 1);
-                BeginTelegraph(basicTelegraph, NormalTelegraph);
+                BeginTelegraph(basicTelegraph);
                 return;
             }
             MoveBy(transform.forward * (Speed * dt));
@@ -446,17 +439,16 @@ namespace TowerClimb
             FaceTarget(Player.position);
             state = State.BackWindup;
             SelectAttackAnim(4);   // 뒤로 순간이동 후 내려치기
-            BeginTelegraph(backSlashTelegraph, NormalTelegraph);   // 예고가 시작되면 방향 고정
-            ShowRect();
+            BeginTelegraph(backSlashTelegraph);   // 예고가 시작되면 방향 고정. 근접 공격이라 바닥 표시 없음(05 12.9)
         }
 
         void Vanish()
         {
             SetHidden(true);
             markerElapsed = 0f;
-            Renderer outer = AoeZone.MakeDisc(null, "KnightMarker", 0f, markerRadius * 2f, markerMaterial, new Color(0.9f, 0.85f, 1f, 0.35f));
+            Renderer outer = AoeZone.MakeDisc(null, "KnightMarker", 0f, markerRadius * 2f, markerMaterial, AttackPalette.ParryZone());   // 예외: 패링되는 장판 = 희미한 노랑(05 12.9)
             marker = outer.transform;
-            Renderer fill = AoeZone.MakeDisc(null, "KnightMarkerFill", 0f, 0.01f, markerFillMaterial, new Color(0.25f, 0.1f, 0.45f));
+            Renderer fill = AoeZone.MakeDisc(null, "KnightMarkerFill", 0f, 0.01f, markerFillMaterial, AttackPalette.ParryFill());
             markerFill = fill.transform;
             state = State.Vanished;
             UpdateMarker(0f);
@@ -493,59 +485,6 @@ namespace TowerClimb
             }
             chainReadyAt = Now + chainCooldown;
             EnterRecover(finalRecover);
-        }
-
-        // ---- 뒤 내려치기 범위 표시: 반투명 직사각형 + 기사 쪽에서 먼 쪽으로 차오르는 불투명 직사각형 ----
-
-        Transform rect, rectFill;
-
-        void ShowRect()
-        {
-            ClearRect();
-            rect = MakeFlatBox("KnightSlashArea", markerMaterial, new Color(0.9f, 0.85f, 1f, 0.35f));
-            rectFill = MakeFlatBox("KnightSlashFill", markerFillMaterial, new Color(0.25f, 0.1f, 0.45f));
-            UpdateRect();
-        }
-
-        void UpdateRect()
-        {
-            if (rect == null) return;
-            Vector3 fwd = transform.forward;
-            fwd.y = 0f;
-            fwd.Normalize();
-            Vector3 origin = Feet;
-            origin.y = 0f;
-            Quaternion rot = Quaternion.LookRotation(fwd);
-
-            rect.SetPositionAndRotation(origin + fwd * (backSlashLength * 0.5f) + Vector3.up * 0.02f, rot);
-            rect.localScale = new Vector3(backSlashWidth, 0.01f, backSlashLength);
-
-            float t = Mathf.Clamp01(1f - TelegraphRemaining / backSlashTelegraph);
-            float len = Mathf.Max(0.02f, backSlashLength * t);
-            rectFill.SetPositionAndRotation(origin + fwd * (len * 0.5f) + Vector3.up * 0.03f, rot);
-            rectFill.localScale = new Vector3(backSlashWidth, 0.01f, len);
-        }
-
-        void ClearRect()
-        {
-            if (rect != null) Destroy(rect.gameObject);
-            if (rectFill != null) Destroy(rectFill.gameObject);
-            rect = null;
-            rectFill = null;
-        }
-
-        static Transform MakeFlatBox(string name, Material mat, Color color)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            Destroy(go.GetComponent<Collider>());
-            var r = go.GetComponent<Renderer>();
-            if (mat != null) r.sharedMaterial = mat;
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", color);
-            block.SetColor("_Color", color);
-            r.SetPropertyBlock(block);
-            return go.transform;
         }
 
         /// <summary>기사 앞쪽 직사각형(길이 × 폭) 안의 플레이어를 친다</summary>
@@ -680,7 +619,6 @@ namespace TowerClimb
         {
             ChargeAnimEnd();
             ClearMarker();
-            ClearRect();
             RetrieveSword();
             ClearUpSword();
             ClearSpin();
@@ -716,7 +654,7 @@ namespace TowerClimb
                 StrikeFollowAnim(5, transitionTime, 2.0f);
                 nextTick = Now + danceTick;
                 if (danceDisc != null) Destroy(danceDisc.gameObject);
-                danceDisc = AoeZone.MakeDisc(null, "KnightDance", 0f, danceRadius * 2f, markerMaterial, new Color(1f, 0.15f, 0.1f, 0.35f));
+                danceDisc = AoeZone.MakeDisc(null, "KnightDance", 0f, danceRadius * 2f, markerMaterial, AttackPalette.Zone(true));   // 패링·회피 불가 장판 = 보라
                 danceDisc.transform.position = new Vector3(0f, 0.03f, 0f);
             }
         }

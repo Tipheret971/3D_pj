@@ -757,6 +757,7 @@ MonoBehaviour:
   landRingSpeed: 20
   landHitHeight: 0.6
   landDamageMultiplier: 1
+  landImpactDamageMultiplier: 1
   landRecover: 1.2
   breathClipWindow: 0.8
 --- !u!1 &4095794245078100905

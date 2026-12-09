@@ -18,10 +18,6 @@ namespace TowerClimb
     [DefaultExecutionOrder(100)]   // LateUpdate에서 검 방향을 잡을 때 EnemyAnimator(방향 고정)가 먼저 돌도록
     public class LongswordKnight : Boss
     {
-        static readonly Color NormalTelegraph = new Color(1f, 0.55f, 0.1f);
-        static readonly Color UnparryableTelegraph = Color.red;
-        static readonly Color CounterTelegraph = new Color(0.4f, 0.8f, 1f);
-        static readonly Color ChargeTelegraph = new Color(0.75f, 0.35f, 1f);
 
         public float moveSpeed = 5f;
         [Tooltip("2페이즈부터 공격력 배율")] public float phase2DamageMultiplier = 1.3f;
@@ -301,9 +297,9 @@ namespace TowerClimb
 
         int Damage(float mul) => Mathf.Max(1, Mathf.RoundToInt(AttackDamage * mul * (Phase >= 2 ? phase2DamageMultiplier : 1f)));
 
-        // 3페이즈는 모든 예고가 빨강(패링 불가)
-        void Telegraph(float seconds, Color color) =>
-            BeginTelegraph(seconds, Phase3 ? UnparryableTelegraph : color, instant: Phase3 || color == UnparryableTelegraph);
+        // 3페이즈는 모든 공격이 패링 불가라 패링 가능한 공격도 몸이 붉어진다(05 12.9)
+        void Telegraph(float seconds, AttackKind kind) =>
+            BeginTelegraph(seconds, Phase3 && kind == AttackKind.Parryable ? AttackKind.Unparryable : kind);
 
         protected override void Think(float dt)
         {
@@ -316,7 +312,6 @@ namespace TowerClimb
                 case State.Chase: Chase(dt); break;
 
                 case State.MeleeWindup:
-                    if (vertical) UpdateRectMarker(verticalLength, verticalWidth);
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
@@ -356,7 +351,6 @@ namespace TowerClimb
                     if (leapTo.magnitude > 18f) leapTo = leapTo.normalized * 18f;
                     leapTo.y = transform.localScale.y;
                     leapElapsed = 0f;
-                    ShowDisc(Ground(leapTo), leapRadius * 2f);
                     FlashAttack();
                     StrikeFollowAnim(AnimLeap, leapAirTime, leapClipWindow);   // 뛰어오른 순간부터 내려찍는 순간까지를 체공 시간에 맞춰 늘린다
                     gripTarget = 1f;   // 3D 모델: 검을 역수로 돌려 쥐고 땅에 꽂는다
@@ -417,21 +411,20 @@ namespace TowerClimb
                         HoldSword(false);
                         state = State.ChargeSlashWindup;
                         SelectAttackAnim(AnimChargeSlash);   // 치켜든 검을 그대로 내려친다(종베기와 같은 동작)
-                        BeginTelegraph(chargeSlashTelegraph, Phase3 ? UnparryableTelegraph : NormalTelegraph, instant: true);
+                        // 패링만 가능(대시 불가): 패링이 답이라 몸 색 없음. 3페이즈는 패링도 불가 = 보라
+                        BeginTelegraph(chargeSlashTelegraph, Phase3 ? AttackKind.Unavoidable : AttackKind.Parryable);
                     }
                     break;
 
                 case State.ChargeSlashWindup:
-                    UpdateRectMarker(chargeSlashLength, chargeSlashWidth);
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
                     RectHit(chargeSlashLength, chargeSlashWidth, chargeSlashDamageMultiplier, 3f, false, true);
                     // 이어서 맵 전체 회전베기 (대시로만 피함, 3페이즈는 대시로도 못 피함)
-                    ShowDisc(Ground(transform.position), 44f);
                     state = State.ChargeSpinWindup;
                     SelectAttackAnim(AnimSpin);   // 3D 모델: 예고 동안 몸을 한 바퀴 돌리며 베어 끝에서 맞힌다
-                    BeginTelegraph(chargeSpinTelegraph, UnparryableTelegraph, instant: true);
+                    BeginTelegraph(chargeSpinTelegraph, Phase3 ? AttackKind.Unavoidable : AttackKind.Unparryable);   // 근접이라 바닥 표시 없음
                     break;
 
                 case State.ChargeSpinWindup:
@@ -467,7 +460,7 @@ namespace TowerClimb
                 stateUntil = Now + chargeTime;
                 HoldSword(true, up: true);
                 SelectAttackAnim(-1);
-                BeginTelegraph(chargeTime, ChargeTelegraph);
+                BeginTelegraph(chargeTime);   // 공격이 아니라 몸 색 없음(예전 보라 빛은 없앰, 05 12.9). HUD가 알린다
                 StrikeFollowAnim(AnimCharge, chargeTime, holdClipWindow);   // 검을 높이 든 자세를 차징 동안 유지
                 return;
             }
@@ -488,14 +481,14 @@ namespace TowerClimb
                         state = State.Counter;
                         stateUntil = Now + counterDuration;
                         SelectAttackAnim(-1);
-                        BeginTelegraph(counterDuration, CounterTelegraph, instant: true);
+                        BeginTelegraph(counterDuration);   // 반격 태세는 따로 색을 넣지 않는다(사용자 결정 2026-12-09, 예전 하늘색). 막기 자세와 HUD로 알린다
                         StrikeFollowAnim(AnimCounter, counterDuration, holdClipWindow);   // 막기 자세를 반격 태세 동안 유지
                         return;
                     case Pick.Stomp:
                         stompReadyAt = Now + stompCooldown;
                         state = State.StompWindup;
                         SelectAttackAnim(AnimStomp);
-                        BeginTelegraph(stompTelegraph, UnparryableTelegraph, instant: true);
+                        BeginTelegraph(stompTelegraph, AttackKind.Unavoidable);   // 충격파는 패링·대시 불가, 점프로 넘는다
                         gripTarget = 1f;   // 3D 모델: 검 끝이 아래를 향하도록 쥐고 내려찍는다(사용자 결정)
                         gripRestoreAt = -1f;
                         stompGrip = true;
@@ -505,20 +498,19 @@ namespace TowerClimb
                         leapReadyAt = Now + leapCooldown;
                         state = State.LeapWindup;
                         SelectAttackAnim(AnimLeap);
-                        Telegraph(leapTelegraph, NormalTelegraph);
+                        Telegraph(leapTelegraph, AttackKind.Parryable);   // 도약은 돌진처럼 바닥 표시 없음
                         return;
                     case Pick.Thrust:
                         thrustReadyAt = Now + thrustCooldown;
                         state = State.ThrustWindup;
                         SelectAttackAnim(AnimThrust);
-                        Telegraph(thrustTelegraph, UnparryableTelegraph);   // 돌진은 패링 불가(플레이테스트)
+                        Telegraph(thrustTelegraph, AttackKind.Unparryable);   // 돌진은 패링 불가(플레이테스트)
                         return;
                     default:
                         vertical = Random.value < 0.5f;   // 종베기·횡베기 무작위 (예고가 시작되면 방향 고정)
                         state = State.MeleeWindup;
                         SelectAttackAnim(vertical ? AnimVertical : AnimHorizontal);
-                        Telegraph(meleeTelegraph, NormalTelegraph);
-                        if (vertical) ShowRectMarker();
+                        Telegraph(meleeTelegraph, AttackKind.Parryable);   // 근접이라 바닥 표시 없음
                         return;
                 }
             }
@@ -649,39 +641,11 @@ namespace TowerClimb
             }
         }
 
-        Transform rectMarker;
-
-        void ShowRectMarker()
-        {
-            ClearMarker();
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "LongswordSlashArea";
-            Destroy(go.GetComponent<Collider>());
-            var r = go.GetComponent<Renderer>();
-            if (effectMaterial != null) r.sharedMaterial = effectMaterial;
-            SetColor(r, new Color(1f, 0.6f, 0.2f, 0.35f));
-            rectMarker = go.transform;
-        }
-
-        void UpdateRectMarker(float length, float width)
-        {
-            if (rectMarker == null) ShowRectMarker();
-            Vector3 fwd = transform.forward;
-            fwd.y = 0f;
-            fwd.Normalize();
-            Vector3 origin = Ground(Feet);
-            rectMarker.SetPositionAndRotation(origin + fwd * (length * 0.5f) + Vector3.up * 0.02f, Quaternion.LookRotation(fwd));
-            rectMarker.localScale = new Vector3(width, 0.01f, length);
-            if (Phase3 || state == State.ChargeSlashWindup)
-                SetColor(rectMarker.GetComponent<Renderer>(), Phase3 ? new Color(1f, 0.2f, 0.2f, 0.4f) : new Color(1f, 0.6f, 0.2f, 0.4f));
-        }
-
-        /// <summary>바닥 원 범위 표시(도약 착지, 반격 폭발, 회전베기)</summary>
+        /// <summary>반격 폭발 순간의 번쩍임(패링·회피 불가 = 보라를 밝게)</summary>
         void ShowDisc(Vector3 ground, float diameter)
         {
             ClearMarker();
-            Renderer r = AoeZone.MakeDisc(null, "LongswordArea", 0f, diameter, effectMaterial,
-                                          Phase3 ? new Color(1f, 0.2f, 0.2f, 0.35f) : new Color(1f, 0.6f, 0.2f, 0.35f));
+            Renderer r = AoeZone.MakeDisc(null, "LongswordArea", 0f, diameter, effectMaterial, AttackPalette.Burst(true));
             r.transform.position = ground + Vector3.up * 0.02f;
             marker = r.transform;
         }
@@ -697,9 +661,7 @@ namespace TowerClimb
         void ClearMarker()
         {
             if (marker != null) Destroy(marker.gameObject);
-            if (rectMarker != null) Destroy(rectMarker.gameObject);
             marker = null;
-            rectMarker = null;
         }
 
         void OnDisable() => ClearMarker();

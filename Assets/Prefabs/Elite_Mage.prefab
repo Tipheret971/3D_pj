@@ -351,7 +351,7 @@ MonoBehaviour:
   castTelegraph: 0.6
   aoeRadius: 3.5
   aoeDelay: 1
-  aoeMaterial: {fileID: 2100000, guid: b7b89e762fb52c0478148040ceb13a08, type: 2}
+  aoeMaterial: {fileID: 2100000, guid: ea88693b0321bf646bf44ebfca063d2a, type: 2}
   fireCooldown: 4
   fireTelegraph: 0.5
   projectileSpeed: 7

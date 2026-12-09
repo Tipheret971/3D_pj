@@ -16,9 +16,6 @@ namespace TowerClimb
     /// </summary>
     public class Golem : Boss
     {
-        static readonly Color NormalTelegraph = new Color(1f, 0.55f, 0.1f);   // 패링 가능한 예고는 주황
-        static readonly Color ChainTelegraph = new Color(0.65f, 0.2f, 1f);   // 흑마법 사슬 예고는 보라 (플레이테스트)
-        static readonly Color UnparryableTelegraph = Color.red;               // 패링 불가는 빨강 (04 3.3)
 
         public float moveSpeed = 2.5f;
         [Tooltip("공격이 끝나고 다음 공격을 고르기까지 걸어서 쫓는 시간")] public float idleTime = 1.2f;
@@ -41,6 +38,7 @@ namespace TowerClimb
         [Tooltip("2페이즈 돌 크기")] public float phase2RockSize = 1.5f;
         [Tooltip("공격력 대비 돌 피해 배율")] public float rockDamageMultiplier = 0.8f;
         public Material rockMaterial;
+        [Tooltip("내려찍기 장판용 반투명 재질(색은 AttackPalette)")] public Material markerMaterial;
         [Tooltip("날아가는 돌 3D 외형 프리팹(지름 1 m 기준, rockSize로 키운다). 없으면 구")] public GameObject rockVisualPrefab;
         [Tooltip("날아가는 돌이 굴러가는 속도(도/초)")] public float rockSpinSpeed = 360f;
 
@@ -105,6 +103,7 @@ namespace TowerClimb
         Transform chainRoot;
         readonly List<Transform> chainSegments = new List<Transform>();
         GameObject slamIndicator;
+        float fillStart, fillDuration = 1f;
         Renderer slamIndicatorRenderer;
 
         float PunchRange => punchRange * (Phase >= 2 ? phase2PunchRangeMultiplier : 1f);
@@ -124,6 +123,7 @@ namespace TowerClimb
 
         protected override void Think(float dt)
         {
+            UpdateIndicatorFill();
             if (Player == null) return;
             if (Transitioning) return;   // 페이즈 전환 동작 중에는 아무것도 하지 않는다
 
@@ -153,7 +153,7 @@ namespace TowerClimb
                             FaceTarget(Player.position);
                             state = State.PunchSecond;
                             SelectAttackAnim(0);   // 3D 모델: 둘째 펀치도 같은 펀치 동작(05 12.6)
-                            BeginTelegraph(punchSecondDelay, NormalTelegraph);
+                            BeginTelegraph(punchSecondDelay);
                         }
                         else EnterRecover(punchRecover);
                     }
@@ -201,7 +201,7 @@ namespace TowerClimb
                         {
                             state = State.SlamAfter;
                             secondBurstAt = Now + secondBurstDelay;
-                            SetIndicatorColor(new Color(0.6f, 0.05f, 0.05f));
+                            RestartFill(secondBurstDelay);
                         }
                         else
                         {
@@ -215,7 +215,7 @@ namespace TowerClimb
                     if (Now >= secondBurstAt)
                     {
                         SlamBurst();
-                        if (--burstsLeft > 0) { secondBurstAt = Now + secondBurstDelay; break; }
+                        if (--burstsLeft > 0) { secondBurstAt = Now + secondBurstDelay; RestartFill(secondBurstDelay); break; }
                         HideIndicator();
                         EnterRecover(slamRecover);
                     }
@@ -237,7 +237,7 @@ namespace TowerClimb
             {
                 state = State.SlamWindup;
                 SelectAttackAnim(2);   // 3D 모델: 내려찍기 = 두 주먹으로 땅을 치는 동작
-                BeginTelegraph(slamTelegraph, UnparryableTelegraph, instant: true);
+                BeginTelegraph(slamTelegraph, AttackKind.Unavoidable);
                 ShowIndicator();
                 return;
             }
@@ -248,7 +248,7 @@ namespace TowerClimb
                 riftReadyAt = Now + riftCooldown;
                 state = State.RiftWindup;
                 SelectAttackAnim(4);   // 3D 모델: 균열 = 땅에 흑마법을 거는 동작(30층 모델만, 없으면 기본 펀치)
-                BeginTelegraph(riftTelegraph, UnparryableTelegraph, instant: true);
+                BeginTelegraph(riftTelegraph, AttackKind.Unavoidable);   // 균열은 회피·패링 불가
                 return;
             }
             if (chainEnabled && distance > PunchRange && Now >= chainReadyAt)
@@ -256,7 +256,7 @@ namespace TowerClimb
                 chainReadyAt = Now + chainCooldown;
                 state = State.ChainWindup;
                 SelectAttackAnim(3);   // 3D 모델: 사슬 = 끌어당기는 동작(30층 모델만)
-                BeginTelegraph(chainTelegraph, ChainTelegraph);
+                BeginTelegraph(chainTelegraph);
                 return;
             }
 
@@ -267,13 +267,13 @@ namespace TowerClimb
             {
                 state = State.PunchWindup;
                 SelectAttackAnim(0);   // 3D 모델: 펀치
-                BeginTelegraph(punchTelegraph, NormalTelegraph);   // 예고가 시작되면 방향 고정
+                BeginTelegraph(punchTelegraph);   // 예고가 시작되면 방향 고정
             }
             else
             {
                 state = State.ThrowWindup;
                 SelectAttackAnim(1);   // 3D 모델: 돌 던지기
-                BeginTelegraph(throwTelegraph, NormalTelegraph);
+                BeginTelegraph(throwTelegraph);
             }
         }
 
@@ -469,7 +469,7 @@ namespace TowerClimb
             }
             state = State.PunchWindup;
             SelectAttackAnim(0);
-            BeginTelegraph(chainPunchTelegraph, NormalTelegraph);
+            BeginTelegraph(chainPunchTelegraph);
         }
 
         void EndChain()
@@ -487,7 +487,7 @@ namespace TowerClimb
             {
                 Vector2 o = Random.insideUnitCircle * riftSpread;
                 DarkRift.Spawn(new Vector3(o.x, 0f, o.y), riftRadius, riftLifetime, riftTick,
-                               Mathf.Max(1, Mathf.RoundToInt(AttackDamage * riftDamageMultiplier)), darkMaterial);
+                               Mathf.Max(1, Mathf.RoundToInt(AttackDamage * riftDamageMultiplier)), markerMaterial);
             }
         }
 
@@ -518,17 +518,33 @@ namespace TowerClimb
             });
         }
 
-        // ---- 내려찍기 범위 표시 ----
+        // ---- 내려찍기 범위 표시 (05 12.9: 패링·대시 모두 불가 = 반투명 보라, 안쪽 원이 차오르면 터짐) ----
 
         void ShowIndicator()
         {
             HideIndicator();
-            // 3D 모델이 있으면 몸 재질이 텍스처라 원판이 무늬로 보인다 → 돌 재질(단색)을 쓴다
-            Renderer body = GetComponentInChildren<Renderer>();
-            slamIndicatorRenderer = AoeZone.MakeDisc(null, "GolemSlam", 0f, slamRadius * 2f,
-                rockMaterial != null ? rockMaterial : body != null ? body.sharedMaterial : null, new Color(0.85f, 0.1f, 0.1f));
-            slamIndicatorRenderer.transform.position = Feet + Vector3.up * 0.02f;
-            slamIndicator = slamIndicatorRenderer.gameObject;
+            var root = new GameObject("GolemSlam");
+            root.transform.position = Feet + Vector3.up * 0.02f;
+            slamIndicator = root;
+            AoeZone.MakeDisc(root.transform, "Ring", 0f, slamRadius * 2f, markerMaterial, AttackPalette.Zone(true));
+            slamIndicatorRenderer = AoeZone.MakeDisc(root.transform, "Fill", 0.01f, 0.05f, markerMaterial, AttackPalette.Fill(true));
+            JumpPlanes.Attach(root.transform, slamRadius, true, markerMaterial);   // 2단 점프로만 피한다 = 보라 면이 솟음
+            fillStart = Now;
+            fillDuration = slamTelegraph;
+        }
+
+        /// <summary>안쪽 원을 처음부터 다시 duration 동안 채운다(2페이즈 두 번째 폭발 대기)</summary>
+        void RestartFill(float duration)
+        {
+            fillStart = Now;
+            fillDuration = Mathf.Max(0.05f, duration);
+        }
+
+        void UpdateIndicatorFill()
+        {
+            if (slamIndicatorRenderer == null) return;
+            float d = Mathf.Lerp(0.05f, slamRadius * 2f, Mathf.Clamp01((Now - fillStart) / fillDuration));
+            slamIndicatorRenderer.transform.localScale = new Vector3(d, 0.005f, d);
         }
 
         void SetIndicatorColor(Color c)
@@ -543,13 +559,13 @@ namespace TowerClimb
 
         void FlashIndicator()
         {
-            // 터지는 순간 하얗게 번쩍인 뒤 원래 색으로 (2페이즈 두 번째 폭발 대기 동안은 어두운 빨강)
-            SetIndicatorColor(Color.white);
+            // 터지는 순간 같은 색을 밝게 번쩍인 뒤 원래 색으로
+            SetIndicatorColor(AttackPalette.Burst(true));
             CancelInvoke(nameof(RestoreIndicator));
             Invoke(nameof(RestoreIndicator), 0.12f);
         }
 
-        void RestoreIndicator() => SetIndicatorColor(new Color(0.6f, 0.05f, 0.05f));
+        void RestoreIndicator() => SetIndicatorColor(AttackPalette.Fill(true));
 
         void HideIndicator()
         {

@@ -14,17 +14,14 @@ namespace TowerClimb
     /// </summary>
     public class Ghost : Boss
     {
-        static readonly Color Orange = new Color(1f, 0.55f, 0.1f);
-        static readonly Color WindLaneColor = new Color(0.65f, 0.45f, 1f, 0.25f);
-        static readonly Color WindBlowColor = new Color(0.9f, 0.85f, 1f, 0.6f);
-        static readonly Color HandLaneColor = new Color(1f, 0.55f, 0.1f, 0.3f);
-        static readonly Color WindArrowColor = new Color(0.92f, 0.85f, 1f, 0.75f);
-        static readonly Color HandArrowColor = new Color(1f, 0.8f, 0.35f, 0.85f);
+        static readonly Color WindLaneColor = AttackPalette.Zone(false);   // 바람: 패링 불가·대시 가능 장판 = 반투명 빨강
+        static readonly Color WindBlowColor = AttackPalette.Burst(false);
+        static readonly Color WindArrowColor = AttackPalette.Fill(false);   // 진행 방향 화살표
         const int LaneArrowCount = 6;
-        static readonly Color TrackColor = new Color(0.7f, 0.3f, 1f, 0.4f);
-        static readonly Color TrackReadyColor = new Color(0.9f, 0.5f, 1f, 0.7f);
-        static readonly Color BigRingColor = new Color(0.55f, 0.2f, 0.85f, 0.3f);
-        static readonly Color BigFillColor = new Color(0.85f, 0.45f, 1f, 0.5f);
+        static readonly Color TrackColor = AttackPalette.Zone(false);
+        static readonly Color TrackReadyColor = AttackPalette.Fill(false);   // 마지막 0.5초 조금 더 진하게
+        static readonly Color BigRingColor = AttackPalette.Zone(true);   // 큰 장판: 패링·회피 불가 = 보라
+        static readonly Color BigFillColor = AttackPalette.Fill(true);
 
         [Header("공통")]
         [Tooltip("돌진·소환 위치를 아레나 중심에서 이 거리 안으로 제한한다(보스 아레나 반지름 20 m)")] public float arenaRadius = 18f;
@@ -118,8 +115,8 @@ namespace TowerClimb
         PlayerController pc;
         PlayerParry parry;
         Transform fx;
-        Transform windLane, handLane;
-        Renderer windLaneR, handLaneR, trackDisc, bigRing, bigFill;
+        Transform windLane;
+        Renderer windLaneR, trackDisc, bigRing, bigFill;
         GhostPart hand;
         Transform handVisual;
         BoxCollider handBox;
@@ -239,7 +236,6 @@ namespace TowerClimb
         void EndHiddenPattern(float gap)
         {
             HideHand();
-            handLane.gameObject.SetActive(false);
             windLane.gameObject.SetActive(false);
             pc?.Unroot();
             state = State.Gap;
@@ -286,7 +282,7 @@ namespace TowerClimb
         {
             laneDir = RandomFlatDir();
             laneMid = LaneMid(PlayerFlat, laneDir);
-            PlaceLane(handLane, handLaneR, laneMid, laneDir, handLaneWidth, HandLaneColor);
+            // 돌진 경로는 표시하지 않는다(05 12.9). 경로 시작점 바깥에 손만 보인다
             // 손 앞끝이 경로 시작점에 오도록 둔다
             handPos = laneMid - laneDir * (laneLength * 0.5f + handLength * 0.5f);
             ShowHand(handPos + Vector3.up * (handHeight * 0.5f), Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, handHeight, handLength), HandPose.Dash);
@@ -328,7 +324,6 @@ namespace TowerClimb
             if (handTraveled >= laneLength + handLength)
             {
                 HideHand();
-                handLane.gameObject.SetActive(false);
                 StartPattern1();
             }
         }
@@ -533,8 +528,8 @@ namespace TowerClimb
         void BeginDashTele()
         {
             bool fast = dashIndex == 3;
-            // 패링 불가 돌진은 처음부터 붉게(3.3), 패링 가능한 마지막 돌진은 주황
-            BeginTelegraph(fast ? fastTelegraph : dashTelegraph, fast ? Orange : Color.red, instant: !fast);
+            // 패링 불가 돌진은 몸이 살짝 붉게, 패링 가능한 마지막 돌진은 몸 색 없음(05 12.9)
+            BeginTelegraph(fast ? fastTelegraph : dashTelegraph, fast ? AttackKind.Parryable : AttackKind.Unparryable);
             state = State.DashTele;
         }
 
@@ -628,13 +623,13 @@ namespace TowerClimb
         void BeginCloneTele()
         {
             int who = cloneOrder[cloneTurn];
-            if (who == cloneCount) { dasher = transform; BeginTelegraph(cloneTelegraph, Orange); }
+            if (who == cloneCount) { dasher = transform; BeginTelegraph(cloneTelegraph); }
             else
             {
                 GhostPart c = clones[who];
                 if (c == null) { NextCloneTurn(); return; }   // 이미 폭발한 분신
                 dasher = c.transform;
-                c.Warn(cloneTelegraph, Orange);
+                c.Warn(cloneTelegraph);
             }
             cloneStep = CloneStep.Tele;
             timer = cloneTelegraph;
@@ -781,7 +776,6 @@ namespace TowerClimb
         {
             fx = new GameObject("GhostFx").transform;
             windLane = MakeLane("WindLane", windWidth, WindArrowColor, out windLaneR);
-            handLane = MakeLane("HandLane", handLaneWidth, HandArrowColor, out handLaneR);
             trackDisc = AoeZone.MakeDisc(fx, "TrackZone", 0.03f, trackRadius * 2f, markerMaterial, TrackColor);
             bigRing = AoeZone.MakeDisc(fx, "BigRing", 0.02f, bigRadius * 2f, markerMaterial, BigRingColor);
             bigFill = AoeZone.MakeDisc(fx, "BigFill", 0.03f, 0.05f, markerMaterial, BigFillColor);
@@ -947,7 +941,6 @@ namespace TowerClimb
             if (fx != null)
             {
                 windLane.gameObject.SetActive(false);
-                handLane.gameObject.SetActive(false);
                 trackDisc.gameObject.SetActive(false);
                 bigRing.gameObject.SetActive(false);
                 bigFill.gameObject.SetActive(false);

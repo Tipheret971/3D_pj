@@ -39,8 +39,11 @@ namespace TowerClimb
             m.knockback = knockback;
             m.dodgeable = dodgeable;
 
-            AoeZone.MakeDisc(root.transform, "Ring", 0.02f, radius * 2f, zoneMat, new Color(0.9f, 0.25f, 0.15f, 0.35f));
-            m.fillRenderer = AoeZone.MakeDisc(root.transform, "Fill", 0.03f, 0.01f, zoneMat, new Color(1f, 0.45f, 0.2f, 0.55f));
+            // 장판 색은 AttackPalette(대시로 피하면 빨강, 못 피하면 보라). 떨어지는 바위로 터질 때를 알 수 있어 안쪽 차오르는 원은 없다
+            // (사용자 결정 2026-12-09, 05 12.9). 안쪽 원판은 터지는 순간의 번쩍임에만 쓴다
+            AoeZone.MakeDisc(root.transform, "Ring", 0.02f, radius * 2f, zoneMat, AttackPalette.Zone(!dodgeable));
+            m.fillRenderer = AoeZone.MakeDisc(root.transform, "Burst", 0.03f, radius * 2f, zoneMat, AttackPalette.Burst(!dodgeable));
+            m.fillRenderer.enabled = false;
             m.fill = m.fillRenderer.transform;
 
             float size = Mathf.Clamp(radius * 0.5f, 0.6f, 4f);
@@ -79,8 +82,6 @@ namespace TowerClimb
             if (exploded) return;
             elapsed += Time.deltaTime * Enemy.TimeScale;   // 시간 감속 중에는 느리게 떨어진다
             float t = Mathf.Clamp01(elapsed / delay);
-            float d = Mathf.Lerp(0.05f, radius * 2f, t);
-            fill.localScale = new Vector3(d, 0.005f, d);
             rock.localPosition = Vector3.up * Mathf.Lerp(DropHeight, 0f, t * t);   // 점점 빨리 떨어진다
             if (elapsed >= delay) Explode();
         }
@@ -88,10 +89,7 @@ namespace TowerClimb
         void Explode()
         {
             exploded = true;
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", new Color(1f, 0.9f, 0.7f, 0.8f));
-            block.SetColor("_Color", new Color(1f, 0.9f, 0.7f, 0.8f));
-            fillRenderer.SetPropertyBlock(block);
+            fillRenderer.enabled = true;   // 같은 색을 밝게 번쩍인다
             Destroy(gameObject, 0.15f);
 
             var player = FindAnyObjectByType<PlayerHealth>();

@@ -78,8 +78,7 @@ namespace TowerClimb
 
         float frozenUntil, staggerUntil, flashUntil, attackFlashUntil, respawnAt, knockEnd, activeAt;
         float telegraphDuration, telegraphElapsed;
-        Color telegraphColor = Color.red;
-        bool telegraphInstant;
+        AttackKind telegraphKind;
         Vector3 knockVelocity;
         static GUIStyle nameStyle, commandStyle;
 
@@ -227,20 +226,12 @@ namespace TowerClimb
         // ---- 공격 예고 ----
 
         /// <summary>
-        /// 공격 예고를 시작한다. 몸 색이 color로 점점 바뀐다(instant면 처음부터 그 색).
-        /// 보스는 패링 불가 공격에만 빨강을 쓰고 그 밖의 예고는 주황을 쓴다 (04 3.3).
+        /// 공격(또는 시전) 예고를 시작한다. 몸 색은 판정으로만 정한다(AttackPalette, 05 12.9):
+        /// 패링 가능·공격 아님 = 그대로, 패링 불가 = 처음부터 살짝 붉게, 패링·대시 모두 불가 = 살짝 보라.
         /// </summary>
-        protected void BeginTelegraph(float duration, Color color, bool instant = false)
+        protected void BeginTelegraph(float duration, AttackKind kind = AttackKind.Parryable)
         {
-            BeginTelegraph(duration);
-            telegraphColor = color;
-            telegraphInstant = instant;
-        }
-
-        protected void BeginTelegraph(float duration)
-        {
-            telegraphColor = Color.red;
-            telegraphInstant = false;
+            telegraphKind = kind;
             Telegraphing = true;
             telegraphDuration = Mathf.Max(0.01f, duration);
             telegraphElapsed = 0f;
@@ -402,12 +393,15 @@ namespace TowerClimb
         // 텍스처를 입힌 3D 모델은 기본 색이 흰색이라 흰색으로 물들여도 보이지 않으므로 발광을 함께 쓴다.
         void UpdateColor()
         {
-            float t = Telegraphing ? (telegraphInstant ? 1f : telegraphElapsed / telegraphDuration) : 0f;
+            Color tint = Telegraphing ? AttackPalette.Body(telegraphKind) : Color.clear;
+            float t = tint.a > 0f ? AttackPalette.BodyTint : 0f;
             Color glow = Time.time < flashUntil ? new Color(0.6f, 0.6f, 0.6f)
-                       : Time.time < attackFlashUntil ? new Color(0.6f, 0.55f, 0f) : Color.black;
+                       : Time.time < attackFlashUntil ? new Color(0.6f, 0.55f, 0f)
+                       : t > 0f ? tint * AttackPalette.BodyGlow : Color.black;
             for (int i = 0; i < tintMaterials.Length; i++)
             {
-                Color c = Color.Lerp(baseColors[i], telegraphColor, t);
+                Color c = baseColors[i];
+                if (t > 0f) { c = Color.Lerp(c, tint, t); c.a = baseColors[i].a; }
                 if (Time.time < attackFlashUntil) c = Color.yellow;
                 if (Time.time < flashUntil) c = Color.white;
                 tintMaterials[i].SetColor(colorProperties[i], c);
@@ -453,7 +447,7 @@ namespace TowerClimb
             }
             GUI.color = new Color(0f, 0f, 0f, 0.7f);
             GUI.DrawTexture(new Rect(x - 1, y - 1, w + 2, 8), Texture2D.whiteTexture);
-            GUI.color = Telegraphing ? Color.yellow : new Color(0.85f, 0.2f, 0.2f);
+            GUI.color = new Color(0.85f, 0.2f, 0.2f);   // 예고 중 노랑으로 바꾸던 것은 없앰(05 12.9: 패링 가능한 공격은 구분 색 없음)
             GUI.DrawTexture(new Rect(x, y, w * Hp / MaxHp, 6), Texture2D.whiteTexture);
             GUI.color = old;
             string label = string.IsNullOrEmpty(displayName) ? kind.ToString() : displayName;

@@ -1795,7 +1795,7 @@ MonoBehaviour:
   finalSlamMultiplier: 2
   finalRecover: 1
   markerMaterial: {fileID: 2100000, guid: adfe374874e7d6e4892f13e31627dbe0, type: 2}
-  markerFillMaterial: {fileID: 2100000, guid: 86a4cb6ba38ec544ebb7917b389555a0, type: 2}
+  markerFillMaterial: {fileID: 2100000, guid: e18a7948af11c2a4f91611c33f6db88c, type: 2}
   twinSwords: 1
   twinBehindDistance: 4
   upSwordHeight: 6

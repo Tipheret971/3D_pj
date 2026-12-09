@@ -14,7 +14,6 @@ namespace TowerClimb
     /// </summary>
     public class Summoner : Boss
     {
-        static readonly Color CastTelegraph = new Color(1f, 0.55f, 0.1f);   // 패링 불가 공격이 아니므로 주황
 
         public float moveSpeed = 1.5f;
         [Tooltip("이보다 가까우면 물러난다")] public float preferredMin = 12f;
@@ -106,7 +105,7 @@ namespace TowerClimb
                 {
                     casting = true;
                     SelectAttackAnim(0);   // 3D 모델: 소환 시전 동작(05 12.6)
-                    BeginTelegraph(summonCast, CastTelegraph);
+                    BeginTelegraph(summonCast);   // 공격이 아닌 시전: 몸 색 없음(05 12.9)
                     return;
                 }
             }
