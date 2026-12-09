@@ -332,6 +332,7 @@ namespace TowerClimb
                 go.transform.localScale = Vector3.one * 2.4f;   // 크기 배율이 곱해져 몸을 감싼다
                 barrierRenderer = go.GetComponent<Renderer>();
                 if (effectMaterial != null) barrierRenderer.sharedMaterial = effectMaterial;
+                BossVfx.AttachBarrierSwirl(go.transform, 0.56f, EnemyVfx.DarkPurple);
                 barrierSphere = go.transform;
             }
             barrierSphere.gameObject.SetActive(true);
@@ -367,11 +368,13 @@ namespace TowerClimb
                 var flash = AoeZone.MakeDisc(null, "BarrierBlast", 0f, 44f, effectMaterial, AttackPalette.Burst(true));
                 flash.transform.position = new Vector3(0f, 0.05f, 0f);
                 Destroy(flash.gameObject, 0.25f);
+                BossVfx.SpawnArenaMagicBlast(transform.position, 22f);
             }
             else
             {
                 // 깨지 못했다: 그동안 받은 피해만큼 회복
                 RestoreHp(Mathf.RoundToInt(barrierStored));
+                BossVfx.SpawnHealBurst(transform.position);
             }
             EnterRecover(0.8f);
         }
@@ -379,6 +382,7 @@ namespace TowerClimb
         void BreakBarrier()
         {
             HideBarrier();
+            BossVfx.SpawnBarrierShatter(transform.position + Vector3.up * 1.2f, 2.2f);
             CancelTelegraph();
             EnterRecover(1.2f);
         }

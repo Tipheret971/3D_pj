@@ -388,6 +388,7 @@ namespace TowerClimb
                     falls[i].transform.position = fallPoints[i] + Vector3.up * 6f;
                     falls[i].transform.localScale = new Vector3(fallRadius * 2f, 6f, fallRadius * 2f);
                     SetColor(falls[i], BurstColor);
+                    BossVfx.SpawnLaserStrike(fallPoints[i], fallRadius);
                     Vector3 to = PlayerFlat - fallPoints[i];
                     if (to.magnitude <= fallRadius + 0.35f) hit = true;
                 }
@@ -404,6 +405,7 @@ namespace TowerClimb
             // 맵 전체 폭발 (회피·패링 불가)
             barrier.gameObject.SetActive(false);
             FlashAttack();
+            BossVfx.SpawnArenaMagicBlast(transform.position, Far);
             blastDisc.gameObject.SetActive(true);
             CancelInvoke(nameof(HideBlast));
             Invoke(nameof(HideBlast), 0.3f);
@@ -490,6 +492,7 @@ namespace TowerClimb
             barrier = b.GetComponent<Renderer>();
             if (effectMaterial != null) barrier.sharedMaterial = effectMaterial;
             SetColor(b, BarrierColor);
+            BossVfx.AttachBarrierSwirl(b.transform, 0.56f, EnemyVfx.DarkPurple);
             b.SetActive(false);
 
             blastDisc = AoeZone.MakeDisc(fx, "Blast", 0.06f, Far * 2f, effectMaterial, BurstColor);

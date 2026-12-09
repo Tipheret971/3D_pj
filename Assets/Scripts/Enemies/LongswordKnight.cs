@@ -124,6 +124,8 @@ namespace TowerClimb
         float gripFlip, gripTarget, gripRestoreAt = -1f;
         bool stompGrip;                 // 충격파: 도약과 같은 역수 파지를 쓰되 기울기는 stompTilt
         float stompStartAt;
+        BossVfx.KnightSoulAuraFx soulAura;
+        BossVfx.KnightChargeFx chargeFx;
 
         Vector3 Feet => transform.position - Vector3.up * transform.localScale.y;
         bool Phase3 => Phase >= 3;
@@ -152,6 +154,15 @@ namespace TowerClimb
                 if (grip != null) { gripBase = grip.localRotation; bladeReach = BladeReach(grip); }
             }
             HoldSword(false);
+            soulAura = BossVfx.AttachKnightSoulAura(transform);
+            chargeFx = BossVfx.AttachKnightCharge(transform);
+            Died += _ => { soulAura?.StopAura(); chargeFx?.SetCharging(false, false); };
+        }
+
+        protected override void OnPhaseChanged(int phase)
+        {
+            base.OnPhaseChanged(phase);
+            soulAura?.SetPhase(phase);
         }
 
         // 3D 모델 장검 방향(사용자 결정 2026-12-09): 애니메이션이 손을 옮긴 뒤 쥔 점은 그대로 두고 검 끝 방향만 동작에 맞춘다.
@@ -304,6 +315,7 @@ namespace TowerClimb
         protected override void Think(float dt)
         {
             TickModelMotion(dt);
+            chargeFx?.SetCharging(state == State.Charging && !Transitioning, Phase3);
             if (Player == null) return;
             if (Transitioning) return;
 
@@ -372,6 +384,7 @@ namespace TowerClimb
                         HoldSword(false);
                         gripRestoreAt = Now + leapRecover * 0.6f;   // 꽂은 검을 뽑을 즈음 다시 바로 쥔다
                         FlashAttack();
+                        BossVfx.SpawnLeapSlam(Feet, leapRadius);
                         Vector3 to = Player.position - Feet;
                         if (to.y < 3f)
                         {
@@ -420,6 +433,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
+                    BossVfx.SpawnChargeVerticalSlash(Feet, transform.forward, chargeSlashLength, chargeSlashWidth, Phase3);
                     RectHit(chargeSlashLength, chargeSlashWidth, chargeSlashDamageMultiplier, 3f, false, true);
                     // 이어서 맵 전체 회전베기 (대시로만 피함, 3페이즈는 대시로도 못 피함)
                     state = State.ChargeSpinWindup;
@@ -432,6 +446,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
+                    BossVfx.SpawnArenaSpinSlash(Feet, 22f, Phase3);
                     // 높이와 상관없이 맞는다(점프로 못 피함)
                     Hit(Damage(chargeSpinDamageMultiplier), 3f, true, true, Phase3);
                     FaceTarget(Player.position);
@@ -536,6 +551,8 @@ namespace TowerClimb
             {
                 // 일격으로 차징을 끊었다: 패턴 그로기 4초, 3페이즈 8초 (B23)
                 HoldSword(false);
+                chargeFx?.SetCharging(false, false);
+                BossVfx.SpawnChargeBreak(transform.position);
                 state = State.Recover;
                 recoverUntil = Now;
                 EnterPatternGroggy(Phase3 ? chargeBreakGroggyPhase3 : chargeBreakGroggy);
@@ -547,6 +564,7 @@ namespace TowerClimb
         {
             CancelTelegraph();
             FlashAttack();
+            BossVfx.SpawnCounterBlast(Feet, counterRadius);
             ShowDisc(Ground(transform.position), counterRadius * 2f);
             Invoke(nameof(ClearMarker), 0.25f);
             Vector3 to = Player.position - Feet;
@@ -671,6 +689,7 @@ namespace TowerClimb
         {
             ClearMarker();
             HoldSword(false);
+            chargeFx?.SetCharging(false, false);
             gripTarget = 0f;
             gripRestoreAt = -1f;
             stompGrip = false;

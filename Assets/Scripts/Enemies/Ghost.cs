@@ -262,6 +262,7 @@ namespace TowerClimb
         void BlowWind()
         {
             SetColor(windLaneR, WindBlowColor);
+            BossVfx.SpawnGhostWind(laneMid, laneDir, windWidth);
             Vector3 p = Player.position;
             if (Lateral(p, laneMid, laneDir) <= windWidth * 0.5f && p.y < windHeight)
             {
@@ -464,6 +465,7 @@ namespace TowerClimb
         {
             CleanupAll(false);
             SetHidden(false);
+            BossVfx.AttachGhostMist(transform);
             Vector3 p = PlayerFlat;
             Vector3 away = p.sqrMagnitude > 1f ? -p.normalized : Vector3.forward;
             TeleportTo(away * 12f + Vector3.up * transform.localScale.y);

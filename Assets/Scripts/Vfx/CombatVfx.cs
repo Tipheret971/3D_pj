@@ -36,6 +36,7 @@ namespace TowerClimb
                 if (Active[i] != null) Object.Destroy(Active[i]);
             Active.Clear();
             EnemyVfx.DestroyAll();
+            BossVfx.DestroyAll();
         }
 
         static GameObject CreateRoot(string name, Vector3 pos, Quaternion rot, float life)
