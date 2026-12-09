@@ -154,6 +154,8 @@ namespace TowerClimb
                 if (grip != null) { gripBase = grip.localRotation; bladeReach = BladeReach(grip); }
             }
             HoldSword(false);
+            // 검 궤적: 휘두를 때만 검은 기운 + 보라 날빛이 남는다(05 12.10)
+            BossVfx.AttachBladeTrail(Anim == null ? sword : FindChild(transform, "Longsword"), BossVfx.SoulViolet, 9f);
             soulAura = BossVfx.AttachKnightSoulAura(transform);
             chargeFx = BossVfx.AttachKnightCharge(transform);
             Died += _ => { soulAura?.StopAura(); chargeFx?.SetCharging(false, false); };
@@ -402,6 +404,9 @@ namespace TowerClimb
                     // 패링·회피 불가, 점프로 넘는다 (ShockRing은 패링·대시 무적을 무시한다)
                     ShockRing.Spawn(Ground(transform.position), stompSpeed, stompMaxRadius, stompThickness, stompHitHeight,
                                     Damage(stompDamageMultiplier), effectMaterial, new Color(1f, 0.75f, 0.4f, 0.8f));
+                    // 검을 꽂은 자리: 갈라진 땅·검은 기운
+                    BossVfx.SpawnGroundImpact(Ground(transform.position + transform.forward * (transform.localScale.x * 0.6f)), 3f,
+                                              BossVfx.ImpactStyle.Dark, BossVfx.SoulViolet);
                     gripRestoreAt = Now + stompRecover * 0.6f;   // 꽂은 검을 뽑을 즈음 다시 바로 쥔다
                     EnterRecover(stompRecover);
                     break;
@@ -446,7 +451,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
-                    BossVfx.SpawnArenaSpinSlash(Feet, 22f, Phase3);
+                    BossVfx.SpawnArenaSpinSlash(Feet, BossVfx.ArenaFxRadius, Phase3);
                     // 높이와 상관없이 맞는다(점프로 못 피함)
                     Hit(Damage(chargeSpinDamageMultiplier), 3f, true, true, Phase3);
                     FaceTarget(Player.position);
@@ -552,7 +557,7 @@ namespace TowerClimb
                 // 일격으로 차징을 끊었다: 패턴 그로기 4초, 3페이즈 8초 (B23)
                 HoldSword(false);
                 chargeFx?.SetCharging(false, false);
-                BossVfx.SpawnChargeBreak(transform.position);
+                BossVfx.SpawnChargeBreak(transform.position + Vector3.up * (transform.localScale.y * 0.35f));   // 가슴 높이
                 state = State.Recover;
                 recoverUntil = Now;
                 EnterPatternGroggy(Phase3 ? chargeBreakGroggyPhase3 : chargeBreakGroggy);

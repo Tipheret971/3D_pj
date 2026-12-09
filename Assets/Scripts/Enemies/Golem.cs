@@ -285,9 +285,15 @@ namespace TowerClimb
 
         // ---- 공격 ----
 
+        bool DarkMagic => punchHits > 1 || slamBurstsPhase1 > 1 || riftCount > 0;   // 30층 골렘(re) (SlamBurst와 같은 판별)
+
         void Punch()
         {
             FlashAttack();
+            // 주먹이 땅을 치는 자리: 바위 파편·먼지 (30층은 흑마법 불티)
+            Vector3 fist = transform.position + transform.forward * (transform.localScale.x * 0.5f + PunchRange * 0.6f);
+            BossVfx.SpawnGroundImpact(new Vector3(fist.x, Feet.y, fist.z), 2.5f,
+                DarkMagic ? BossVfx.ImpactStyle.Dark : BossVfx.ImpactStyle.Stone, DarkMagic ? EnemyVfx.DarkPurple : Color.clear);
             Vector3 to = Player.position - transform.position;
             to.y = 0f;
             float reach = PunchRange + BodyRadius;
@@ -346,6 +352,10 @@ namespace TowerClimb
                 p.blastMaterial = darkMaterial;
                 if (darkMaterial != null && rockVisualPrefab == null) go.GetComponent<Renderer>().sharedMaterial = darkMaterial;
             }
+            bool darkRock = rockBlastRadius > 0f;
+            float impactRadius = darkRock ? rockBlastRadius : size * 1.2f;
+            p.onImpact = (pos, _) => BossVfx.SpawnGroundImpact(pos, impactRadius,
+                darkRock ? BossVfx.ImpactStyle.Dark : BossVfx.ImpactStyle.Stone, darkRock ? EnemyVfx.DarkPurple : Color.clear);
             p.Launch(aim - muzzle, PhaseDamage(rockDamageMultiplier));
         }
 
@@ -497,8 +507,7 @@ namespace TowerClimb
         {
             FlashAttack();
             FlashIndicator();
-            bool reinforced = punchHits > 1 || slamBurstsPhase1 > 1 || riftCount > 0;
-            EnemyVfx.SpawnGolemSlamBurst(Feet, slamRadius, reinforced);
+            EnemyVfx.SpawnGolemSlamBurst(Feet, slamRadius, DarkMagic);
 
             var stats = Player.GetComponent<PlayerStats>();
             float safeHeight = (stats != null && stats.config != null ? stats.config.jumpHeight : 1.2f) + slamHeightMargin;

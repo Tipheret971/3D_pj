@@ -4,7 +4,7 @@ namespace TowerClimb
 {
     /// <summary>
     /// URP 호환 파티클·트레일·이펙트용 공용 재질과 프로시저럴 텍스처를 지연 생성해 캐싱한다.
-    /// 외부 텍스처 에셋 없이 어느 씬에서나 일관된 스타일라이즈드 판타지 톤을 유지한다.
+    /// 외부 텍스처 에셋 없이 어느 씬에서나 일관된 다크판타지 톤을 유지한다(05 12.10).
     /// </summary>
     public static class VfxAssets
     {
@@ -16,12 +16,15 @@ namespace TowerClimb
         static Material barrierMat;
         static Material smokeAlphaMat;
         static Material chunkOpaqueMat;
+        static Material trailAlphaMat;
+        static Material beamAddMat;
 
         static Texture2D glowTex;
         static Texture2D sparkTex;
         static Texture2D ringTex;
         static Texture2D trailTex;
         static Texture2D smokeTex;
+        static Texture2D beamTex;
 
         static Mesh crescentMesh;
         static Mesh thrustMesh;
@@ -35,6 +38,10 @@ namespace TowerClimb
         public static Material BarrierAdditive => barrierMat != null ? barrierMat : (barrierMat = MakeBarrierMat());
         public static Material SmokeAlpha => smokeAlphaMat != null ? smokeAlphaMat : (smokeAlphaMat = MakeParticleMat("Vfx_SmokeAlpha", GetSmokeTex(), false));
         public static Material ChunkOpaque => chunkOpaqueMat != null ? chunkOpaqueMat : (chunkOpaqueMat = MakeChunkMat());
+        /// <summary>검 궤적 그림자(검은 기운) 리본용 알파 블렌드 재질. 가산 재질과 달리 화면을 어둡게 덮을 수 있다.</summary>
+        public static Material TrailAlpha => trailAlphaMat != null ? trailAlphaMat : (trailAlphaMat = MakeParticleMat("Vfx_TrailAlpha", GetTrailTex(), false));
+        /// <summary>레이저·빛 기둥용 가산 재질 (U 방향 가운데가 밝고 V 방향 양 끝이 사라짐).</summary>
+        public static Material BeamAdditive => beamAddMat != null ? beamAddMat : (beamAddMat = MakeParticleMat("Vfx_BeamAdd", GetBeamTex(), true));
 
         /// <summary>1·2타 검기 및 일격 검광용 초승달 아크 메시 (로컬 X: 너비 1, Z: 전방 볼록, Y: 얇음).</summary>
         public static Mesh CrescentMesh => crescentMesh != null ? crescentMesh : (crescentMesh = BuildCrescentMesh(20));
@@ -138,6 +145,34 @@ namespace TowerClimb
             }
             smokeTex.Apply(false, true);
             return smokeTex;
+        }
+
+        /// <summary>빛 기둥 텍스처: U 가운데 선명한 코어 + 부드러운 외곽, V 양 끝(0·1)에서 살짝 사라짐.</summary>
+        static Texture2D GetBeamTex()
+        {
+            if (beamTex != null) return beamTex;
+            const int size = 64;
+            beamTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "Vfx_BeamTex",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)(size - 1);
+                float ends = Mathf.Clamp01(Mathf.Min(v, 1f - v) * 8f);
+                for (int x = 0; x < size; x++)
+                {
+                    float u = Mathf.Abs(x / (float)(size - 1) - 0.5f) * 2f;   // 0 = 가운데, 1 = 가장자리
+                    float body = Mathf.Pow(Mathf.Clamp01(1f - u), 2.2f);
+                    float core = Mathf.Pow(Mathf.Clamp01(1f - u * 3.5f), 1.5f);
+                    float alpha = Mathf.Clamp01((body * 0.7f + core * 0.6f) * ends);
+                    beamTex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            beamTex.Apply(false, true);
+            return beamTex;
         }
 
         /// <summary>살점·자갈 파편용 불규칙 8면체(로우폴리 덩어리) 메시.</summary>

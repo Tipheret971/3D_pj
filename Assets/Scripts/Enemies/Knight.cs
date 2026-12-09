@@ -119,6 +119,10 @@ namespace TowerClimb
         ThrownSword sword;
         Transform marker, markerFill;
         Transform rightHandSword, leftHandSword;
+        BossVfx.BladeVortexFx spinVortex, danceVortex;
+        // 이펙트 색: 10층은 푸른 안광에 맞춘 차가운 강철빛, 40층은 보라 흑염 (05 12.10)
+        Color FxColor => twinSwords ? EnemyVfx.DarkPurple : BossVfx.ColdSteel;
+        float BodyHeight => transform.localScale.y * 2f;
 
         float Speed => moveSpeed * (Phase >= 2 ? phase2Multiplier : 1f);
         int Damage(float mul) => Mathf.Max(1, Mathf.RoundToInt(AttackDamage * mul * (Phase >= 2 ? phase2Multiplier : 1f)));
@@ -132,6 +136,8 @@ namespace TowerClimb
                 if (t.name == "RightSword") rightHandSword = t;
                 else if (t.name == "LeftSword") leftHandSword = t;
             }
+            BossVfx.AttachBladeTrail(rightHandSword, FxColor, 8f);
+            BossVfx.AttachBladeTrail(leftHandSword, FxColor, 8f);
         }
 
         protected override void Start()
@@ -152,6 +158,7 @@ namespace TowerClimb
                 return;
             }
             if (danceDisc != null) { Destroy(danceDisc.gameObject); danceDisc = null; }
+            if (danceVortex != null) danceVortex.Stop();
 
             switch (state)
             {
@@ -183,6 +190,7 @@ namespace TowerClimb
                         float distance = twinSwords ? FlatDistanceTo(Player.position) + twinBehindDistance : swordDistance;
                         sword = ThrownSword.Spawn(this, from, Player.position - transform.position, distance, swordSpeed,
                                                   Damage(swordDamageMultiplier), 0.8f, swordMaterial, swordVisualPrefab);
+                        BossVfx.AttachBladeTrail(sword.transform, FxColor, 6f);
                         if (rightHandSword != null) rightHandSword.gameObject.SetActive(false);
                         if (twinSwords)
                         {
@@ -227,6 +235,7 @@ namespace TowerClimb
                         dashTravel = 0f;
                         dashHit = false;
                         FlashAttack();
+                        BossVfx.SpawnShadowBlink(Feet, BodyHeight * 0.6f, FxColor);   // 박차고 나가는 자리
                         ChargeAnimStart();   // 고속 돌진 자세
                         state = State.Dashing;
                     }
@@ -286,6 +295,8 @@ namespace TowerClimb
                     {
                         state = State.Spinning;
                         spinUntil = Now + spinDuration;
+                        if (spinVortex == null) spinVortex = BossVfx.AttachBladeVortex(transform, spinRadius, FxColor);
+                        spinVortex.Play();
                         nextTick = Now;
                     }
                     break;
@@ -435,7 +446,9 @@ namespace TowerClimb
             p.y = 0f;
             if (p.magnitude > arenaLimit) p = p.normalized * arenaLimit;
             p.y = transform.localScale.y;
+            BossVfx.SpawnShadowBlink(Feet, BodyHeight, FxColor);   // 사라진 자리
             TeleportTo(p);
+            BossVfx.SpawnShadowBlink(Feet, BodyHeight, FxColor);   // 나타난 자리
             FaceTarget(Player.position);
             state = State.BackWindup;
             SelectAttackAnim(4);   // 뒤로 순간이동 후 내려치기
@@ -444,6 +457,7 @@ namespace TowerClimb
 
         void Vanish()
         {
+            BossVfx.SpawnShadowBlink(Feet, BodyHeight, FxColor);
             SetHidden(true);
             markerElapsed = 0f;
             Renderer outer = AoeZone.MakeDisc(null, "KnightMarker", 0f, markerRadius * 2f, markerMaterial, AttackPalette.ParryZone());   // 예외: 패링되는 장판 = 희미한 노랑(05 12.9)
@@ -474,6 +488,8 @@ namespace TowerClimb
             SetHidden(false);
             FaceTarget(Player.position);
             FlashAttack();
+            BossVfx.SpawnShadowBlink(ground, BodyHeight, FxColor);
+            BossVfx.SpawnGroundImpact(ground, markerRadius, BossVfx.ImpactStyle.Dark, FxColor);   // 패링으로만 막는 내려찍기
             StrikeFollowAnim(4, 0.7f);   // 내려찍은 직후 타격 자세 여운
 
             Vector3 to = Player.position - ground;
@@ -526,6 +542,7 @@ namespace TowerClimb
                 if (swordMaterial != null) go.GetComponent<Renderer>().sharedMaterial = swordMaterial;
             }
             upSword = go.transform;
+            BossVfx.AttachBladeTrail(upSword, FxColor, 4f);
             upSwordBase = new Vector3(transform.position.x, 0f, transform.position.z);
             upSwordTime = 0f;
             upSwordDuration = Mathf.Max(0.5f, flightTime);
@@ -588,6 +605,7 @@ namespace TowerClimb
 
         void ClearSpin()
         {
+            if (spinVortex != null) spinVortex.Stop();
             if (spinDisc != null) Destroy(spinDisc.gameObject);
             spinDisc = null;
         }
@@ -623,6 +641,7 @@ namespace TowerClimb
             ClearUpSword();
             ClearSpin();
             if (danceDisc != null) { Destroy(danceDisc.gameObject); danceDisc = null; }
+            if (danceVortex != null) danceVortex.Stop();
         }
 
         void OnDisable() => Cleanup();
@@ -656,6 +675,8 @@ namespace TowerClimb
                 if (danceDisc != null) Destroy(danceDisc.gameObject);
                 danceDisc = AoeZone.MakeDisc(null, "KnightDance", 0f, danceRadius * 2f, markerMaterial, AttackPalette.Zone(true));   // 패링·회피 불가 장판 = 보라
                 danceDisc.transform.position = new Vector3(0f, 0.03f, 0f);
+                if (danceVortex == null) danceVortex = BossVfx.AttachBladeVortex(transform, danceRadius * 0.6f, FxColor);
+                danceVortex.Play();
             }
         }
     }

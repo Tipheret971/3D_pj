@@ -12,13 +12,27 @@ namespace TowerClimb
     {
         static readonly List<GameObject> Active = new List<GameObject>();
 
-        // 흑마법 탑 스타일라이즈드 팔레트
-        public static readonly Color DarkPurple = new Color(0.68f, 0.28f, 1.00f, 1f);
-        public static readonly Color DarkMagenta = new Color(0.95f, 0.25f, 0.72f, 1f);
-        public static readonly Color FireOrange = new Color(1.00f, 0.48f, 0.14f, 1f);
-        public static readonly Color FireRed = new Color(1.00f, 0.22f, 0.12f, 1f);
-        public static readonly Color CommandAmber = new Color(1.00f, 0.65f, 0.18f, 1f);
-        public static readonly Color DeathViolet = new Color(0.55f, 0.28f, 0.85f, 1f);
+        // 흑마법 탑 다크판타지 팔레트 (05 12.10, 2026-12-10): 채도·밝기를 낮춘 깊은 보라·핏빛 진홍·그을린 불꽃.
+        // 가산 이펙트는 흰색 대신 Core()로 만든 같은 계열의 옅은 색에서 시작하고, 큰 폭발 밑에는 검은 연기(AddVoidSmoke)를 깐다.
+        public static readonly Color DarkPurple = new Color(0.44f, 0.14f, 0.74f, 1f);
+        public static readonly Color DarkMagenta = new Color(0.58f, 0.10f, 0.36f, 1f);
+        public static readonly Color FireOrange = new Color(0.92f, 0.36f, 0.08f, 1f);
+        public static readonly Color FireRed = new Color(0.72f, 0.10f, 0.05f, 1f);
+        public static readonly Color CommandAmber = new Color(0.92f, 0.52f, 0.14f, 1f);
+        public static readonly Color DeathViolet = new Color(0.36f, 0.14f, 0.56f, 1f);
+        /// <summary>검은 흑마법 연기 (알파 블렌드). 시작 / 끝 색.</summary>
+        public static readonly Color VoidSmoke = new Color(0.06f, 0.02f, 0.09f, 0.80f);
+        public static readonly Color VoidSmokeFade = new Color(0.02f, 0.01f, 0.03f, 0.40f);
+        /// <summary>뼈·바위 먼지 (알파 블렌드). 시작 / 끝 색.</summary>
+        public static readonly Color AshDust = new Color(0.30f, 0.27f, 0.24f, 0.70f);
+        public static readonly Color AshDustFade = new Color(0.16f, 0.14f, 0.12f, 0.35f);
+
+        /// <summary>가산 이펙트의 밝은 시작색: 흰색 대신 같은 계열을 조금 밝힌 색(네온·흰 섬광을 피한다).</summary>
+        public static Color Core(Color c) => new Color(Mathf.Lerp(c.r, 1f, 0.35f), Mathf.Lerp(c.g, 1f, 0.30f), Mathf.Lerp(c.b, 1f, 0.35f), c.a);
+
+        /// <summary>바닥 원 안에서 피어오르는 검은 흑마법 연기.</summary>
+        public static void AddVoidSmoke(Transform parent, float radius, int count, float szMin, float szMax, float lMin = 0.6f, float lMax = 1.25f)
+            => AddSmokePuff(parent, VoidSmoke, VoidSmokeFade, count, 0.4f, 1.8f, szMin, szMax, lMin, lMax, radius);
 
         public static void DestroyAll()
         {
@@ -89,7 +103,7 @@ namespace TowerClimb
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
-            col.color = FadeGradient(Color.white, DarkPurple);
+            col.color = FadeGradient(Core(DarkPurple), DarkPurple);
 
             var pr = ps.GetComponent<ParticleSystemRenderer>();
             pr.sharedMaterial = VfxAssets.GlowAdditive;
@@ -100,7 +114,8 @@ namespace TowerClimb
             Vector3 floorPos = new Vector3(boss.transform.position.x, 0.1f, boss.transform.position.z);
             var wave = CreateRoot("Vfx_PhaseWave", floorPos, Quaternion.identity, 0.7f);
             AddRing(wave.transform, DarkPurple, radius * 0.6f, radius * 2.8f, 0.45f, true);
-            AddRing(wave.transform, Color.white, radius * 0.3f, radius * 1.9f, 0.32f, true);
+            AddRing(wave.transform, Core(DarkPurple), radius * 0.3f, radius * 1.9f, 0.32f, true);
+            AddVoidSmoke(wave.transform, radius * 0.8f, 16, 1.0f, 2.2f);
 
             var ctrl = root.AddComponent<PhaseBarrierAnim>();
             ctrl.Init(boss, mr, ps, duration, radius * 2f);
@@ -111,7 +126,7 @@ namespace TowerClimb
         {
             var root = CreateRoot("Vfx_BomberExplosion", pos + Vector3.up * 0.5f, Quaternion.identity, 1.35f);
 
-            AddFlash(root.transform, Color.white, FireOrange, radius * 1.15f, 0.20f, VfxAssets.GlowAdditive);
+            AddFlash(root.transform, Core(FireOrange), FireOrange, radius * 1.15f, 0.20f, VfxAssets.GlowAdditive);
             AddRing(root.transform, FireRed, radius * 0.3f, radius * 2.1f, 0.28f, true);
             AddSparks(root.transform, FireOrange, FireRed, 22, 4.5f, 10.5f, 0.12f, 0.26f, 0.25f, 0.50f, 1.0f);
 
@@ -204,7 +219,7 @@ namespace TowerClimb
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
-            col.color = FadeGradient(Color.white, mainCol);
+            col.color = FadeGradient(Core(mainCol), mainCol);
 
             var r = ps.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = VfxAssets.GlowAdditive;
@@ -213,6 +228,11 @@ namespace TowerClimb
             r.lengthScale = 1.6f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ps.Play();
+
+            int puffs = Mathf.Clamp(Mathf.RoundToInt(radius * 3f), 6, 18);
+            if (undodgeable) AddVoidSmoke(root.transform, radius * 0.8f, puffs, 0.7f, 1.6f, 0.5f, 0.95f);
+            else AddSmokePuff(root.transform, new Color(0.16f, 0.05f, 0.04f, 0.7f), new Color(0.06f, 0.03f, 0.03f, 0.3f),
+                puffs, 0.4f, 1.6f, 0.7f, 1.6f, 0.5f, 0.95f, radius * 0.8f);
         }
 
         /// <summary>메테오/화염비 착탄 대형 폭발: 피격 범위 전체에 화염과 불똥이 순간적으로 확 튄다.</summary>
@@ -220,7 +240,7 @@ namespace TowerClimb
         {
             Color c1 = darkFlame ? DarkPurple : FireOrange;
             Color c2 = darkFlame ? DarkMagenta : FireRed;
-            Color cCore = darkFlame ? Color.white : new Color(1f, 0.94f, 0.62f, 1f);
+            Color cCore = darkFlame ? Core(DarkPurple) : new Color(1f, 0.72f, 0.36f, 1f);
             var root = CreateRoot("Vfx_MeteorImpact", groundPos + Vector3.up * 0.12f, Quaternion.identity, 1.2f);
 
             // 중심 섬광 + 충격 링
@@ -308,6 +328,13 @@ namespace TowerClimb
             sr.lengthScale = 1.6f;
             sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             sps.Play();
+
+            // 3. 불길이 지나간 자리의 그을음·흑염 연기
+            int smoke = Mathf.Clamp(Mathf.RoundToInt(radius * 2.2f), 10, 26);
+            float smin = Mathf.Clamp(radius * 0.25f, 1.0f, 2.6f), smax = Mathf.Clamp(radius * 0.45f, 1.8f, 4.2f);
+            if (darkFlame) AddVoidSmoke(root.transform, radius * 0.75f, smoke, smin, smax, 0.7f, 1.3f);
+            else AddSmokePuff(root.transform, new Color(0.14f, 0.08f, 0.06f, 0.75f), new Color(0.06f, 0.04f, 0.03f, 0.35f),
+                smoke, 0.5f, 2.2f, smin, smax, 0.7f, 1.3f, radius * 0.75f);
         }
 
         /// <summary>메테오 낙하 바위에 붙이는 화염/흑염 꼬리 파티클.</summary>
@@ -417,8 +444,8 @@ namespace TowerClimb
         public static void SpawnMagicImpact(Vector3 pos, Color color, float scale = 1f)
         {
             var root = CreateRoot("Vfx_MagicImpact", pos, Quaternion.identity, 0.55f);
-            AddFlash(root.transform, Color.white, color, 0.9f * scale, 0.16f, VfxAssets.SparkAdditive);
-            AddSparks(root.transform, color, Color.white, 14, 3.0f, 7.5f, 0.08f * scale, 0.18f * scale, 0.18f, 0.34f, 0.5f);
+            AddFlash(root.transform, Core(color), color, 0.9f * scale, 0.16f, VfxAssets.SparkAdditive);
+            AddSparks(root.transform, Core(color), color, 14, 3.0f, 7.5f, 0.08f * scale, 0.18f * scale, 0.18f, 0.34f, 0.5f);
         }
 
         /// <summary>소환사 소환 지점 바닥 소환진 링 + 상승 마력 기둥 + 보라색 연기.</summary>
@@ -429,7 +456,7 @@ namespace TowerClimb
             AddRing(root.transform, DarkMagenta, 0.2f, 1.7f, 0.32f, true);
 
             // 보라색 소환 연기 (뭉게뭉게 피어오름)
-            AddSmokePuff(root.transform, new Color(0.45f, 0.15f, 0.75f, 0.85f), new Color(0.22f, 0.06f, 0.42f, 0.5f),
+            AddSmokePuff(root.transform, new Color(0.20f, 0.06f, 0.34f, 0.85f), new Color(0.05f, 0.02f, 0.08f, 0.5f),
                 18, 0.8f, 2.6f, 0.9f, 1.9f, 0.65f, 1.2f, 0.95f);
 
             var go = new GameObject("Rise");
@@ -456,7 +483,7 @@ namespace TowerClimb
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
-            col.color = FadeGradient(Color.white, DarkPurple);
+            col.color = FadeGradient(Core(DarkPurple), DarkPurple);
 
             var r = ps.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = VfxAssets.GlowAdditive;
@@ -475,9 +502,11 @@ namespace TowerClimb
 
             if (isBoss)
             {
-                AddFlash(root.transform, Color.white, DarkPurple, 3.2f, 0.32f, VfxAssets.SparkAdditive);
+                AddFlash(root.transform, Core(DarkPurple), DarkPurple, 3.2f, 0.32f, VfxAssets.SparkAdditive);
                 AddRing(root.transform, DarkPurple, 0.8f, 7.5f, 0.55f, true);
+                AddVoidSmoke(root.transform, 1.4f, 18, 1.2f, 2.6f, 0.8f, 1.2f);
             }
+            else AddVoidSmoke(root.transform, 0.45f, 6, 0.5f, 1.0f, 0.5f, 0.75f);
 
             var go = new GameObject("SoulEmbers");
             go.transform.SetParent(root.transform, false);
@@ -536,7 +565,7 @@ namespace TowerClimb
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
-            col.color = FadeGradient(Color.white, CommandAmber);
+            col.color = FadeGradient(Core(CommandAmber), CommandAmber);
 
             var r = ps.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = VfxAssets.GlowAdditive;
@@ -596,7 +625,7 @@ namespace TowerClimb
 
                 var col = ps.colorOverLifetime;
                 col.enabled = true;
-                col.color = FadeGradient(Color.white, DarkPurple);
+                col.color = FadeGradient(Core(DarkPurple), DarkPurple);
 
                 var r = ps.GetComponent<ParticleSystemRenderer>();
                 r.sharedMaterial = VfxAssets.GlowAdditive;
@@ -631,17 +660,19 @@ namespace TowerClimb
 
                 var scol = sps.colorOverLifetime;
                 scol.enabled = true;
-                scol.color = FadeGradient(Color.white, DarkMagenta);
+                scol.color = FadeGradient(Core(DarkMagenta), DarkMagenta);
 
                 var sr = sps.GetComponent<ParticleSystemRenderer>();
                 sr.sharedMaterial = VfxAssets.SparkAdditive;
                 sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 sps.Play();
+
+                AddVoidSmoke(root.transform, visRadius * 0.85f, 26, 1.4f, 2.8f, 0.6f, 1.1f);
             }
             else
             {
                 // 5층 골렘: 바닥 전체에서 자잘한 자갈 파편이 사방으로 튀어오름
-                AddRing(root.transform, new Color(0.82f, 0.76f, 0.66f, 0.8f), 2.5f, visRadius * 1.9f, 0.40f, true);
+                AddRing(root.transform, new Color(0.46f, 0.40f, 0.34f, 0.7f), 2.5f, visRadius * 1.9f, 0.40f, true);
 
                 var pebbleGo = new GameObject("Pebbles");
                 pebbleGo.transform.SetParent(root.transform, false);
@@ -693,7 +724,7 @@ namespace TowerClimb
                 ps.Play();
 
                 // 흙먼지 구름
-                AddSmokePuff(root.transform, new Color(0.55f, 0.50f, 0.44f, 0.65f), new Color(0.38f, 0.35f, 0.30f, 0.35f),
+                AddSmokePuff(root.transform, AshDust, AshDustFade,
                     24, 1.0f, 3.2f, 1.4f, 2.8f, 0.5f, 0.95f, visRadius * 0.85f);
             }
         }
@@ -708,7 +739,7 @@ namespace TowerClimb
             return ctrl;
         }
 
-        static void AddSmokePuff(Transform parent, Color c0, Color c1, int count, float sMin, float sMax,
+        internal static void AddSmokePuff(Transform parent, Color c0, Color c1, int count, float sMin, float sMax,
             float szMin, float szMax, float lMin, float lMax, float radius)
         {
             var go = new GameObject("Smoke");
@@ -769,7 +800,7 @@ namespace TowerClimb
             return any ? b : new Bounds(root.position + Vector3.up * 1.2f, Vector3.one * 2f);
         }
 
-        static Gradient FadeGradient(Color c0, Color c1)
+        internal static Gradient FadeGradient(Color c0, Color c1)
         {
             var g = new Gradient();
             g.SetKeys(
@@ -778,7 +809,17 @@ namespace TowerClimb
             return g;
         }
 
-        static void AddFlash(Transform parent, Color c0, Color c1, float size, float duration, Material mat)
+        /// <summary>섬광은 화면을 하얗게 날리지 않도록 최대 불투명도를 낮춘다.</summary>
+        internal static Gradient FlashGradient(Color c0, Color c1)
+        {
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(c0, 0f), new GradientColorKey(c1, 0.4f), new GradientColorKey(c1, 1f) },
+                new[] { new GradientAlphaKey(0.6f, 0f), new GradientAlphaKey(0.4f, 0.5f), new GradientAlphaKey(0f, 1f) });
+            return g;
+        }
+
+        internal static void AddFlash(Transform parent, Color c0, Color c1, float size, float duration, Material mat)
         {
             var go = new GameObject("Flash");
             go.transform.SetParent(parent, false);
@@ -801,7 +842,7 @@ namespace TowerClimb
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
-            col.color = FadeGradient(c0, c1);
+            col.color = FlashGradient(c0, c1);
 
             var sz = ps.sizeOverLifetime;
             sz.enabled = true;
@@ -814,7 +855,7 @@ namespace TowerClimb
             ps.Play();
         }
 
-        static void AddRing(Transform parent, Color color, float startSize, float endSize, float duration, bool horizontal)
+        internal static void AddRing(Transform parent, Color color, float startSize, float endSize, float duration, bool horizontal)
         {
             var go = new GameObject("Ring");
             go.transform.SetParent(parent, false);
@@ -843,7 +884,7 @@ namespace TowerClimb
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
-            col.color = FadeGradient(Color.white, color);
+            col.color = FadeGradient(Core(color), color);
 
             var r = ps.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = VfxAssets.RingAdditive;
@@ -852,7 +893,7 @@ namespace TowerClimb
             ps.Play();
         }
 
-        static void AddSparks(Transform parent, Color c0, Color c1, int count, float sMin, float sMax,
+        internal static void AddSparks(Transform parent, Color c0, Color c1, int count, float sMin, float sMax,
             float szMin, float szMax, float lMin, float lMax, float gravity)
         {
             var go = new GameObject("Sparks");
@@ -927,7 +968,7 @@ namespace TowerClimb
                 {
                     dome.transform.localScale = Vector3.one * (baseScale * pulse);
                     float alpha = active ? (0.24f + 0.06f * Mathf.Sin(Time.time * 10f)) : Mathf.Max(0f, 0.24f * (1f - (elapsed - duration) / 0.25f));
-                    Color c = new Color(0.68f, 0.32f, 1f, alpha);
+                    Color c = new Color(0.30f, 0.09f, 0.52f, alpha * 1.4f);   // 짙은 보라 장막
                     mpb.SetColor("_BaseColor", c);
                     mpb.SetColor("_Color", c);
                     dome.SetPropertyBlock(mpb);
@@ -1039,15 +1080,15 @@ namespace TowerClimb
             {
                 // 1. 빽빽하고 진한 화염 바탕 구름 (Alpha-Blend로 밀도감 확보)
                 denseBodyPs = MakeStream("BreathDenseBody", VfxAssets.SmokeAlpha, 150f, 0.55f, 0.78f,
-                    22f, 29f, 1.6f, 3.4f, new Color(0.95f, 0.24f, 0.05f, 0.88f), new Color(0.45f, 0.06f, 0.02f, 0.75f), false);
+                    22f, 29f, 1.6f, 3.4f, new Color(0.70f, 0.14f, 0.03f, 0.90f), new Color(0.10f, 0.03f, 0.02f, 0.80f), false);   // 진한 불길이 검은 그을음으로 식는다
 
                 // 2. 눈부시게 타오르는 밝은 주황·노랑 화염 (Additive로 열기·발광 강조)
                 brightFlamePs = MakeStream("BreathBrightFlame", VfxAssets.GlowAdditive, 180f, 0.45f, 0.68f,
-                    24f, 33f, 1.5f, 3.2f, new Color(1f, 0.92f, 0.45f, 1f), FireOrange, false);
+                    24f, 33f, 1.5f, 3.2f, new Color(1f, 0.66f, 0.28f, 1f), FireRed, false);
 
                 // 3. 고속으로 날아가는 뜨거운 불똥
                 emberPs = MakeStream("BreathEmbers", VfxAssets.GlowAdditive, 95f, 0.40f, 0.75f,
-                    26f, 38f, 0.18f, 0.42f, Color.white, FireOrange, true);
+                    26f, 38f, 0.18f, 0.42f, new Color(1f, 0.72f, 0.40f, 1f), FireOrange, true);
 
                 StopBreath();
             }

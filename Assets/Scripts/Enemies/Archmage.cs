@@ -314,6 +314,7 @@ namespace TowerClimb
                     p.returnSpeed = speed;   // 줄이지 않은 원래 속도
                     p.lifetime = arrowReturnDelay + arrowReturnPause + 5f;
                 }
+                p.onImpact = (pos, _) => BossVfx.SpawnIceShatter(pos, darkOrbs);   // 얼음 창이 부서진다 (50층 보라 흑빙)
                 p.Launch(dir, dmg);
             }
         }
@@ -368,7 +369,7 @@ namespace TowerClimb
                 var flash = AoeZone.MakeDisc(null, "BarrierBlast", 0f, 44f, effectMaterial, AttackPalette.Burst(true));
                 flash.transform.position = new Vector3(0f, 0.05f, 0f);
                 Destroy(flash.gameObject, 0.25f);
-                BossVfx.SpawnArenaMagicBlast(transform.position, 22f);
+                BossVfx.SpawnArenaMagicBlast(transform.position, BossVfx.ArenaFxRadius);
             }
             else
             {
@@ -382,7 +383,9 @@ namespace TowerClimb
         void BreakBarrier()
         {
             HideBarrier();
-            BossVfx.SpawnBarrierShatter(transform.position + Vector3.up * 1.2f, 2.2f);
+            // 배리어 구체(로컬 지름 2.4 × 몸 배율)의 실제 크기와 자리에 맞춘다
+            Vector3 barrierCenter = barrierSphere != null ? barrierSphere.transform.position : transform.position + Vector3.up * 1.2f;
+            BossVfx.SpawnBarrierShatter(barrierCenter, 1.2f * transform.localScale.x);
             CancelTelegraph();
             EnterRecover(1.2f);
         }
@@ -476,6 +479,8 @@ namespace TowerClimb
             activeSummon = e as Boss;
 
             vanished = true;
+            BossVfx.SpawnShadowBlink(GroundAt(transform.position), transform.localScale.y * 2f, EnemyVfx.DarkPurple);
+            BossVfx.SpawnShadowBlink(pos, 3f, EnemyVfx.DarkPurple);   // 불러낸 보스가 나타나는 자리
             SetHidden(true);
         }
 
@@ -485,6 +490,7 @@ namespace TowerClimb
             activeSummon = null;
             vanished = false;
             SetHidden(false);
+            BossVfx.SpawnShadowBlink(GroundAt(transform.position), transform.localScale.y * 2f, EnemyVfx.DarkPurple);
             EndSummon();
         }
 

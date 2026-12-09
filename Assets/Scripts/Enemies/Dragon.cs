@@ -333,6 +333,9 @@ namespace TowerClimb
         void Paw()
         {
             FlashAttack();
+            // 앞발이 땅을 내려찍는 자리: 뼛가루·파편 + 심장 불씨
+            Vector3 paw = transform.position + transform.forward * (BodyRadius * 0.8f + pawRange * 0.5f);
+            BossVfx.SpawnGroundImpact(new Vector3(paw.x, groundY - transform.localScale.y, paw.z), 3f, BossVfx.ImpactStyle.Bone, EnemyVfx.FireOrange);
             Vector3 to = Player.position - transform.position;
             to.y = 0f;
             if (to.magnitude > PawReach) return;
@@ -351,6 +354,7 @@ namespace TowerClimb
         void Tail()
         {
             FlashAttack();
+            BossVfx.SpawnTailSweep(Feet, tailRange + BodyRadius);
             Vector3 to = Player.position - transform.position;
             to.y = 0f;
             if (to.magnitude > tailRange + BodyRadius) return;
@@ -558,6 +562,8 @@ namespace TowerClimb
         void Roar()
         {
             FlashAttack();
+            Vector3 mouth = transform.position + transform.forward * (BodyRadius * 0.9f) + Vector3.up * (transform.localScale.y * 0.5f);
+            BossVfx.SpawnRoarWave(mouth, Feet, transform.forward);
             var pc = Player.GetComponent<PlayerController>();
             if (pc != null) pc.Root(fearRootTime);   // 아레나 전체, 피할 수 없다 (피해 없음)
 
@@ -632,6 +638,7 @@ namespace TowerClimb
                 Hit(Dmg(landImpactDamageMultiplier), 1.5f, parryable: false, dodgeable: false);
             ShockRing.Spawn(landPoint, landRingSpeed, landRadius, 1f, landHitHeight, Dmg(landDamageMultiplier),
                             effectMaterial, new Color(1f, 0.4f, 0.15f, 0.7f));
+            BossVfx.SpawnGroundImpact(landPoint, 7f, BossVfx.ImpactStyle.Bone, EnemyVfx.FireOrange);   // 내려앉는 충격 먼지
             FaceTarget(Player.position);
             StrikeFollowAnim(4, landRecover);   // 내려앉는 동작
             EnterRecover(landRecover);

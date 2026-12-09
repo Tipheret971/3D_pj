@@ -18,6 +18,9 @@ namespace TowerClimb
         public float returnPause;
         public float returnSpeed;
 
+        /// <summary>땅·벽·플레이어에 부딪혀 사라질 때(수명이 다해 사라질 때는 아님) 부딪힌 지점과 플레이어 적중 여부로 불린다. 부서지는 이펙트용(05 12.10)</summary>
+        public System.Action<Vector3, bool> onImpact;
+
         Vector3 direction;
         float age;
         bool returned;
@@ -87,7 +90,9 @@ namespace TowerClimb
             }
 
             IDamageable target = hits[index].collider.GetComponentInParent<IDamageable>();
-            if (target != null && target.Team == Team.Player)
+            bool hitPlayer = target != null && target.Team == Team.Player;
+            onImpact?.Invoke(transform.position + direction * hits[index].distance, hitPlayer);
+            if (hitPlayer)
             {
                 target.TakeDamage(new DamageInfo
                 {

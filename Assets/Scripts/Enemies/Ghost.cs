@@ -262,7 +262,7 @@ namespace TowerClimb
         void BlowWind()
         {
             SetColor(windLaneR, WindBlowColor);
-            BossVfx.SpawnGhostWind(laneMid, laneDir, windWidth);
+            BossVfx.SpawnGhostWind(laneMid, laneDir, windWidth, laneLength);
             Vector3 p = Player.position;
             if (Lateral(p, laneMid, laneDir) <= windWidth * 0.5f && p.y < windHeight)
             {
@@ -413,6 +413,7 @@ namespace TowerClimb
                 });
             }
             pc?.Unroot();
+            BossVfx.SpawnSpectralBurst(bigPos, bigRadius);   // 큰 장판이 터지는 영체 폭발
 
             // 가운데에서 손이 솟아 5초 남는다. 큰 장판에 맞았으면 1초 만에 사라진다 (플레이테스트)
             Vector3 face = PlayerFlat - bigPos;
@@ -728,6 +729,8 @@ namespace TowerClimb
             });
             int i = clones.IndexOf(c);
             if (i >= 0) clones[i] = null;
+            Vector3 cp = c.transform.position;
+            BossVfx.SpawnSpectralBurst(new Vector3(cp.x, 0f, cp.z), 2.5f);   // 분신 자폭
             c.gameObject.SetActive(false);
             Destroy(c.gameObject);
         }
@@ -808,6 +811,7 @@ namespace TowerClimb
             var playerCol = Player != null ? Player.GetComponent<CharacterController>() : null;
             if (playerCol != null && handBox != null) Physics.IgnoreCollision(playerCol, handBox, true);
             hand = go.AddComponent<GhostPart>();
+            BossVfx.AttachGhostMist(go.transform, 1.5f);   // 유령 손이 지나간 자리에 안개가 남는다
             hand.owner = this;
             hand.kind = EnemyKind.Boss;
             hand.displayName = "유령 손";

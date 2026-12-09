@@ -208,13 +208,9 @@ namespace TowerClimb
                     break;
                 case 1:
                     FlashAttack();
+                    // 세운 빛 기둥: 프리미티브 상자 대신 빛의 벽 이펙트(05 12.10). 전조 자리(방향·길이) 그대로
                     foreach (var p in pillars)
-                    {
-                        p.transform.localScale = new Vector3(pillarWidth, 6f, Far);   // 세운 빛 기둥
-                        p.transform.position = new Vector3(p.transform.position.x, 3f, p.transform.position.z);
-                        SetColor(p, BurstColor);
-                        p.SetActive(true);
-                    }
+                        BossVfx.SpawnLaserWall(p.transform.position, p.transform.forward, Far, pillarWidth, 6f);
                     if (PlayerInPillar()) HitPlayer(pillarDamageMultiplier);
                     step = 2;
                     stepAt = Now + 0.25f;
@@ -285,7 +281,7 @@ namespace TowerClimb
             {
                 case 0:
                     FlashAttack();
-                    ForEachShownZone(z => SetColor(z, BurstColor));
+                    ForEachShownZone(z => { SetColor(z, BurstColor); BossVfx.SpawnZoneMeshBurst(z, BossVfx.CoreCrimson); });
                     if (PlayerInPickedZone()) HitPlayer(zoneDamageMultiplier);
                     step = 1;
                     stepAt = Now + 0.2f;
@@ -384,10 +380,8 @@ namespace TowerClimb
                 bool hit = false;
                 for (int i = 0; i < falls.Length; i++)
                 {
-                    // 하늘에서 내리꽂는 레이저 기둥
-                    falls[i].transform.position = fallPoints[i] + Vector3.up * 6f;
-                    falls[i].transform.localScale = new Vector3(fallRadius * 2f, 6f, fallRadius * 2f);
-                    SetColor(falls[i], BurstColor);
+                    // 하늘에서 내리꽂는 레이저 기둥: 전조 원은 끄고 빛 기둥 이펙트로(05 12.10)
+                    falls[i].SetActive(false);
                     BossVfx.SpawnLaserStrike(fallPoints[i], fallRadius);
                     Vector3 to = PlayerFlat - fallPoints[i];
                     if (to.magnitude <= fallRadius + 0.35f) hit = true;
