@@ -117,6 +117,9 @@ public static class PrototypeSceneBuilder
         var throwerPrefab = MakeEnemyPrefab<Thrower>("Enemy_Thrower", throwerMat, 20, 6, arrowMat, displayName: "투척병", model: "Thrower",
             // 공격 = shoot_bow(5.1초) 중 활을 들어 당기는 0.5초부터 시위를 놓는 순간(약 1.55초)까지. 몸을 틀고 쏘므로 골반 고정은 끈다
             attackStart: 0.5f, attackSearchEnd: 1.7f, attackFollowThrough: 0.4f, attackLocksHips: false);
+        // 화살 3D 외형(2026-12-09, 05 12.6): 낡은 나무 화살대·녹슨 촉·해진 검은 깃. 길이 0.9 m(예전 막대와 같음). 없으면 막대
+        throwerPrefab.arrowVisualPrefab = MakePropVisualPrefab("Prop_Arrow", "ArrowProp", 0.9f, true);
+        PrefabUtility.SavePrefabAsset(throwerPrefab.gameObject);
         // 자폭체 (04 3.1, 05 6.3): HP 15, 폭발 20. 작게 만든다
         var bomberPrefab = MakeEnemyPrefab<Bomber>("Enemy_Bomber", bomberMat, 15, 20, null, scale: 0.8f, displayName: "자폭체", model: "Bomber",
             // 공격(폭발 예고) = hit_body_shake(6.4초) 중 팔을 들며 몸을 떠는 0.5~1.3초. 코드가 몸을 부풀린다. 터지면 바로 사라지므로 여운 없음
@@ -156,6 +159,7 @@ public static class PrototypeSceneBuilder
             // 펀치 = two_hand_attack(32초) 중 오른팔 하나를 머리 뒤로 크게 치켜들었다가(20.0~20.2초) 앞으로 내려치는 19.6~20.35초. 자동으로 찾은 타격(20.23초)은 팔이 아직 위에 있어 직접 지정
             // (플레이테스트: 복싱 펀치는 사람 같고, werewolf_anger_swing_1은 팔을 든 채 시작해 예고 동안 준비 동작이 없음)
             attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(false));
+        golemPrefab.groggyMax = 300f;   // 플레이테스트 2026-12-09: 500이면 다섯 판 모두 0번(05 8.4.1 기록) → 300
         golemPrefab.rockMaterial = MakeMaterial("GolemRock", new Color(0.35f, 0.3f, 0.25f));
         golemPrefab.rockVisualPrefab = MakePropVisualPrefab("Prop_GolemRock", "GolemRockProp", 1f, false);
         PrefabUtility.SavePrefabAsset(golemPrefab.gameObject);
@@ -179,7 +183,7 @@ public static class PrototypeSceneBuilder
             // 소환 = spell_cast73(17초) 중 한 손을 하늘로 높이 치켜드는 1.5~2.5초(예고 1초)
             attackStart: 1.5f, attackSearchEnd: 2.7f, attackFollowThrough: 0.8f, attackHit: 2.5f, extraAttacks: SummonerAttacks());
         summonerPrefab.phase2Threshold = 0f;
-        summonerPrefab.groggyMax = 200f;
+        summonerPrefab.groggyMax = 80f;   // 플레이테스트 2026-12-09: 200이면 한 판에 0~1번(05 8.4.1 기록) → 80
         summonerPrefab.aoeMaterial = aoeMat;
         PrefabUtility.SavePrefabAsset(summonerPrefab.gameObject);
 
@@ -212,7 +216,9 @@ public static class PrototypeSceneBuilder
             // 마법 화살 = staff_cast12(18초) 중 지팡이를 등 뒤로 휘둘러 올렸다가(2.4초) 앞으로 내지르는 3.0초. 예고(0.6초)가 짧아 내지르기 직전만 쓴다
             attackStart: 2.4f, attackSearchEnd: 3.2f, attackFollowThrough: 0.4f, attackHit: 3.0f, extraAttacks: ArchmageAttacks(false));
         archmagePrefab.phase2Threshold = 0.35f;
-        archmagePrefab.groggyMax = 300f;
+        archmagePrefab.groggyMax = 200f;
+        archmagePrefab.arrowOutSpeedMultiplier = 1f / 3f;   // 플레이테스트 2026-12-09: 부채꼴 얼음 화살 속도 1/3
+        archmagePrefab.arrowReturnPhase2 = true;            // 2페이즈: 잠시 뒤 플레이어 위치로 원래 속도로 되돌아온다   // 플레이테스트 2026-12-09: 300이면 한 판에 0번(05 8.4.1 기록) → 200
         archmagePrefab.effectMaterial = MakeTransparentMaterial("ArchmageEffect", new Color(1f, 1f, 1f, 0.45f));
         archmagePrefab.arrowMaterial = MakeMaterial("MagicArrow", new Color(0.8f, 0.45f, 1f));
         archmagePrefab.rockMaterial = MakeMaterial("MeteorRock", new Color(0.45f, 0.18f, 0.1f));
@@ -244,7 +250,8 @@ public static class PrototypeSceneBuilder
 
         // 35층 보스 드래곤 (04 8.5, 7.14): 플레이어의 5.4배(플레이테스트로 3배의 1.8배), 2페이즈 HP 50%
         var dragonPrefab = MakeEnemyPrefab<Dragon>("Boss_Dragon", MakeMaterial("BossDragon", new Color(0.45f, 0.1f, 0.08f)),
-            1600, 31, null, EnemyKind.Boss, 5.4f, "드래곤", model: "Dragon",   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배). 크기 3배의 1.8배 = 5.4배(플레이테스트 2026-12-08)
+            1440, 31, null, EnemyKind.Boss, 5.4f, "드래곤",   // 플레이테스트 2026-12-09: HP 1600 → 1440 (-10%)
+            model: "Dragon",   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배). 크기 3배의 1.8배 = 5.4배(플레이테스트 2026-12-08)
             attackStart: DragonAttackStart, attackSearchEnd: DragonAttackEnd, attackFollowThrough: 0.4f, attackHit: DragonAttackHit, extraAttacks: DragonAttacks());
         dragonPrefab.phase2Threshold = 0.5f;
         dragonPrefab.effectMaterial = MakeTransparentMaterial("DragonEffect", new Color(1f, 1f, 1f, 0.45f));
@@ -668,6 +675,7 @@ public static class PrototypeSceneBuilder
 
         // 몸 방향 고정용 기준: 대기 동작 첫 프레임의 골반 회전(모델 기준). 05 12.6
         anim.hips = FindNamed(inst.transform, "Hips");
+        anim.head = FindNamed(inst.transform, "Head");   // 엘리트 HP 바 높이 기준(05 11장)
         if (anim.hips != null && anim.idle != null)
         {
             anim.idle.SampleAnimation(inst, 0f);

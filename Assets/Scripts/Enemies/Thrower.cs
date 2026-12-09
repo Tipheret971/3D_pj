@@ -15,6 +15,7 @@ namespace TowerClimb
         [Tooltip("05_Combat 8.3: 잡몹 최소 예고 0.4초")] public float telegraphTime = 0.5f;
         public float projectileSpeed = 14f;
         public Material projectileMaterial;
+        [Tooltip("화살 3D 외형(+Z 방향으로 누운 프리팹, 05 12.6). 없으면 막대 상자")] public GameObject arrowVisualPrefab;
 
         float nextFireTime;
         float strafeDir = 1f;
@@ -71,15 +72,19 @@ namespace TowerClimb
             Vector3 muzzle = transform.position + Vector3.up * 0.4f + transform.forward * 0.8f;
             Vector3 aim = Player.position + Vector3.up * 1.2f;
 
-            // 해골 궁수의 화살(M6, 04 0.1): 길쭉한 막대. 판정은 예전 구슬과 같다(Projectile.radius 0.2)
+            // 해골 궁수의 화살(M6, 04 0.1): 3D 화살 모델, 없으면 길쭉한 막대. 판정은 예전 구슬과 같다(Projectile.radius 0.2)
             var go = new GameObject("Arrow");
             go.transform.position = muzzle;
-            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shaft.name = "Shaft";
-            Destroy(shaft.GetComponent<Collider>());
-            shaft.transform.SetParent(go.transform, false);
-            shaft.transform.localScale = new Vector3(0.07f, 0.07f, 0.9f);
-            if (projectileMaterial != null) shaft.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
+            if (arrowVisualPrefab != null) Instantiate(arrowVisualPrefab, go.transform);
+            else
+            {
+                var shaft = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                shaft.name = "Shaft";
+                Destroy(shaft.GetComponent<Collider>());
+                shaft.transform.SetParent(go.transform, false);
+                shaft.transform.localScale = new Vector3(0.07f, 0.07f, 0.9f);
+                if (projectileMaterial != null) shaft.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
+            }
             var p = go.AddComponent<Projectile>();
             p.speed = projectileSpeed;
             p.Launch(aim - muzzle, AttackDamage);

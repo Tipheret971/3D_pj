@@ -26,6 +26,7 @@ namespace TowerClimb
         [Tooltip("소환 시전 예고. 끝나면 적이 나타난다")] public float summonCast = 1.0f;
         [Tooltip("필드의 잡몹이 이 수 이상이면 그 회차는 건너뛴다(B7)")] public int minionCap = 8;
         [Tooltip("소환사 주변 이 반지름에 부른다")] public float summonRadius = 4f;
+        [Tooltip("불러낸 엘리트의 최대 HP 비율(플레이테스트 2026-12-09: 40% 감소)")] public float summonEliteHpRatio = 0.6f;
         [Tooltip("소환 위치를 아레나 중심에서 이 거리 안으로 제한한다(보스 아레나 반지름 20 m)")] public float arenaLimit = 17f;
 
         [Header("장판")]
@@ -156,7 +157,9 @@ namespace TowerClimb
                 Enemy prefab = PrefabFor(set[i]);
                 if (prefab == null) continue;
                 Vector3 pos = FindSpot(start + 360f * i / set.Length);
-                runner.Summon(prefab, pos, Player.position - pos);
+                Enemy e = runner.Summon(prefab, pos, Player.position - pos);
+                if (e != null && e.kind == EnemyKind.Elite)
+                    e.ApplyScaling(e.HpMultiplier * summonEliteHpRatio, e.AttackMultiplier);
             }
         }
 

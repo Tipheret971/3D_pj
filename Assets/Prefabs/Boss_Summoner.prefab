@@ -888,7 +888,7 @@ MonoBehaviour:
   baseMaxHp: 700
   baseAttackDamage: 15
   respawnDelay: 0
-  groggyMax: 200
+  groggyMax: 80
   groggyCombo3: 8
   groggyStrike: 25
   groggyParry: 35
@@ -906,6 +906,7 @@ MonoBehaviour:
   summonCast: 1
   minionCap: 8
   summonRadius: 4
+  summonEliteHpRatio: 0.6
   arenaLimit: 17
   zoneInterval: 6
   zoneFirstDelay: 5
@@ -1277,6 +1278,7 @@ MonoBehaviour:
   moveThreshold: 0.3
   fadeTime: 0.12
   hips: {fileID: 6031357764962789188}
+  head: {fileID: 4896198627976295302}
   idleHipsRelative: {x: -0.7195829, y: 0.0057924213, z: 0.013982712, w: 0.69424176}
   attackLocksHips: 1
   yawOffset: 0

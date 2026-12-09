@@ -159,6 +159,10 @@ namespace TowerClimb
 
             if (runner.StateTime >= runner.resultInputDelay)
                 Text(new Rect(0, y + 220, w, 30), "Enter: 준비화면으로", mid, Color.white);
+
+            // 그로기 밸런싱 기록 (05 8.4): 에디터·개발 빌드에서만
+            if ((Application.isEditor || Debug.isDebugBuild) && GroggyLog.LastSummary.Length > 0)
+                GUI.Label(new Rect(20, y + h * 0.45f + 8, w - 40, 120), GroggyLog.LastSummary, small);
         }
 
         void DrawPause(float w, float h)

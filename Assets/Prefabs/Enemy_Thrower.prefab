@@ -644,6 +644,7 @@ MonoBehaviour:
   telegraphTime: 0.5
   projectileSpeed: 14
   projectileMaterial: {fileID: 2100000, guid: 130aab8814aa00742ab2d488607f8fd1, type: 2}
+  arrowVisualPrefab: {fileID: 696529604172845617, guid: cbf5ece72ab080544aa4e1ede7e5771d, type: 3}
 --- !u!1 &6648828593965333625
 GameObject:
   m_ObjectHideFlags: 0
@@ -743,6 +744,7 @@ MonoBehaviour:
   moveThreshold: 0.3
   fadeTime: 0.12
   hips: {fileID: 8156817587088314622}
+  head: {fileID: 954139396249747316}
   idleHipsRelative: {x: -0.7195829, y: 0.0057924213, z: 0.013982712, w: 0.69424176}
   attackLocksHips: 0
   yawOffset: 0

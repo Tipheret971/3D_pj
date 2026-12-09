@@ -51,7 +51,9 @@
 
 **다음 할 일 (순서대로)**
 
-1. 모델을 모두 넣었으니 그로기 밸런싱(05 8.4).
+1. 그로기 밸런싱(05 8.4) **1차 반영(2026-12-09):** 기록 장치 `GroggyLog`(05 8.4.1)로 5층~옥상을 한 번씩 플레이한 기록을 보고 골렘 500 → 300, 소환사 200 → 80, 대마법사 300 → 200으로 줄였다. 나머지는 클리어한 판 기준 1~3번이라 그대로(쌍검 기사 2, 골렘(re) 2, 드래곤 2, 쌍검 기사(re) 3, 라이프코어 2~3, 마법사(re) 2+기사 1, 장검 기사는 패턴 그로기 4번·게이지 0번). 고친 값으로 한 번 더 플레이해 확인한다.
+   - 같은 플레이테스트 반영: 투척병 화살 3D 모델, 엘리트 HP 바를 머리 바로 위로, 소환사가 부른 엘리트 최대 HP 60%, 고스트 벽 통과·아레나 18 m 안 제한(외벽 끼임), 대마법사 얼음 화살 1/3 속도·2페이즈 되돌아옴, 드래곤 HP -10%·2페이즈 발밑 장판, 장검 기사 3페이즈 차징 파훼 그로기 8초(04 v7.3).
+   - 기록에서 본 것: 페이즈 전환과 패턴 그로기가 끝날 때 게이지가 0이 되어 쌓던 게이지가 사라진다(장검 기사가 게이지로 한 번도 그로기되지 않은 이유). 사용자 결정(2026-12-09): 규칙은 그대로 둔다(05 C6). 수정한 값은 사용자가 플레이로 확인했다.
 2. 범위 표시·이펙트 일괄 교체(아래 작업 메모, 장검 기사 갑옷 틈의 일렁이는 영혼 포함), 플레이어 1인칭 검, 효과음(VARCO Sound), 실제 UI 교체(3.4).
 3. 레벨 디자인 뒤 전투 수치 확정(C5).
 
@@ -175,7 +177,7 @@
 |---|---|
 | F5 | 11층 이후 추가 적 종류(방패병·지휘관 외). 보스 기획은 모두 04 8장에 정했다. 적은 만들 때마다 사용자가 패턴을 정한다 |
 | C5 | 전투 수치 확정. 레벨 디자인을 마친 뒤 밸런싱한다(사용자 결정 2026-12-05) |
-| 그로기 밸런싱 | 보스별 그로기 요구량은 3D 에셋·모션을 넣은 뒤(M6 이후) 맞춘다. 방법은 05 8.4 |
+| 그로기 밸런싱 | 1차 반영(2026-12-09, 위 "다음 할 일" 1). 고친 값(골렘 300·소환사 80·대마법사 200)으로 다시 기록해 확인한다 |
 | 키 설정 | 03 4.1.1 "키를 바꿀 수 있게 한다". `GameInput`을 `InputActionAsset`으로 옮길 때 구현 |
 | 미구현 UI | 피격 방향 표시(05 8.1), 화면 밖 공격 예고·투사체 방향 표시(05 9장). M6 UI 교체 때 넣는다 |
 
@@ -184,7 +186,7 @@
 | 영역 | 파일 |
 |---|---|
 | 플레이어 | `Assets/Scripts/Player/` — `PlayerController`, `PlayerCombat`, `PlayerHealth`, `PlayerStats`, `PlayerParry`, `PlayerStrike`, `PlayerTriggers`, `SwordWave`, `PlayerPassives`, `GameInput`, `CameraShake` |
-| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `HangFromBone`(손에 매단 소품, 지휘관 등불), `AoeZone`, `Boss`(보스 기반), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `DarkOrb`(50층 어둠의 구체), `Dragon`, `LifeCore`, `LifeCoreVisual`(라이프코어 결정·붉은 정육면체 움직임), `LongswordKnight`(옥상), `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `SpinVisual`(굴러가는 돌 회전 외형), `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
+| 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화, `Enemy.RefreshCommand`), `HangFromBone`(손에 매단 소품, 지휘관 등불), `AoeZone`, `Boss`(보스 기반), `GroggyLog`(그로기 밸런싱 기록, 05 8.4.1), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `DarkOrb`(50층 어둠의 구체), `Dragon`, `LifeCore`, `LifeCoreVisual`(라이프코어 결정·붉은 정육면체 움직임), `LongswordKnight`(옥상), `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `SpinVisual`(굴러가는 돌 회전 외형), `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |

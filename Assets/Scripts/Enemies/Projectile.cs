@@ -13,7 +13,14 @@ namespace TowerClimb
         public float radius = 0.2f;
         public float lifetime = 5f;
 
+        [Tooltip("0보다 크면 이 시간 동안 날아간 뒤 returnPause만큼 멈췄다가, 그때 플레이어 위치로 returnSpeed로 다시 날아간다(25층 2페이즈 마법 화살)")]
+        public float returnDelay;
+        public float returnPause;
+        public float returnSpeed;
+
         Vector3 direction;
+        float age;
+        bool returned;
         readonly RaycastHit[] hits = new RaycastHit[16];
 
         public static void DestroyAll()
@@ -41,6 +48,21 @@ namespace TowerClimb
             {
                 Destroy(gameObject);
                 return;
+            }
+
+            age += dt;
+            if (returnDelay > 0f && !returned && age >= returnDelay)
+            {
+                if (age < returnDelay + returnPause) return;   // 공중에 멈춰 방향을 고른다
+                returned = true;
+                var player = FindAnyObjectByType<PlayerHealth>();
+                if (player != null)
+                {
+                    Vector3 to = player.transform.position + Vector3.up * 0.9f - transform.position;   // 몸 가운데
+                    if (to.sqrMagnitude > 0.01f) direction = to.normalized;
+                    transform.rotation = Quaternion.LookRotation(direction);
+                }
+                speed = returnSpeed;
             }
 
             float step = speed * dt;

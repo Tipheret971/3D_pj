@@ -17,6 +17,9 @@ namespace TowerClimb
         /// <summary>점프 최대 높이보다 이만큼 높은 곳까지 맞는다 (04 7.3)</summary>
         public const float HitHeightMargin = 0.3f;
 
+        /// <summary>true면 대시 무적으로도 못 피한다(35층 드래곤 2페이즈 발밑 장판). 원 밖으로 나가거나 2단 점프로만 피한다</summary>
+        public bool undodgeable;
+
         float radius, delay, elapsed;
         int damage;
         bool exploded;
@@ -31,6 +34,10 @@ namespace TowerClimb
         }
 
         public static AoeZone Spawn(Vector3 groundPoint, float radius, float delay, int damage, Material mat)
+            => Spawn(groundPoint, radius, delay, damage, mat, new Color(0.35f, 0.15f, 0.5f), new Color(0.75f, 0.35f, 1f));
+
+        /// <summary>색을 정해 장판을 깐다. 보스의 패링·회피 불가 장판은 빨강으로 쓴다.</summary>
+        public static AoeZone Spawn(Vector3 groundPoint, float radius, float delay, int damage, Material mat, Color ringColor, Color fillColor)
         {
             var root = new GameObject("AoeZone");
             root.transform.position = groundPoint;
@@ -39,8 +46,8 @@ namespace TowerClimb
             zone.delay = Mathf.Max(0.05f, delay);
             zone.damage = damage;
 
-            MakeDisc(root.transform, "Ring", 0.02f, radius * 2f, mat, new Color(0.35f, 0.15f, 0.5f));
-            zone.fillRenderer = MakeDisc(root.transform, "Fill", 0.03f, 0.01f, mat, new Color(0.75f, 0.35f, 1f));
+            MakeDisc(root.transform, "Ring", 0.02f, radius * 2f, mat, ringColor);
+            zone.fillRenderer = MakeDisc(root.transform, "Fill", 0.03f, 0.01f, mat, fillColor);
             zone.fill = zone.fillRenderer.transform;
             Active.Add(zone);
             return zone;
@@ -103,6 +110,7 @@ namespace TowerClimb
                 sourcePosition = transform.position,
                 knockbackDistance = 1.5f,
                 unparryable = true,
+                undodgeable = undodgeable,
             });
         }
     }

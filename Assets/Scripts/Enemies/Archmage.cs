@@ -41,6 +41,10 @@ namespace TowerClimb
         public float arrowDamageMultiplier = 0.7f;
         public float arrowDamagePhase2Multiplier = 1.3f;
         public float arrowRecover = 0.5f;
+        [Tooltip("부채꼴로 날아가는 속도 배율(25층 플레이테스트 2026-12-09: 1/3). 50층은 1")] public float arrowOutSpeedMultiplier = 1f;
+        [Tooltip("2페이즈: 날아간 화살이 잠시 뒤 그때 플레이어 위치로 원래 속도로 되돌아온다(25층 플레이테스트 2026-12-09)")] public bool arrowReturnPhase2;
+        [Tooltip("되돌아오기 전에 날아가는 시간")] public float arrowReturnDelay = 1.0f;
+        [Tooltip("멈췄다가 방향을 트는 시간")] public float arrowReturnPause = 0.3f;
 
         [Header("메테오")]
         public float meteorCooldown = 10f;
@@ -301,9 +305,16 @@ namespace TowerClimb
                 }
                 go.transform.position = muzzle;
                 var p = go.AddComponent<Projectile>();
-                p.speed = speed;
+                p.speed = speed * arrowOutSpeedMultiplier;
                 p.radius = 0.25f;
                 p.lifetime = 5f;
+                if (p2 && arrowReturnPhase2)
+                {
+                    p.returnDelay = arrowReturnDelay;
+                    p.returnPause = arrowReturnPause;
+                    p.returnSpeed = speed;   // 줄이지 않은 원래 속도
+                    p.lifetime = arrowReturnDelay + arrowReturnPause + 5f;
+                }
                 p.Launch(dir, dmg);
             }
         }

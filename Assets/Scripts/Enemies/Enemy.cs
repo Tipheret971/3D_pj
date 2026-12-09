@@ -434,6 +434,9 @@ namespace TowerClimb
             if (cam == null) return;
 
             Vector3 head = transform.position + Vector3.up * (1.3f * transform.localScale.y + 0.4f);
+            // 엘리트는 3D 모델의 머리 뼈 바로 위에 띄운다(플레이테스트 2026-12-09: 캡슐 기준은 머리에서 너무 떠 있었다)
+            if (kind == EnemyKind.Elite && Anim != null && Anim.head != null)
+                head = Anim.head.position + Vector3.up * (0.25f * transform.localScale.y + 0.15f);
             Vector3 sp = cam.WorldToScreenPoint(head);
             if (sp.z <= 0f) return;
 

@@ -120,6 +120,7 @@ namespace TowerClimb
             health = FindAnyObjectByType<PlayerHealth>();
             controller.InputBlocked = true;
             if (BossPrefab != null) PrepareBossArena();
+            GroggyLog.Begin();
             State = FloorState.Intro;
             Time.timeScale = 1f;
         }
@@ -176,6 +177,7 @@ namespace TowerClimb
             State = FloorState.Combat;
             StateTime = 0f;
             controller.InputBlocked = false;
+            GroggyLog.Begin();   // 그로기 밸런싱 기록 (05 8.4)
             SpawnWave();
         }
 
@@ -395,6 +397,7 @@ namespace TowerClimb
             DarkRift.DestroyAll();
             CrossWave.DestroyAll();
             DarkOrb.DestroyAll();
+            GroggyLog.Write(Floor, cleared ? "clear" : reason, ElapsedTime, FailCountThisRun);
 
             // 결과 처리 (02 2.3). 연습 모드는 아무것도 바꾸지 않는다 (02 2.5).
             if (IsPractice) return;

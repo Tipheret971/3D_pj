@@ -52,6 +52,7 @@ namespace TowerClimb
         [Header("몸 방향 고정: VARCO 동작은 몸 전체가 옆으로 돌아가 있거나(달리기) 크게 도는(공격) 경우가 있어,")]
         [Header("매 프레임 골반(Hips)이 대기 동작과 같은 방향을 보도록 모델을 반대로 돌린다. 씬 빌더가 채운다")]
         public Transform hips;
+        [Tooltip("머리 뼈. 엘리트 머리 위 HP 바 높이 기준(05 11장). 씬 빌더가 채운다")] public Transform head;
         [Tooltip("대기 동작 첫 프레임에서 모델 기준 골반 회전")] public Quaternion idleHipsRelative = Quaternion.identity;
         [Tooltip("공격 중에도 골반을 정면에 고정한다. 몸을 옆으로 틀고 쏘는 활 쏘기처럼 클립의 앞쪽을 겨누는 동작은 끈다")]
         public bool attackLocksHips = true;

@@ -1417,6 +1417,7 @@ MonoBehaviour:
   moveThreshold: 0.3
   fadeTime: 0.12
   hips: {fileID: 4340988685758249871}
+  head: {fileID: 6896711041946358355}
   idleHipsRelative: {x: -0.7195829, y: 0.0057924213, z: 0.013982712, w: 0.69424176}
   attackLocksHips: 1
   yawOffset: 0

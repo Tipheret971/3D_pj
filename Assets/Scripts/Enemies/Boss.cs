@@ -83,7 +83,9 @@ namespace TowerClimb
             float m = 1f;
             if (IsGroggy) m *= groggyDamageTaken;
             if (Transitioning) m *= transitionDamageTaken;
-            return Mathf.Max(1, Mathf.FloorToInt(amount * m));
+            int result = Mathf.Max(1, Mathf.FloorToInt(amount * m));
+            GroggyLog.Damage(this, result, IsGroggy);
+            return result;
         }
 
         protected override void OnDamaged(in DamageInfo info)
@@ -99,17 +101,20 @@ namespace TowerClimb
                 return;
             }
 
-            if (!UsesGroggyGauge || GroggyLocked || IsGroggy) return;
+            if (!UsesGroggyGauge) return;
             float add = info.kind == HitKind.Combo3 ? groggyCombo3
                       : info.kind == HitKind.Strike ? groggyStrike
                       : info.kind == HitKind.Parry ? groggyParry : 0f;
             if (add <= 0f) return;
+            bool open = !GroggyLocked && !IsGroggy;
+            GroggyLog.Gauge(this, info.kind, open);
+            if (!open) return;
 
             Groggy = Mathf.Min(groggyMax, Groggy + add);
             if (Groggy >= groggyMax) EnterGroggy();
         }
 
-        void EnterGroggy() => EnterPatternGroggy(groggyDuration);
+        void EnterGroggy() => StartGroggy(groggyDuration, true);
 
         /// <summary>
         /// 패턴이 직접 그로기 게이지를 올린다(50층 어둠의 구체를 패링해 되돌려 맞혔을 때, 04 8.8).
@@ -118,6 +123,7 @@ namespace TowerClimb
         protected void AddGroggy(float amount)
         {
             if (!UsesGroggyGauge || GroggyLocked || IsGroggy || IsDead || amount <= 0f) return;
+            GroggyLog.GaugeOther(this);
             Groggy = Mathf.Min(groggyMax, Groggy + amount);
             if (Groggy >= groggyMax) EnterGroggy();
         }
@@ -142,8 +148,11 @@ namespace TowerClimb
         /// 그로기에 빠뜨린다(행동 불능, 받는 피해 groggyDamageTaken배). 게이지 그로기와 같은 상태이고 시간만 다르다.
         /// 패턴 파훼로 생기는 그로기(04 8.0 "패턴 그로기")에 쓴다.
         /// </summary>
-        protected void EnterPatternGroggy(float seconds)
+        protected void EnterPatternGroggy(float seconds) => StartGroggy(seconds, false);
+
+        void StartGroggy(float seconds, bool fromGauge)
         {
+            GroggyLog.Groggy(this, fromGauge);
             groggyActive = true;
             groggyLength = seconds;
             groggyUntil = Time.time + seconds;

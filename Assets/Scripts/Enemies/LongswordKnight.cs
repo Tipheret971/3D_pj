@@ -84,7 +84,7 @@ namespace TowerClimb
         public float chargeFirstDelay = 20f;
         public float chargeTime = 5f;
         [Tooltip("일격으로 끊으면 들어가는 패턴 그로기(B23)")] public float chargeBreakGroggy = 4f;
-        [Tooltip("3페이즈에서 일격으로 끊으면 들어가는 패턴 그로기(플레이테스트: 3페이즈는 이때가 유일한 딜 타임)")] public float chargeBreakGroggyPhase3 = 10f;
+        [Tooltip("3페이즈에서 일격으로 끊으면 들어가는 패턴 그로기(플레이테스트: 3페이즈는 이때가 유일한 딜 타임, 2026-12-09: 10 → 8초)")] public float chargeBreakGroggyPhase3 = 8f;
         public float chargeSlashTelegraph = 0.6f;
         public float chargeSlashLength = 40f;
         public float chargeSlashWidth = 2.4f;
@@ -542,7 +542,7 @@ namespace TowerClimb
             }
             else if (state == State.Charging && info.kind == HitKind.Strike)
             {
-                // 일격으로 차징을 끊었다: 패턴 그로기 4초, 3페이즈 10초 (B23)
+                // 일격으로 차징을 끊었다: 패턴 그로기 4초, 3페이즈 8초 (B23)
                 HoldSword(false);
                 state = State.Recover;
                 recoverUntil = Now;

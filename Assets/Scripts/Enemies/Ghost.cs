@@ -521,7 +521,7 @@ namespace TowerClimb
             if (d < keepAway) move = (-transform.forward + transform.right * (strafeDir * 0.6f)).normalized * moveSpeed;
             else if (d > 14f) move = transform.forward * (moveSpeed * 0.5f);
             else move = transform.right * (strafeDir * moveSpeed * 0.5f);
-            MoveBy(move * dt);
+            Drift(move * dt);
 
             timer -= dt;
             if (timer > 0f) return;
@@ -556,7 +556,7 @@ namespace TowerClimb
         {
             bool fast = dashIndex == 3;
             float step = (fast ? fastSpeed : dashSpeed) * dt;
-            MoveBy(dashDir * step);
+            Drift(dashDir * step);
             dashLeft -= step;
 
             if (!hitDone && CloseTo(transform, dashHitRadius * transform.localScale.x))
@@ -660,7 +660,7 @@ namespace TowerClimb
 
                 case CloneStep.Dash:
                     float step = cloneSpeed * dt;
-                    if (dasher == transform) MoveBy(dashDir * step);
+                    if (dasher == transform) Drift(dashDir * step);
                     else dasher.position += dashDir * step;
                     dashLeft -= step;
 
@@ -961,6 +961,22 @@ namespace TowerClimb
         {
             if (fx != null) Destroy(fx.gameObject);
             if (hand != null) Destroy(hand.gameObject);
+        }
+
+        /// <summary>
+        /// 유령 이동(플레이테스트 2026-12-09: 외벽·기둥에 끼임). CharacterController.Move를 쓰지 않고 위치를 직접 옮겨
+        /// 벽과 기둥을 통과하고, 활동 범위는 아레나 중심 arenaRadius 안으로 묶는다. 컨트롤러는 맞는 판정용으로만 남는다.
+        /// </summary>
+        void Drift(Vector3 delta)
+        {
+            Vector3 p = transform.position + delta;
+            Vector3 flat = new Vector3(p.x, 0f, p.z);
+            if (flat.magnitude > arenaRadius)
+            {
+                flat = flat.normalized * arenaRadius;
+                p = new Vector3(flat.x, p.y, flat.z);
+            }
+            transform.position = p;
         }
 
         void SetController(bool on)

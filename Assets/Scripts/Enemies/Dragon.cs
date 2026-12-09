@@ -35,6 +35,11 @@ namespace TowerClimb
         [Tooltip("두 번째 앞발의 예고")] public float pawSecondDelay = 0.5f;
         public float pawRecover = 0.8f;
         public float pawDamageMultiplier = 1f;
+        [Header("2페이즈 발밑 장판 (플레이테스트 2026-12-09, 04 7.14)")]
+        [Tooltip("2페이즈: 앞발 2연타가 끝나면 플레이어 발밑에 패링·회피(대시 무적) 불가 장판을 깐다")] public bool pawZonePhase2 = true;
+        public float pawZoneRadius = 3.5f;
+        [Tooltip("깔린 뒤 터지기까지")] public float pawZoneDelay = 1.0f;
+        public float pawZoneDamageMultiplier = 1f;
         public float pawKnockback = 2.5f;
 
         [Header("꼬리 휩쓸기")]
@@ -177,7 +182,12 @@ namespace TowerClimb
                     break;
 
                 case State.PawSecond:
-                    if (TickTelegraph(dt)) { Paw(); EnterRecover(pawRecover); }
+                    if (TickTelegraph(dt))
+                    {
+                        Paw();
+                        if (Phase >= 2 && pawZonePhase2) SpawnPawZone();
+                        EnterRecover(pawRecover);
+                    }
                     break;
 
                 case State.TailWindup:
@@ -331,6 +341,15 @@ namespace TowerClimb
             if (Vector3.Angle(transform.forward, to) > pawHalfAngle) return;
             if (Player.position.y - Feet.y > 3f) return;
             Hit(Dmg(pawDamageMultiplier), pawKnockback, parryable: true, dodgeable: true);
+        }
+
+        /// <summary>2페이즈 앞발 2연타 뒤 플레이어 발밑 장판: 패링 불가, 대시 무적 무시. 원 밖으로 나가거나 2단 점프로 피한다</summary>
+        void SpawnPawZone()
+        {
+            Vector3 p = Player.position;
+            var zone = AoeZone.Spawn(new Vector3(p.x, 0f, p.z), pawZoneRadius, pawZoneDelay, Dmg(pawZoneDamageMultiplier), effectMaterial,
+                new Color(0.6f, 0.05f, 0.05f, 0.6f), new Color(1f, 0.15f, 0.1f, 0.7f));
+            zone.undodgeable = true;
         }
 
         void Tail()

@@ -645,7 +645,7 @@ MonoBehaviour:
   chargeFirstDelay: 20
   chargeTime: 5
   chargeBreakGroggy: 4
-  chargeBreakGroggyPhase3: 10
+  chargeBreakGroggyPhase3: 8
   chargeSlashTelegraph: 0.6
   chargeSlashLength: 40
   chargeSlashWidth: 2.4
@@ -1195,6 +1195,7 @@ MonoBehaviour:
   moveThreshold: 0.3
   fadeTime: 0.12
   hips: {fileID: 2568532707020339204}
+  head: {fileID: 3423289952868555062}
   idleHipsRelative: {x: -0.6759629, y: 0.082827255, z: 0.09330563, w: 0.7262975}
   attackLocksHips: 1
   yawOffset: 0

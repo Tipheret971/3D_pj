@@ -266,6 +266,7 @@ MonoBehaviour:
   moveThreshold: 0.3
   fadeTime: 0.12
   hips: {fileID: 8813682845286350393}
+  head: {fileID: 2926934764807297827}
   idleHipsRelative: {x: -0.39221627, y: 0.11053264, z: 0.08147651, w: 0.9095662}
   attackLocksHips: 1
   yawOffset: 0
@@ -676,7 +677,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Dragon
   kind: 2
   displayName: "\uB4DC\uB798\uACE4"
-  baseMaxHp: 1600
+  baseMaxHp: 1440
   baseAttackDamage: 31
   respawnDelay: 0
   groggyMax: 500
@@ -701,6 +702,10 @@ MonoBehaviour:
   pawSecondDelay: 0.5
   pawRecover: 0.8
   pawDamageMultiplier: 1
+  pawZonePhase2: 1
+  pawZoneRadius: 3.5
+  pawZoneDelay: 1
+  pawZoneDamageMultiplier: 1
   pawKnockback: 2.5
   tailRange: 6
   tailTriggerAngle: 120
