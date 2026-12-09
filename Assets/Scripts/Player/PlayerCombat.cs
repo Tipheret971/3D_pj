@@ -44,6 +44,9 @@ namespace TowerClimb
         public bool IsAttacking { get; private set; }
         public int CurrentStepNumber => IsAttacking ? stepIndex + 1 : 0;
         public int StepCount => Config.steps.Length;
+        /// <summary>1인칭 검 동작용(SwordView): 이번 타의 진행 시간과 판정 시작(공격 속도가 반영된 단계 시간, 초)</summary>
+        public float StepElapsed => IsAttacking ? elapsed : 0f;
+        public float StepHitStart => IsAttacking ? step.hitStart : 0f;
         public float MoveMultiplier => IsAttacking ? Config.attackMoveMultiplier : 1f;
 
 

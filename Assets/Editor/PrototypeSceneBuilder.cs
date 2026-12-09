@@ -1081,6 +1081,43 @@ public static class PrototypeSceneBuilder
         return b;
     }
 
+    /// <summary>
+    /// 손에 쥐는 소품 프리팹(1인칭 검). 세로로 선 모델(칼끝 +Y)을 높이 length m로 맞추고,
+    /// 아래에서 grip 비율 높이·가로 가운데를 원점(쥔 곳)으로 옮긴다. 모델 파일이 없으면 null.
+    /// </summary>
+    public static GameObject MakeHeldPropPrefab(string prefabName, string prop, float length, float grip)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        if (source == null) return null;
+
+        var root = new GameObject(prefabName);
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = "Mesh";
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        inst.transform.SetParent(root.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localScale = Vector3.one;
+        Bounds b = RendererBounds(inst);
+        float k = b.size.y > 0.01f ? length / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        inst.transform.position -= new Vector3(b.center.x, b.min.y + b.size.y * grip, b.center.z);
+
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+            }
+
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/" + prefabName + ".prefab");
+        Object.DestroyImmediate(root);
+        return prefab;
+    }
+
     static GameObject MakePropVisualPrefab(string prefabName, string prop, float worldSize, bool layDown, Quaternion? extraRotation = null)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
@@ -1325,7 +1362,19 @@ public static class PrototypeSceneBuilder
         cam.clearFlags = CameraClearFlags.Skybox;
         camGo.AddComponent<AudioListener>();
         camGo.AddComponent<CameraShake>();
+
+        // 1인칭 검(장갑 손 + 수수한 강철 장검, 사용자 결정 2026-12-09, 05 12.8). 모델이 없으면 아무것도 그리지 않는다
+        var swordGo = new GameObject("SwordView");
+        swordGo.transform.SetParent(camGo.transform, false);
+        var swordView = swordGo.AddComponent<SwordView>();
+        swordView.modelPrefab = MakeHeldPropPrefab("Prop_PlayerSword", "PlayerSwordProp", PlayerSwordLength, PlayerSwordGrip);
+        swordView.modelTwist = PlayerSwordTwist;
     }
+
+    // 1인칭 검 프리팹: 전체 길이(칼끝~손잡이 끝, m), 쥔 곳(아래에서부터 길이 비율), 칼날 축 회전(손등 방향). 임의 값
+    public const float PlayerSwordLength = 0.95f;
+    public const float PlayerSwordGrip = 0.2f;
+    public const float PlayerSwordTwist = 90f;   // 손목 덮개가 카메라 쪽(팔에서 이어지는 방향)을 보게(미리보기로 고름)
 
     static void BuildEnemies(Material minionMat, Material eliteMat, Material bossMat)
     {

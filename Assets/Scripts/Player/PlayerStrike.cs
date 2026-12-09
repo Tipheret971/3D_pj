@@ -28,6 +28,8 @@ namespace TowerClimb
         public bool IsCharging => charging;
         public float ChargeProgress => charging ? Mathf.Clamp01((Time.time - chargeStart) / AbilityRules.StrikeChargeTime) : 0f;
         public bool IsBusy => charging || Time.time < recoverUntil;
+        /// <summary>일격을 막 낸 뒤(RecoverTime 동안). 1인칭 검이 앞으로 찌른 자세를 보인다(SwordView)</summary>
+        public bool IsReleasing => !charging && Time.time < recoverUntil;
         public float MoveMultiplier => charging ? AbilityRules.StrikeMoveMultiplier : 1f;
         public float CooldownRemaining => Mathf.Max(0f, cooldownUntil - Time.time);
 
