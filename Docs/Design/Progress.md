@@ -45,7 +45,12 @@
 | M7-1 | 레벨 디자인 1단계 — 6개 구역(10층 단위 실내 5개 + 옥상 야외 빗속 붉은 달 결투장) 테마 아레나(`ArenaBuilder`), 보스별 개방형(20·35·45·51층)/외곽 기둥 배치, VARCO 3D 아레나 장식 소품 3종(`ArenaBrazierProp`, `ArenaCrystalProp`, `ArenaObeliskRelicProp` → `Assets/Resources/ArenaProps/`) 및 5구역 오벨리스크 반투명 부유·회전 성물(`FloatingRelic`), 7개 아레나 프리뷰 렌더(`ArenaPreview`) | 2aaa6f9 |
 | M7-2 | 레벨 디자인 2-A — 구역별 1~49층 40개 비보스 층 고정 웨이브·적 조합(`FloorEncounterTable`), 4종 스폰 진형(`FrontArc`·`Phalanx`·`FlankPincer`·`Surround`), 시작 연출 구역·조우 제목 표시(`FloorHud`) | a19327e |
 | M7-3 | 레벨 디자인 2-B — 1~51층 성장 곡선 시뮬레이션 및 실패 보정 전제 밸런싱(HP 층당 `0.14`, 공격력 층당 `0.10`, 제한 시간 일반·엘리트 `3분`·보스 `4분`, `C5`) | a19327e |
-| M8-1 | 사운드 1차 — VARCO Sound 기반 전투·패링·보스 고유 패턴 SFX 38종(`Assets/Resources/Audio/Sfx/`), `AudioManager`, 재질 5종(`HitMaterial`: Flesh·Bone·Metal·Stone·Ether) 적중·패링 분기, 11개 보스 고유 패턴 사운드 연결 | (현재 작업) |
+| M8-1 | 사운드 1차 — VARCO Sound 기반 전투·패링·보스 고유 패턴 SFX 39종(`Assets/Resources/Audio/Sfx/`), `AudioManager`, 재질 5종(`HitMaterial`: Flesh·Bone·Metal·Stone·Ether) 적중·패링 분기, 11개 보스 고유 패턴 사운드 연결 | b3d3cb5 |
+| M8-2 | 사운드 2차 — BGM 4종(`bgm_prepare`·`bgm_battle`·`bgm_boss`·`bgm_rooftop`), 51층 옥상 심리스 빗소리 루프(`amb_rooftop_rain`), `AudioManager` 크로스페이드·환경음 및 씬 연동(`PrepareScreen`·`FloorRunner`·`ReturnToPrepare`) (임시 `BgmMasterVolume = 0f`) | (현재 작업) |
+| M8-3 | 사운드 3차 — 다크판타지 UI 효과음 6종(`sfx_ui_click`·`upgrade`·`reset`·`start`·`result_clear`·`result_fail`) 제작 및 `PrepareScreen`·`FloorHud`·`FloorRunner` 연동 | (현재 작업) |
+| M9-1 | UI 1차 — 다크판타지 성소 테마 준비화면 실 UI(`PrepareScreen`), 직접 제작한 UI 아트워크·9-slice 프레임·아이콘 20종(`Assets/Resources/UI/`), 임포트 자동화(`UiAssetPostprocessor`) | (현재 작업) |
+| M9-2 | UI 2차 — 전투 HUD 실 UI(`HudSkin`, `Assets/Resources/UI/Hud/` 능력 아이콘 6종·HUD 프레임), 층 진행·결과·일시정지·보스 바·적 머리 위 바 교체 | (현재 작업) |
+| M9-3 | UI 3차 — 피격 방향 표시(`hud_hit_arc`, `PlayerHealth.Damaged`, `PrototypeHud`) 구현, 화면 밖 공격 예고·투사체 방향 표시는 미적용(사용자 결정) | (현재 작업) |
 
 ## 3. 남은 작업
 
@@ -64,7 +69,7 @@
    - 같은 플레이테스트 반영: 투척병 화살 3D 모델, 엘리트 HP 바를 머리 바로 위로, 소환사가 부른 엘리트 최대 HP 60%, 고스트 벽 통과·아레나 18 m 안 제한(외벽 끼임), 대마법사 얼음 화살 1/3 속도·2페이즈 되돌아옴, 드래곤 HP -10%·2페이즈 발밑 장판, 장검 기사 3페이즈 차징 파훼 그로기 8초(04 v7.3).
    - 기록에서 본 것: 페이즈 전환과 패턴 그로기가 끝날 때 게이지가 0이 되어 쌓던 게이지가 사라진다(장검 기사가 게이지로 한 번도 그로기되지 않은 이유). 사용자 결정(2026-12-09): 규칙은 그대로 둔다(05 C6). 수정한 값은 사용자가 플레이로 확인했다.
 2. **범위 표시 규칙을 통일했다(2026-12-09, 05 12.9)** — 색은 판정으로만, 근접·돌진은 바닥 표시 없이 몸 색, 장판 반투명 빨강/보라 + 안쪽 원, 점프 장판은 솟는 면, 10층 낙하 장판만 희미한 노랑. **플레이어 1인칭 검은 넣었다(M6-12, 2026-12-09, 05 12.8)** — 장갑 손 + 수수한 강철 장검, 공격·패링·일격 자세는 코드. **전투 이펙트 1~3단계를 모두 완료했다(2026-12-09~10, 05 12.10, 플레이 확인 완료)** — `VfxAssets`, `CombatVfx`, `EnemyVfx`, `BossVfx`. **이펙트 톤을 다크판타지로 바꾸고 빠진 보스 공격 이펙트를 채웠다(2026-12-10, M6-16, 05 12.10 4단계·C8)** — 사용자가 플레이로 확인했다(2026-12-10). 남은 것: 효과음·음악(VARCO Sound), 실제 UI 교체(3.4).
-3. **사운드 1차 구현 완료 (2026-12-10, `M8-1`):** VARCO Sound로 재질 5종(`Flesh`·`Bone`·`Metal`·`Stone`·`Ether`)별 적중·패링음과 플레이어·공용 전투 SFX, 11개 보스 고유 패턴 SFX 총 38종 제작 및 `AudioManager` 연동 완료(플레이 확인 예정). 남은 작업: 사운드 2차(BGM·환경 루프) 및 UI 효과음, 실제 UI 교체(3.4).
+3. **사운드 1·2차 구현 완료 (2026-12-10, `M8-1` `b3d3cb5`, `M8-2`):** VARCO Sound로 재질 5종 적중·패링음과 전투·보스 SFX 39종, BGM 4종(크로스페이드), 51층 심리스 빗소리 루프를 제작해 `AudioManager`에 연동 완료(플레이 확인 예정). 남은 작업: UI 효과음(3차), 실제 UI 교체(3.4).
 
 시험은 준비화면 F10·F11로 해당 층에 들어가 한다.
 
@@ -188,7 +193,7 @@
 | C5 | 전투 수치 확정. 레벨 디자인을 마친 뒤 밸런싱한다(사용자 결정 2026-12-05) |
 | 그로기 밸런싱 | 1차 반영(2026-12-09, 위 "다음 할 일" 1). 고친 값(골렘 300·소환사 80·대마법사 200)으로 다시 기록해 확인한다 |
 | 키 설정 | 03 4.1.1 "키를 바꿀 수 있게 한다". `GameInput`을 `InputActionAsset`으로 옮길 때 구현 |
-| 미구현 UI | 피격 방향 표시(05 8.1), 화면 밖 공격 예고·투사체 방향 표시(05 9장). M6 UI 교체 때 넣는다 |
+| 미구현 UI | 피격 방향 표시 완료(`M9-3`). 화면 밖 공격 예고·투사체 방향 표시는 미적용(사용자 결정 2026-12-10) |
 
 ## 4. 구현된 코드 위치 (요약)
 
@@ -201,5 +206,5 @@
 | 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs`, `FloorEncounterTable.cs`(구역별 40개 비보스 층 웨이브·4종 스폰 진형), `ArenaBuilder.cs`(6개 구역 테마 아레나·보스별 기둥 배치), `FloatingRelic.cs`(5구역 오벨리스크 성물 부유·회전), `Assets/Resources/ArenaProps/`(아레나 3D 소품 프리팹 3종), `Assets/Editor/ArenaPreview.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |
 | 저장 | `Assets/Scripts/Core/SaveManager.cs` (`save.json`은 `Application.persistentDataPath`) |
-| UI(임시 IMGUI) | `Assets/Scripts/UI/` — `PrepareScreen`, `FloorHud`, `PrototypeHud`, `AbilityHud`, `UiFont`, `ReturnToPrepare`(훈련장에서 돌아가기) |
+| UI | `Assets/Scripts/UI/` — `HudSkin`(공용 다크판타지 HUD 스킨), `PrepareScreen`(실 UI, `Resources/UI/` 20종), `FloorHud`·`PrototypeHud`·`AbilityHud`(실 UI, `Resources/UI/Hud/` 16종), `UiFont`, `ReturnToPrepare`(훈련장에서 돌아가기) |
 | 씬 생성 | `Assets/Editor/PrototypeSceneBuilder.cs` |

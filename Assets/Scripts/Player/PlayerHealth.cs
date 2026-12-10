@@ -24,6 +24,7 @@ namespace TowerClimb
         public float LastDamagedTime { get; private set; } = -999f;
         public float LastJustDodgeTime { get; private set; } = -999f;
         public Vector3 LastHitSource { get; private set; }
+        public event System.Action<Vector3> Damaged;
 
         void Awake()
         {
@@ -64,6 +65,7 @@ namespace TowerClimb
             invulnUntil = Time.time + stats.config.hitInvulnTime;
             LastDamagedTime = Time.time;
             LastHitSource = info.sourcePosition;
+            Damaged?.Invoke(info.sourcePosition);
             AudioManager.PlayPlayerHit();
 
             // 일격 Lv3 슈퍼아머: 피해만 받고 모으기 유지, 경직·넉백 없음 (05 7.2)

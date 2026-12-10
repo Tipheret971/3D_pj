@@ -81,7 +81,6 @@ namespace TowerClimb
         float telegraphDuration, telegraphElapsed;
         AttackKind telegraphKind;
         Vector3 knockVelocity;
-        static GUIStyle nameStyle, commandStyle;
 
         protected virtual void Awake()
         {
@@ -440,34 +439,31 @@ namespace TowerClimb
             Vector3 sp = cam.WorldToScreenPoint(head);
             if (sp.z <= 0f) return;
 
-            float w = kind == EnemyKind.Minion ? 60f : kind == EnemyKind.Elite ? 100f : 160f;
+            GUI.depth = 10;
+            float s = HudSkin.Scale;
+            float w = (kind == EnemyKind.Minion ? 70f : kind == EnemyKind.Elite ? 120f : 170f) * s;
+            float h = 8f * s;
             float x = sp.x - w * 0.5f;
             float y = Screen.height - sp.y;
 
-            Color old = GUI.color;
             if (Commanded)
             {
                 // 지휘관 강화 중이면 HP 바 테두리가 주황색이다 (04 8.10)
-                GUI.color = new Color(1f, 0.6f, 0.1f);
-                GUI.DrawTexture(new Rect(x - 3, y - 3, w + 6, 12), Texture2D.whiteTexture);
+                float pad = 2f * s;
+                HudSkin.Fill(new Rect(x - pad, y - pad, w + pad * 2f, h + pad * 2f), new Color(1f, 0.6f, 0.1f));
             }
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(new Rect(x - 1, y - 1, w + 2, 8), Texture2D.whiteTexture);
-            GUI.color = new Color(0.85f, 0.2f, 0.2f);   // 예고 중 노랑으로 바꾸던 것은 없앰(05 12.9: 패링 가능한 공격은 구분 색 없음)
-            GUI.DrawTexture(new Rect(x, y, w * Hp / MaxHp, 6), Texture2D.whiteTexture);
-            GUI.color = old;
+
+            float ratio = MaxHp > 0 ? (float)Hp / MaxHp : 0f;
+            HudSkin.BarRaw(new Rect(x, y, w, h), ratio, HudSkin.HpRed);
+
             string label = string.IsNullOrEmpty(displayName) ? kind.ToString() : displayName;
-            if (nameStyle == null) nameStyle = UiFont.Make(14, TextAnchor.LowerLeft);
-            GUI.Label(new Rect(x, y - 20, w + 80, 20), label + " " + Hp + "/" + MaxHp, nameStyle);
+            int fontSize = Mathf.Max(11, Mathf.RoundToInt(15f * s));
+            HudSkin.Text(new Rect(x - 40f * s, y - 22f * s, w + 80f * s, 20f * s), label, fontSize, TextAnchor.LowerCenter, HudSkin.Cream);
+
             if (Commanded)
             {
                 // 지휘관 강화 표시: HP 바 왼쪽의 주황 삼각형 (04 8.10)
-                if (commandStyle == null)
-                {
-                    commandStyle = UiFont.Make(16, TextAnchor.MiddleRight, FontStyle.Bold);
-                    commandStyle.normal.textColor = new Color(1f, 0.6f, 0.1f);
-                }
-                GUI.Label(new Rect(x - 26, y - 8, 24, 20), "▲", commandStyle);
+                HudSkin.Text(new Rect(x - 24f * s, y - 7f * s, 22f * s, 20f * s), "▲", fontSize, TextAnchor.MiddleRight, new Color(1f, 0.6f, 0.1f), FontStyle.Bold);
             }
         }
     }

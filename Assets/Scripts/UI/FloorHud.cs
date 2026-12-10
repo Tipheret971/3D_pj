@@ -2,22 +2,16 @@ using UnityEngine;
 
 namespace TowerClimb
 {
-    /// <summary>층 진행 표시(남은 시간, 웨이브, 시작 연출, 일시정지 메뉴, 결과). 임시 IMGUI이며 한글은 UiFont(맑은 고딕)로 그린다.</summary>
+    /// <summary>층 진행 HUD(M9-2): 타이머 플레이트, 웨이브·남은 적 패널, 보스 체력·그로기 바, 시작 연출, 결과, 일시정지.</summary>
     public class FloorHud : MonoBehaviour
     {
         FloorRunner runner;
         PlayerController playerController;
-        GUIStyle big, mid, small, right, center;
+
+        Boss lagBoss;
+        float bossLag = 1f, bossLagHold, bossLastRatio = 1f;
 
         void Awake() => runner = GetComponent<FloorRunner>();
-
-        void Fill(float x, float y, float w, float h, Color c)
-        {
-            Color old = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
-            GUI.color = old;
-        }
 
         static string Clock(float seconds)
         {
@@ -25,157 +19,224 @@ namespace TowerClimb
             return (s / 60) + ":" + (s % 60).ToString("00");
         }
 
-        void Text(Rect r, string s, GUIStyle style, Color c)
-        {
-            Color old = style.normal.textColor;
-            style.normal.textColor = Color.black;
-            GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), s, style);
-            style.normal.textColor = c;
-            GUI.Label(r, s, style);
-            style.normal.textColor = old;
-        }
-
         void OnGUI()
         {
-            if (big == null)
-            {
-                big = UiFont.Make(56, TextAnchor.MiddleCenter, FontStyle.Bold);
-                mid = UiFont.Make(22, TextAnchor.MiddleCenter);
-                small = UiFont.Make(18, TextAnchor.MiddleCenter);
-                right = UiFont.Make(18, TextAnchor.MiddleRight);
-                center = UiFont.Make(22, TextAnchor.MiddleCenter);
-            }
-
-            float w = Screen.width, h = Screen.height;
+            GUI.depth = -10;
+            Matrix4x4 prev = HudSkin.Begin();
+            float vw = HudSkin.VW, vh = HudSkin.VH;
             string floorLabel = ProgressionRules.FloorName(runner.Floor) + (runner.IsPractice ? " (연습)" : "");
 
-            // 상단: 층·남은 시간
             if (runner.State != FloorState.Intro)
             {
-                bool warn = runner.State == FloorState.Combat && runner.TimeRemaining <= 60f;
-                bool blink = warn && Mathf.FloorToInt(Time.unscaledTime * 2f) % 2 == 0;
-                Color timeColor = warn ? (blink ? new Color(1f, 0.3f, 0.3f) : Color.white) : Color.white;
-                Text(new Rect(0, 12, w, 30), floorLabel, mid, Color.white);
-                Text(new Rect(0, 40, w, 30), Clock(runner.TimeRemaining), mid, timeColor);
-                if (warn && runner.TimeRemaining > 0f)
-                    Text(new Rect(0, 70, w, 30), "남은 시간 1분", mid, new Color(1f, 0.4f, 0.3f));
+                DrawTimer(vw, floorLabel);
+                DrawCounts(vw);
 
-                Text(new Rect(w - 280, 56, 260, 30), "웨이브 " + runner.WaveNumber + " / " + runner.WaveCount, right, Color.white);
-                Text(new Rect(w - 280, 80, 260, 30), "남은 적 " + runner.EnemiesAlive, right, Color.white);
-
-                if (runner.CurrentBoss != null && !runner.CurrentBoss.IsDead) DrawBoss(w, runner.CurrentBoss.HudBoss);
+                if (runner.CurrentBoss != null && !runner.CurrentBoss.IsDead) DrawBoss(vw, runner.CurrentBoss.HudBoss);
 
                 // 속박 표시 (04 8.0): 화면 가운데 아래
                 if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
                 if (playerController != null && playerController.IsRooted)
-                    Text(new Rect(0, h * 0.62f, w, 30), "속박 — 이동·대시·점프 불가", mid, new Color(0.8f, 0.5f, 1f));
+                    HudSkin.Text(new Rect(0, vh * 0.62f, vw, 34), "속박 — 이동·대시·점프 불가", 22, TextAnchor.MiddleCenter, HudSkin.Violet);
             }
 
-            if (runner.State == FloorState.Intro) DrawIntro(w, h, floorLabel);
-            if (runner.State == FloorState.Result) DrawResult(w, h, floorLabel);
-            if (runner.Paused) DrawPause(w, h);
+            if (runner.State == FloorState.Intro) DrawIntro(vw, vh, floorLabel);
+            if (runner.State == FloorState.Result) DrawResult(vw, vh, floorLabel);
+            if (runner.Paused) DrawPause(vw, vh);
+
+            GUI.matrix = prev;
+        }
+
+        void DrawTimer(float vw, string floorLabel)
+        {
+            bool warn = runner.State == FloorState.Combat && runner.TimeRemaining <= 60f;
+            bool blink = warn && Mathf.FloorToInt(Time.unscaledTime * 2f) % 2 == 0;
+            Color timeColor = warn ? (blink ? HudSkin.Danger : Color.white) : HudSkin.Cream;
+
+            Rect plaque = new Rect(vw * 0.5f - 150f, 20f, 300f, 84f);
+            HudSkin.Box(plaque, HudSkin.PlaqueStyle);
+            HudSkin.Text(new Rect(plaque.x, plaque.y + 10, plaque.width, 26), floorLabel, 18, TextAnchor.MiddleCenter, HudSkin.Gold);
+            HudSkin.Text(new Rect(plaque.x, plaque.y + 34, plaque.width, 44), Clock(runner.TimeRemaining), 34, TextAnchor.MiddleCenter, timeColor, FontStyle.Bold);
+
+            if (warn && runner.TimeRemaining > 0f)
+                HudSkin.Text(new Rect(0, 108, vw, 26), "남은 시간 1분", 18, TextAnchor.MiddleCenter, HudSkin.Danger);
+        }
+
+        void DrawCounts(float vw)
+        {
+            Rect p = new Rect(vw - 300f, 24f, 260f, 92f);
+            HudSkin.Box(p, HudSkin.PanelStyle);
+            HudSkin.Text(new Rect(p.x + 28, p.y + 16, 100, 28), "웨이브", 16, TextAnchor.MiddleLeft, HudSkin.Muted);
+            HudSkin.Text(new Rect(p.x + 120, p.y + 14, p.width - 148, 30), runner.WaveNumber + " / " + runner.WaveCount, 22, TextAnchor.MiddleRight, HudSkin.Cream, FontStyle.Bold);
+            HudSkin.Text(new Rect(p.x + 28, p.y + 50, 100, 28), "남은 적", 16, TextAnchor.MiddleLeft, HudSkin.Muted);
+            HudSkin.Text(new Rect(p.x + 120, p.y + 48, p.width - 148, 30), runner.EnemiesAlive.ToString(), 22, TextAnchor.MiddleRight, HudSkin.Cream, FontStyle.Bold);
         }
 
         /// <summary>보스 이름·대형 체력 바·그로기 게이지 (05 11장: 화면 위 가운데, 남은 시간 아래)</summary>
-        void DrawBoss(float w, Boss b)
+        void DrawBoss(float vw, Boss b)
         {
-            float bw = Mathf.Min(640f, w * 0.5f);
-            float x = (w - bw) * 0.5f;
-            float y = 100f;
+            float bw = Mathf.Min(900f, vw * 0.55f);
+            float x = (vw - bw) * 0.5f;
+            float y = 132f;
 
-            string state = b.Transitioning ? "   페이즈 전환" : b.IsGroggy ? "   그로기!" : string.IsNullOrEmpty(b.StatusText) ? "" : "   " + b.StatusText;
-            Text(new Rect(0, y, w, 26), b.BossName + "   " + b.Hp + " / " + b.MaxHp + state, small,
-                 b.IsGroggy ? new Color(1f, 0.8f, 0.3f) : Color.white);
+            float ratio = b.MaxHp > 0 ? Mathf.Clamp01((float)b.Hp / b.MaxHp) : 0f;
+            if (lagBoss != b) { lagBoss = b; bossLag = ratio; bossLastRatio = ratio; }
+            if (ratio < bossLastRatio - 0.0001f) bossLagHold = Time.unscaledTime + 0.6f;
+            bossLastRatio = ratio;
+            if (bossLag < ratio) bossLag = ratio;
+            else if (Time.unscaledTime >= bossLagHold) bossLag = Mathf.MoveTowards(bossLag, ratio, 0.5f * Time.unscaledDeltaTime);
 
-            // 체력 바
-            Fill(x - 2, y + 28, bw + 4, 18, new Color(0f, 0f, 0f, 0.75f));
-            Fill(x, y + 30, bw * b.Hp / b.MaxHp, 14, b.Transitioning ? new Color(0.6f, 0.6f, 0.7f) : new Color(0.8f, 0.15f, 0.15f));
+            string state = b.Transitioning ? "페이즈 전환" : b.IsGroggy ? "그로기!" : b.StatusText;
+            Color stateCol = b.IsGroggy ? new Color(1f, 0.8f, 0.3f) : HudSkin.Gold;
+            HudSkin.Text(new Rect(0, y, vw, 30), b.BossName, 24, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
+            if (!string.IsNullOrEmpty(state))
+                HudSkin.Text(new Rect(x + bw * 0.5f + HudSkin.TextWidth(b.BossName, 24, FontStyle.Bold) * 0.5f + 16f, y, 300, 30), state, 18, TextAnchor.MiddleLeft, stateCol, FontStyle.Bold);
+
+            HudSkin.Box(new Rect(x - 28, y + 34, bw + 56, 44), HudSkin.BossFrameStyle);
+            Rect bar = new Rect(x, y + 46, bw, 20);
+            HudSkin.Bar(bar, bossLag, new Color(1f, 1f, 1f, 0.55f));
+            HudSkin.Bar(bar, ratio, b.Transitioning ? new Color(0.6f, 0.6f, 0.7f) : HudSkin.HpRed, false);
             foreach (float mark in b.HpMarkers)   // 페이즈 전환·소환 지점 표시
-                Fill(x + bw * mark - 1, y + 28, 2, 18, new Color(1f, 1f, 1f, 0.8f));
+                HudSkin.Fill(new Rect(x + bw * mark - 1, y + 46, 2, 20), new Color(0.92f, 0.78f, 0.45f, 0.9f));
+            HudSkin.Text(new Rect(x, y + 78, bw, 20), b.Hp + " / " + b.MaxHp, 14, TextAnchor.MiddleRight, new Color(HudSkin.Muted.r, HudSkin.Muted.g, HudSkin.Muted.b, 0.7f));
 
             // 그로기 게이지: 잠기면 회색, 그로기 중이면 주황으로 줄어든다. 게이지가 없는 보스(고스트)는 그리지 않는다
             if (!b.UsesGroggyGauge) return;
-            float gy = y + 50;
-            Fill(x - 2, gy - 2, bw + 4, 10, new Color(0f, 0f, 0f, 0.75f));
+            Rect gr = new Rect(x + bw * 0.15f, y + 84f, bw * 0.7f, 10f);
             Color gc = b.IsGroggy ? new Color(1f, 0.55f, 0.1f) : b.GroggyLocked ? new Color(0.5f, 0.5f, 0.5f) : new Color(1f, 0.85f, 0.2f);
-            Fill(x, gy, bw * Mathf.Clamp01(b.GroggyDisplay / b.groggyMax), 6, gc);
+            HudSkin.Bar(gr, Mathf.Clamp01(b.GroggyDisplay / b.groggyMax), gc);
             if (b.GroggyLocked && !b.IsGroggy)
-                Text(new Rect(x + bw + 8, gy - 8, 80, 22), "잠김", small, new Color(0.75f, 0.75f, 0.75f));
+                HudSkin.Text(new Rect(gr.xMax + 8, gr.y - 8, 80, 22), "잠김", 15, TextAnchor.MiddleLeft, new Color(0.75f, 0.75f, 0.75f));
         }
 
-        void DrawIntro(float w, float h, string floorLabel)
+        void DrawIntro(float vw, float vh, string floorLabel)
         {
             float a = Mathf.Clamp01((runner.StateTime < 2.4f) ? 1f : (3f - runner.StateTime) / 0.6f);
-            Fill(0, h * 0.3f - 10, w, h * 0.3f + 20, new Color(0, 0, 0, 0.55f * a));
-            Text(new Rect(0, h * 0.3f - 4, w, 24), ArenaBuilder.ZoneName(runner.Floor), small, new Color(0.95f, 0.85f, 0.55f, a));
-            Text(new Rect(0, h * 0.3f + 16, w, 76), floorLabel, big, new Color(1, 1, 1, a));
+            float top = vh * 0.3f - 20f;
+            HudSkin.Fill(new Rect(0, top, vw, vh * 0.3f + 40f), new Color(0f, 0f, 0f, 0.6f * a));
+
+            Texture2D div = HudSkin.Tex("UI/divider_ornament");
+            Color white = new Color(1f, 1f, 1f, a);
+            Color old = GUI.color;
+            if (div != null)
+            {
+                GUI.color = white;
+                GUI.DrawTexture(new Rect(vw * 0.5f - 400f, top + 6f, 800f, 16f), div, ScaleMode.StretchToFill);
+                GUI.DrawTexture(new Rect(vw * 0.5f - 400f, top + vh * 0.3f + 18f, 800f, 16f), div, ScaleMode.StretchToFill);
+                GUI.color = old;
+            }
+
+            float y = vh * 0.3f;
+            HudSkin.Text(new Rect(0, y, vw, 80), floorLabel, 64, TextAnchor.MiddleCenter, new Color(HudSkin.Cream.r, HudSkin.Cream.g, HudSkin.Cream.b, a), FontStyle.Bold);
             string prefix = string.IsNullOrEmpty(runner.EncounterTitle) ? "" : runner.EncounterTitle + "   ";
             string info = runner.BossPrefab != null
                 ? "보스   " + runner.BossPrefab.BossName + "   제한 시간 " + Clock(runner.TimeRemaining)
                 : (runner.Type == FloorType.Elite ? "엘리트 층 · " : "") + prefix + "적 " + runner.TotalEnemies + "   웨이브 " + runner.WaveCount + "   제한 시간 " + Clock(runner.TimeRemaining);
-            Text(new Rect(0, h * 0.3f + 90, w, 30), info, mid, new Color(1, 1, 1, a));
+            HudSkin.Text(new Rect(0, y + 86, vw, 34), info, 22, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, a));
             if (runner.FailCountThisRun > 0)
             {
                 int pct = Mathf.RoundToInt((1f - runner.FailMultiplier) * 100f);
-                Text(new Rect(0, h * 0.3f + 124, w, 30),
-                    "몬스터 능력치 -" + pct + "%  (실패 " + runner.FailCountThisRun + "회)", mid, new Color(1f, 0.85f, 0.4f, a));
+                HudSkin.Text(new Rect(0, y + 124, vw, 30),
+                    "몬스터 능력치 -" + pct + "%  (실패 " + runner.FailCountThisRun + "회)", 20, TextAnchor.MiddleCenter, new Color(HudSkin.Gold.r, HudSkin.Gold.g, HudSkin.Gold.b, a));
             }
         }
 
-        void DrawResult(float w, float h, string floorLabel)
+        void DrawResult(float vw, float vh, string floorLabel)
         {
-            Fill(0, h * 0.25f, w, h * 0.45f, new Color(0, 0, 0, 0.65f));
-            float y = h * 0.25f;
+            Rect p = new Rect(vw * 0.5f - 420f, vh * 0.22f, 840f, 460f);
+            HudSkin.Box(p, HudSkin.PanelStyle);
+            float y = p.y + 36f;
+
             if (runner.Cleared)
             {
-                Text(new Rect(0, y + 10, w, 80), floorLabel + " 클리어", big, new Color(0.5f, 1f, 0.6f));
-                Text(new Rect(0, y + 100, w, 30),
-                    "처치 " + runner.Kills + "   걸린 시간 " + Clock(runner.ElapsedTime), mid, Color.white);
+                HudSkin.Text(new Rect(p.x, y, p.width, 70), floorLabel + " 클리어", 56, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
+                DrawDivider(p, y + 78f);
+                HudSkin.Text(new Rect(p.x, y + 100, p.width, 34), "처치 " + runner.Kills + "   걸린 시간 " + Clock(runner.ElapsedTime), 22, TextAnchor.MiddleCenter, HudSkin.Cream);
                 if (runner.IsPractice)
-                    Text(new Rect(0, y + 134, w, 30), "연습 모드: 보상 없음", mid, new Color(1f, 0.85f, 0.4f));
+                    HudSkin.Text(new Rect(p.x, y + 144, p.width, 34), "연습 모드: 보상 없음", 22, TextAnchor.MiddleCenter, HudSkin.Gold);
                 else
                 {
-                    Text(new Rect(0, y + 134, w, 30),
-                        "획득  정수 +" + runner.RewardEssence + "   각인석 +" + runner.RewardSigil, mid, new Color(0.6f, 0.9f, 1f));
+                    DrawReward(p, y + 144f);
                     if (ProgressionRules.IsRooftop(runner.Floor))
-                        Text(new Rect(0, y + 168, w, 30), runner.GameClearedNow ? "게임 클리어! 탑의 정상에 올랐습니다" : "게임 클리어", mid, new Color(1f, 0.85f, 0.4f));
+                        HudSkin.Text(new Rect(p.x, y + 196, p.width, 34), runner.GameClearedNow ? "게임 클리어! 탑의 정상에 올랐습니다" : "게임 클리어", 22, TextAnchor.MiddleCenter, HudSkin.Gold);
                     else
-                        Text(new Rect(0, y + 168, w, 30), "다음 도전: " + ProgressionRules.FloorName(runner.NextFloor), mid, Color.white);
+                        HudSkin.Text(new Rect(p.x, y + 196, p.width, 34), "다음 도전: " + ProgressionRules.FloorName(runner.NextFloor), 22, TextAnchor.MiddleCenter, HudSkin.Cream);
                 }
             }
             else
             {
-                Text(new Rect(0, y + 10, w, 80), floorLabel + " 실패", big, new Color(1f, 0.4f, 0.4f));
-                Text(new Rect(0, y + 100, w, 30), runner.FailReason, mid, Color.white);
+                HudSkin.Text(new Rect(p.x, y, p.width, 70), floorLabel + " 실패", 56, TextAnchor.MiddleCenter, HudSkin.Danger, FontStyle.Bold);
+                DrawDivider(p, y + 78f);
+                HudSkin.Text(new Rect(p.x, y + 100, p.width, 34), runner.FailReason, 22, TextAnchor.MiddleCenter, HudSkin.Cream);
                 if (runner.IsPractice)
-                    Text(new Rect(0, y + 134, w, 30), "연습 모드: 진행도는 그대로입니다", mid, new Color(1f, 0.85f, 0.4f));
+                    HudSkin.Text(new Rect(p.x, y + 144, p.width, 34), "연습 모드: 진행도는 그대로입니다", 22, TextAnchor.MiddleCenter, HudSkin.Gold);
                 else if (runner.FailCountAfter > runner.FailCountThisRun)
                 {
                     int pct = 3 * Mathf.Min(runner.FailCountAfter, 10);
-                    Text(new Rect(0, y + 134, w, 30),
-                        "다음 도전: 몬스터 능력치 -" + pct + "%  (실패 " + runner.FailCountAfter + "회)", mid, new Color(1f, 0.85f, 0.4f));
+                    HudSkin.Text(new Rect(p.x, y + 144, p.width, 34),
+                        "다음 도전: 몬스터 능력치 -" + pct + "%  (실패 " + runner.FailCountAfter + "회)", 22, TextAnchor.MiddleCenter, HudSkin.Gold);
                 }
                 else
-                    Text(new Rect(0, y + 134, w, 30), "실패 횟수에 포함되지 않았습니다", mid, new Color(1f, 0.85f, 0.4f));
+                    HudSkin.Text(new Rect(p.x, y + 144, p.width, 34), "실패 횟수에 포함되지 않았습니다", 22, TextAnchor.MiddleCenter, HudSkin.Gold);
             }
 
             if (runner.StateTime >= runner.resultInputDelay)
-                Text(new Rect(0, y + 220, w, 30), "Enter: 준비화면으로", mid, Color.white);
+            {
+                if (GUI.Button(new Rect(p.x + p.width * 0.5f - 170f, p.yMax - 92f, 340f, 56f), "준비화면으로  (Enter)", HudSkin.ButtonPrimary))
+                    runner.ReturnToPrepare();
+            }
 
             // 그로기 밸런싱 기록 (05 8.4): 에디터·개발 빌드에서만
             if ((Application.isEditor || Debug.isDebugBuild) && GroggyLog.LastSummary.Length > 0)
-                GUI.Label(new Rect(20, y + h * 0.45f + 8, w - 40, 120), GroggyLog.LastSummary, small);
+                GUI.Label(new Rect(20, p.yMax + 8, vw - 40, 120), GroggyLog.LastSummary, HudSkinLabel());
         }
 
-        void DrawPause(float w, float h)
+        static GUIStyle debugStyle;
+        static GUIStyle HudSkinLabel()
         {
-            Fill(0, 0, w, h, new Color(0, 0, 0, 0.6f));
-            Text(new Rect(0, h * 0.28f, w, 60), "일시정지", big, Color.white);
+            if (debugStyle == null)
+            {
+                debugStyle = UiFont.Make(16, TextAnchor.UpperLeft);
+                debugStyle.normal.textColor = new Color(1f, 1f, 1f, 0.7f);
+            }
+            return debugStyle;
+        }
 
-            float bx = w * 0.5f - 140f;
-            if (GUI.Button(new Rect(bx, h * 0.28f + 100, 280, 56), "계속", center)) runner.SetPaused(false);
-            if (GUI.Button(new Rect(bx, h * 0.28f + 172, 280, 56), "포기", center)) runner.GiveUp();
-            Text(new Rect(0, h * 0.28f + 240, w, 30), "포기는 실패로 처리됩니다 (진입 10초 이내는 실패 횟수 제외)", small, new Color(1, 1, 1, 0.7f));
+        void DrawDivider(Rect p, float y)
+        {
+            Texture2D div = HudSkin.Tex("UI/divider_ornament");
+            if (div != null) GUI.DrawTexture(new Rect(p.x + 120f, y, p.width - 240f, 14f), div, ScaleMode.StretchToFill);
+        }
+
+        void DrawReward(Rect p, float y)
+        {
+            Texture2D ess = HudSkin.Tex("UI/icon_essence");
+            Texture2D sig = HudSkin.Tex("UI/icon_sigil");
+            float cx = p.x + p.width * 0.5f;
+            HudSkin.Icon(new Rect(cx - 250f, y, 34, 34), ess, Color.white);
+            HudSkin.Text(new Rect(cx - 208f, y, 190, 34), "정수 +" + runner.RewardEssence, 22, TextAnchor.MiddleLeft, new Color(0.66f, 0.84f, 1f), FontStyle.Bold);
+            HudSkin.Icon(new Rect(cx + 20f, y, 34, 34), sig, Color.white);
+            HudSkin.Text(new Rect(cx + 62f, y, 200, 34), "각인석 +" + runner.RewardSigil, 22, TextAnchor.MiddleLeft, HudSkin.Gold, FontStyle.Bold);
+        }
+
+        void DrawPause(float vw, float vh)
+        {
+            HudSkin.Fill(new Rect(0, 0, vw, vh), new Color(0f, 0f, 0f, 0.65f));
+            Rect p = new Rect(vw * 0.5f - 260f, vh * 0.26f, 520f, 380f);
+            HudSkin.Box(p, HudSkin.PanelStyle);
+            HudSkin.Text(new Rect(p.x, p.y + 34, p.width, 70), "일시정지", 48, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
+            DrawDivider(p, p.y + 108f);
+
+            if (GUI.Button(new Rect(p.x + 80, p.y + 140, p.width - 160, 72), "계속", HudSkin.ButtonPrimary))
+            {
+                AudioManager.PlayUiClick();
+                runner.SetPaused(false);
+            }
+            if (GUI.Button(new Rect(p.x + 80, p.y + 226, p.width - 160, 60), "포기", HudSkin.ButtonSecondary))
+            {
+                AudioManager.PlayUiClick();
+                runner.GiveUp();
+            }
+            HudSkin.Text(new Rect(p.x + 20, p.y + 304, p.width - 40, 40), "포기는 실패로 처리됩니다 (진입 10초 이내는 실패 횟수 제외)", 15, TextAnchor.MiddleCenter, HudSkin.Muted);
         }
     }
 }

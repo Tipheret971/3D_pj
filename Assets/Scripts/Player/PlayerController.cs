@@ -63,6 +63,7 @@ namespace TowerClimb
         /// <summary>일시정지 중에는 커서·입력 처리를 모두 멈춘다 (FloorRunner가 켠다)</summary>
         public bool Paused { get; set; }
         public void RelockCursor() { SetCursor(true); cursorLockedFrame = Time.frameCount; }
+        public void ReleaseCursor() => SetCursor(false);
 
         void Awake()
         {
@@ -159,7 +160,7 @@ namespace TowerClimb
             {
                 if (input.PausePressed) SetCursor(false);
             }
-            else if (input.AttackPressed)
+            else if (!InputBlocked && input.AttackPressed)
             {
                 SetCursor(true);
                 cursorLockedFrame = Time.frameCount;

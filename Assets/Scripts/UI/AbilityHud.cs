@@ -2,22 +2,30 @@ using UnityEngine;
 
 namespace TowerClimb
 {
-    /// <summary>패링·일격의 상태 표시 (05_Combat 11장). 화면 아래 가운데에 키, 재사용 대기, 일격 모으기 게이지를 그린다.</summary>
+    /// <summary>
+    /// 능력 슬롯 HUD(M9-2): 화면 아래 가운데에 2단 점프·대시·패링·일격 슬롯, 오른쪽에 폭주·시간 감속 작은 슬롯,
+    /// 발동 문구, 일격 모으기 게이지, 상태 비네트(폭주·감속·패링).
+    /// 쿨다운 최대값은 알 수 없는 슬롯이 있어 "관측 최대값"으로 비율을 계산한다.
+    /// </summary>
     public class AbilityHud : MonoBehaviour
     {
+        class Slot { public float max; }
+
         PlayerParry parry;
         PlayerStrike strike;
         PlayerTriggers triggers;
-        GUIStyle label, small;
+        PlayerPassives passives;
+        PlayerController controller;
+        PlayerStats stats;
+
+        readonly Slot sParry = new Slot(), sStrike = new Slot(), sFrenzy = new Slot(), sSlow = new Slot();
 
         void Awake()
         {
             parry = GetComponent<PlayerParry>();
             strike = GetComponent<PlayerStrike>();
+            stats = GetComponent<PlayerStats>();
         }
-
-        PlayerPassives passives;
-        PlayerController controller;
 
         // PlayerCombat.Awake가 붙일 수 있어 Start에서 찾는다
         void Start()
@@ -27,102 +35,142 @@ namespace TowerClimb
             controller = GetComponent<PlayerController>();
         }
 
-        void Fill(Rect r, Color c)
+        static float Ratio(Slot s, float cd)
         {
-            Color old = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = old;
+            if (cd <= 0f) { s.max = 0f; return 0f; }
+            if (cd > s.max) s.max = cd;
+            return s.max > 0f ? Mathf.Clamp01(cd / s.max) : 0f;
         }
 
         void OnGUI()
         {
-            if (label == null)
+            GUI.depth = 0;
+            Matrix4x4 prev = HudSkin.Begin();
+            float vw = HudSkin.VW, vh = HudSkin.VH;
+
+            DrawSlots(vw, vh);
+            DrawEffects(vw, vh);
+
+            GUI.matrix = prev;
+        }
+
+        void DrawSlots(float vw, float vh)
+        {
+            const float size = 84f, gap = 16f, small = 60f;
+            bool hasJump = controller != null && passives != null && passives.HasDoubleJump;
+            bool hasParry = parry != null && parry.Unlocked;
+            bool hasStrike = strike != null && strike.Unlocked;
+            bool hasFrenzy = triggers != null && triggers.FrenzyLevel > 0;
+            bool hasSlow = triggers != null && triggers.SlowLevel > 0;
+
+            int bigCount = 1 + (hasJump ? 1 : 0) + (hasParry ? 1 : 0) + (hasStrike ? 1 : 0);
+            int smallCount = (hasFrenzy ? 1 : 0) + (hasSlow ? 1 : 0);
+            float total = bigCount * size + (bigCount - 1) * gap;
+            if (smallCount > 0) total += 24f + smallCount * small + (smallCount - 1) * 10f;
+
+            float x = vw * 0.5f - total * 0.5f;
+            float y = vh - 150f;
+
+            if (hasJump)
             {
-                label = UiFont.Make(16, TextAnchor.MiddleCenter);
-                label.normal.textColor = Color.white;
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_double_jump"), "Space", 0f, 0f, false, !controller.DoubleJumpReady);
+                x += size + gap;
+            }
+            if (controller != null)
+            {
+                float cdMax = stats != null && stats.config != null ? stats.config.dashCooldown : 1f;
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_dash"), "Shift", controller.DashCooldownRemaining, cdMax, false, false);
+            }
+            x += size + gap;
+            if (hasParry)
+            {
+                float cd = parry.CooldownRemaining;
+                float ratio = Ratio(sParry, cd);
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_parry"), "우클릭", cd, ratio > 0f ? cd / ratio : 0f, parry.IsActive, parry.IsLocked);
+                x += size + gap;
+            }
+            if (hasStrike)
+            {
+                float cd = strike.CooldownRemaining;
+                float ratio = Ratio(sStrike, cd);
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_strike"), "Q", cd, ratio > 0f ? cd / ratio : 0f, strike.IsCharging, false);
+                x += size + gap;
             }
 
-            float w = Screen.width, h = Screen.height;
-            float x = w * 0.5f - 130f, y = h - 70f;
-
-            if (parry != null && parry.Unlocked) DrawIcon(new Rect(x, y, 120, 44), "패링 [우클릭]", parry.CooldownRemaining, parry.IsActive, parry.IsLocked);
-            if (strike != null && strike.Unlocked) DrawIcon(new Rect(x + 140, y, 120, 44), "일격 [Q]", strike.CooldownRemaining, strike.IsCharging, false);
-            // 이중 도약(액티브): 공중에서 이미 썼으면 착지할 때까지 어둡게
-            if (controller != null && passives != null && passives.HasDoubleJump)
-                DrawIcon(new Rect(x - 140, y, 120, 44), "2단 점프 [Space]", 0f, false, !controller.DoubleJumpReady);
-
-            // 조건 발동 능력 (05 11장): 액티브 아이콘 오른쪽의 작은 아이콘. 발동 중이면 남은 시간, 대기 중이면 대기 시간.
-            if (small == null)
+            if (smallCount > 0)
             {
-                small = UiFont.Make(13, TextAnchor.MiddleCenter);
-                small.normal.textColor = Color.white;
+                x += 24f - gap;
+                float sy = y + (size - small) * 0.5f;
+                if (hasFrenzy)
+                {
+                    DrawSmall(new Rect(x, sy, small, small), HudSkin.Skill("skill_frenzy"), "폭주", sFrenzy, triggers.FrenzyActive, triggers.FrenzyRemaining, triggers.FrenzyRearmRemaining);
+                    x += small + 10f;
+                }
+                if (hasSlow)
+                    DrawSmall(new Rect(x, sy, small, small), HudSkin.Skill("skill_timeslow"), "시간 감속", sSlow, triggers.SlowActive, triggers.SlowRemaining, triggers.SlowRearmRemaining);
             }
+        }
+
+        void DrawSlot(Rect r, Texture2D icon, string key, float cd, float cdMax, bool active, bool locked)
+        {
+            HudSkin.Box(r, active ? HudSkin.SlotActiveStyle : HudSkin.SlotStyle);
+            Rect ir = new Rect(r.x + 10, r.y + 10, r.width - 20, r.height - 20);
+            HudSkin.Icon(ir, icon, locked ? new Color(0.4f, 0.4f, 0.45f, 1f) : Color.white);
+
+            if (cd > 0f)
+            {
+                float ratio = cdMax > 0f ? Mathf.Clamp01(cd / cdMax) : 1f;
+                HudSkin.Fill(new Rect(ir.x, ir.y, ir.width, ir.height * ratio), new Color(0f, 0f, 0f, 0.65f));
+                HudSkin.Text(r, cd.ToString("0.0"), 22, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
+            }
+
+            float kw = Mathf.Max(40f, HudSkin.TextWidth(key, 14) + 18f);
+            Rect kr = new Rect(r.x + (r.width - kw) * 0.5f, r.yMax + 6f, kw, 26f);
+            HudSkin.Box(kr, HudSkin.KeycapStyle);
+            HudSkin.Text(kr, key, 14, TextAnchor.MiddleCenter, HudSkin.Cream);
+        }
+
+        void DrawSmall(Rect r, Texture2D icon, string name, Slot s, bool active, float remaining, float rearm)
+        {
+            HudSkin.Box(r, active ? HudSkin.SlotActiveStyle : HudSkin.SlotStyle);
+            Rect ir = new Rect(r.x + 8, r.y + 8, r.width - 16, r.height - 16);
+            bool waiting = !active && rearm > 0f;
+            HudSkin.Icon(ir, icon, waiting ? new Color(0.5f, 0.5f, 0.55f, 1f) : Color.white);
+
+            if (active)
+            {
+                HudSkin.Text(r, remaining.ToString("0.0"), 18, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
+                s.max = 0f;
+            }
+            else if (rearm > 0f)
+            {
+                float ratio = Ratio(s, rearm);
+                HudSkin.Fill(new Rect(ir.x, ir.y, ir.width, ir.height * ratio), new Color(0f, 0f, 0f, 0.65f));
+                HudSkin.Text(r, rearm.ToString("0"), 18, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
+            }
+            else s.max = 0f;
+
+            HudSkin.Text(new Rect(r.x - 20, r.yMax + 4, r.width + 40, 22), name, 13, TextAnchor.MiddleCenter, HudSkin.Muted);
+        }
+
+        void DrawEffects(float vw, float vh)
+        {
             if (triggers != null)
             {
-                float sx = x + 280f;
-                if (triggers.FrenzyLevel > 0)
-                {
-                    DrawSmall(new Rect(sx, y + 6, 78, 32), "폭주", triggers.FrenzyActive, triggers.FrenzyRemaining, triggers.FrenzyRearmRemaining, new Color(0.85f, 0.25f, 0.15f, 0.85f));
-                    sx += 86f;
-                }
-                if (triggers.SlowLevel > 0)
-                {
-                    DrawSmall(new Rect(sx, y + 6, 78, 32), "시간 감속", triggers.SlowActive, triggers.SlowRemaining, triggers.SlowRearmRemaining, new Color(0.35f, 0.4f, 0.9f, 0.85f));
-                }
-
-                // 발동 순간 화면 가운데 위에 짧은 문구 (효과음은 M6)
-                float since = Time.time - triggers.LastTriggerTime;
-                if (since < 0.8f)
-                {
-                    float a = Mathf.Clamp01(1f - (since - 0.5f) / 0.3f);
-                    var big = UiFont.Make(30, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    big.normal.textColor = new Color(1f, 0.85f, 0.4f, a);
-                    GUI.Label(new Rect(0, h * 0.5f - 170f, w, 50f), triggers.LastTriggerName, big);
-                }
-
-                // 발동 중 화면 테두리: 폭주는 붉게, 시간 감속은 푸르게
-                if (triggers.FrenzyActive) DrawFrame(w, h, new Color(0.9f, 0.15f, 0.1f, 0.25f));
-                if (triggers.SlowActive) Fill(new Rect(0, 0, w, h), new Color(0.3f, 0.35f, 0.8f, 0.12f));
+                if (triggers.FrenzyActive) HudSkin.Vignette(new Color(0.9f, 0.12f, 0.08f, 0.45f));
+                if (triggers.SlowActive) HudSkin.Vignette(new Color(0.3f, 0.4f, 1f, 0.35f));
             }
 
             // 일격 모으기 게이지 (조준점 아래)
             if (strike != null && strike.IsCharging)
             {
                 float p = strike.ChargeProgress;
-                var bar = new Rect(w * 0.5f - 60f, h * 0.5f + 40f, 120f, 8f);
-                Fill(bar, new Color(0, 0, 0, 0.6f));
-                Fill(new Rect(bar.x, bar.y, bar.width * p, bar.height), p >= 1f ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 1f, 1f, 0.85f));
+                HudSkin.Bar(new Rect(vw * 0.5f - 80f, vh * 0.5f + 44f, 160f, 12f), p, p >= 1f ? HudSkin.Gold : HudSkin.Cream);
             }
 
-            // 패링 자세 표시: 화면 테두리가 하늘색으로 빛난다 (성공 문구는 검 튕김 모션 + CombatVfx.SpawnParryFlash로 대체)
-            if (parry != null && parry.IsActive) DrawFrame(w, h, new Color(0.4f, 0.85f, 1f, 0.5f));
-            else if (Time.time - (parry != null ? parry.LastSuccessTime : -999f) < 0.15f) DrawFrame(w, h, new Color(1f, 1f, 1f, 0.5f));
-        }
-
-        void DrawFrame(float w, float h, Color c)
-        {
-            const float t = 10f;
-            Fill(new Rect(0, 0, w, t), c);
-            Fill(new Rect(0, h - t, w, t), c);
-            Fill(new Rect(0, 0, t, h), c);
-            Fill(new Rect(w - t, 0, t, h), c);
-        }
-
-        void DrawSmall(Rect r, string name, bool active, float remaining, float rearm, Color activeColor)
-        {
-            Fill(r, active ? activeColor : new Color(0f, 0f, 0f, 0.55f));
-            string text = active ? name + " " + remaining.ToString("0.0") : rearm > 0f ? name + "\n대기 " + rearm.ToString("0") + "초" : name;
-            GUI.Label(r, text, small);
-        }
-
-        void DrawIcon(Rect r, string name, float cooldown, bool active, bool locked)
-        {
-            bool ready = cooldown <= 0f && !locked;
-            Fill(r, active ? new Color(0.3f, 0.6f, 0.8f, 0.8f) : new Color(0f, 0f, 0f, 0.55f));
-            if (!ready && !active) Fill(r, new Color(0.5f, 0.1f, 0.1f, 0.4f));
-            string text = name + (cooldown > 0f ? "\n" + cooldown.ToString("0.0") + "초" : "");
-            GUI.Label(r, text, label);
+            // 패링 자세: 하늘색 비네트, 성공 직후 흰색
+            if (parry != null && parry.IsActive) HudSkin.Vignette(new Color(0.4f, 0.85f, 1f, 0.55f));
+            else if (parry != null && Time.time - parry.LastSuccessTime < 0.15f) HudSkin.Vignette(new Color(1f, 1f, 1f, 0.5f));
         }
     }
 }

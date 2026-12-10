@@ -16,6 +16,7 @@ namespace TowerClimb
     {
         public override HitMaterial SoundMaterial => HitMaterial.Ether;
         static readonly Color WindLaneColor = AttackPalette.Zone(false);   // 바람: 패링 불가·대시 가능 장판 = 반투명 빨강
+        static readonly Color HandLaneColor = new Color(0.85f, 0.90f, 0.96f, 0.26f);   // 손 돌진: 패링 가능·방향 표시용 은백색 반투명 장판
         static readonly Color WindBlowColor = AttackPalette.Burst(false);
         static readonly Color WindArrowColor = AttackPalette.Fill(false);   // 진행 방향 화살표
         const int LaneArrowCount = 6;
@@ -285,7 +286,7 @@ namespace TowerClimb
         {
             laneDir = RandomFlatDir();
             laneMid = LaneMid(PlayerFlat, laneDir);
-            // 돌진 경로는 표시하지 않는다(05 12.9). 경로 시작점 바깥에 손만 보인다
+            PlaceLane(windLane, windLaneR, laneMid, laneDir, handLaneWidth, HandLaneColor);
             // 손 앞끝이 경로 시작점에 오도록 둔다
             handPos = laneMid - laneDir * (laneLength * 0.5f + handLength * 0.5f);
             ShowHand(handPos + Vector3.up * (handHeight * 0.5f), Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, handHeight, handLength), HandPose.Dash);
@@ -320,13 +321,14 @@ namespace TowerClimb
                         attacker = hand,
                         heavy = true,
                     });
-                    if (state != State.HandDash) return;   // 패링되어 손이 떨어졌다
+                    if (state != State.HandDash) { windLane.gameObject.SetActive(false); return; }   // 패링되어 손이 떨어졌다
                 }
             }
 
             // 패링하지 못하고 끝까지 지나갔다: 딜 타임 없이 바람부터 다시 (B10)
             if (handTraveled >= laneLength + handLength)
             {
+                windLane.gameObject.SetActive(false);
                 HideHand();
                 StartPattern1();
             }

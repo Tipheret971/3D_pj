@@ -9,6 +9,12 @@ namespace TowerClimb
     {
         public string prepareScene = "Prepare";
 
+        void Start()
+        {
+            AudioManager.PlayBgm("bgm_prepare", 0.35f);
+            AudioManager.StopAmbience();
+        }
+
         void Update()
         {
             Keyboard kb = Keyboard.current;
@@ -17,9 +23,10 @@ namespace TowerClimb
 
         void OnGUI()
         {
-            var s = UiFont.Make(14, TextAnchor.LowerRight);
-            s.normal.textColor = new Color(1, 1, 1, 0.6f);
-            GUI.Label(new Rect(Screen.width - 330, Screen.height - 30, 320, 24), "Backspace: 준비화면으로", s);
+            GUI.depth = 0;
+            Matrix4x4 prev = HudSkin.Begin();
+            HudSkin.Text(new Rect(HudSkin.VW - 340f, HudSkin.VH - 42f, 300f, 28f), "Backspace: 준비화면으로", 16, TextAnchor.LowerRight, HudSkin.Muted);
+            GUI.matrix = prev;
         }
     }
 }

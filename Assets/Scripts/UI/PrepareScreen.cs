@@ -5,19 +5,44 @@ using UnityEngine.SceneManagement;
 namespace TowerClimb
 {
     /// <summary>
-    /// 준비화면 (02_CoreLoop 2.1): 도전 층 표시, 재화, 능력치 강화·초기화, 특수 능력 해금·레벨업·초기화, 도전 시작, 연습 모드.
-    /// 지금은 IMGUI로 그린다. 아직 구현되지 않은 특수 능력은 목록에 나오지 않는다(AbilityRules.Implemented).
+    /// 준비화면 (02_CoreLoop 2.1): 다크판타지 성소 테마 실 UI.
+    /// 1920x1080 가상 캔버스를 화면 크기에 맞춰 스케일링하고, 직접 제작한 9-slice 프레임·버튼·아이콘을 사용한다.
     /// </summary>
     public class PrepareScreen : MonoBehaviour
     {
+        const float RefW = 1920f;
+        const float RefH = 1080f;
+
         public PlayerConfig config;
         public string floorScene = "Floor_Tower";
         public string arenaScene = "Proto_Arena";
 
-        GUIStyle title, big, mid, small, center, tabBtn;
         int practiceFloor;
-        int tab;   // 0 능력치, 1 특수 능력
+        int tab; // 0 능력치, 1 특수 능력
         string notice = "";
+        Vector2 abilityScroll;
+
+        bool stylesReady;
+        Texture2D texBg, texEssence, texSigil, texDivider;
+        Texture2D texPanel, texCard, texCardActive, texBadge;
+        Texture2D texBtnPrimN, texBtnPrimH, texBtnPrimA;
+        Texture2D texBtnSecN, texBtnSecH, texBtnSecA, texBtnDis;
+        Texture2D texTabOn, texTabOff;
+        Texture2D texBarBg, texBarGold, texBarBlue;
+
+        GUIStyle stTitle, stSubTitle, stFloorTitle, stSectionTitle, stCardTitle;
+        GUIStyle stBody, stSmall, stRightBody, stRightSmall, stTag;
+        GUIStyle stPanel, stCard, stCardActive, stBadge;
+        GUIStyle stBtnPrimary, stBtnSec, stBtnSecDisabled, stTabOn, stTabOff;
+        GUIStyle stScrollV;
+
+        static readonly Color ColGold = new Color(0.92f, 0.78f, 0.45f);
+        static readonly Color ColCream = new Color(0.95f, 0.92f, 0.85f);
+        static readonly Color ColMuted = new Color(0.68f, 0.67f, 0.70f);
+        static readonly Color ColDanger = new Color(1.0f, 0.42f, 0.36f);
+        static readonly Color ColWarn = new Color(1.0f, 0.82f, 0.36f);
+        static readonly Color ColActiveBlue = new Color(0.45f, 0.78f, 1.0f);
+        static readonly Color ColEssence = new Color(0.66f, 0.84f, 1.0f);
 
         void Start()
         {
@@ -26,6 +51,8 @@ namespace TowerClimb
             Time.timeScale = 1f;
             GameSession.IsPractice = false;
             practiceFloor = Mathf.Max(1, SaveManager.Data.highestFloor - 1);
+            AudioManager.PlayBgm("bgm_prepare", 0.38f);
+            AudioManager.StopAmbience();
         }
 
         void Update()
@@ -42,7 +69,102 @@ namespace TowerClimb
 #endif
         }
 
-        void Fill(Rect r, Color c)
+        void EnsureAssetsAndStyles()
+        {
+            if (stylesReady) return;
+            stylesReady = true;
+
+            texBg = Resources.Load<Texture2D>("UI/prepare_bg");
+            texEssence = Resources.Load<Texture2D>("UI/icon_essence");
+            texSigil = Resources.Load<Texture2D>("UI/icon_sigil");
+            texDivider = Resources.Load<Texture2D>("UI/divider_ornament");
+            texPanel = Resources.Load<Texture2D>("UI/panel_frame");
+            texCard = Resources.Load<Texture2D>("UI/card_frame");
+            texCardActive = Resources.Load<Texture2D>("UI/card_active_frame");
+            texBadge = Resources.Load<Texture2D>("UI/badge_currency");
+            texBtnPrimN = Resources.Load<Texture2D>("UI/btn_primary_normal");
+            texBtnPrimH = Resources.Load<Texture2D>("UI/btn_primary_hover");
+            texBtnPrimA = Resources.Load<Texture2D>("UI/btn_primary_active");
+            texBtnSecN = Resources.Load<Texture2D>("UI/btn_secondary_normal");
+            texBtnSecH = Resources.Load<Texture2D>("UI/btn_secondary_hover");
+            texBtnSecA = Resources.Load<Texture2D>("UI/btn_secondary_active");
+            texBtnDis = Resources.Load<Texture2D>("UI/btn_disabled");
+            texTabOn = Resources.Load<Texture2D>("UI/tab_active");
+            texTabOff = Resources.Load<Texture2D>("UI/tab_inactive");
+            texBarBg = Resources.Load<Texture2D>("UI/bar_bg");
+            texBarGold = Resources.Load<Texture2D>("UI/bar_fill_gold");
+            texBarBlue = Resources.Load<Texture2D>("UI/bar_fill_blue");
+
+            stTitle = MakeLabel(38, TextAnchor.MiddleLeft, FontStyle.Bold, ColCream);
+            stSubTitle = MakeLabel(15, TextAnchor.MiddleLeft, FontStyle.Bold, ColGold);
+            stFloorTitle = MakeLabel(44, TextAnchor.MiddleLeft, FontStyle.Bold, ColCream);
+            stSectionTitle = MakeLabel(24, TextAnchor.MiddleLeft, FontStyle.Bold, ColGold);
+            stCardTitle = MakeLabel(22, TextAnchor.MiddleLeft, FontStyle.Bold, ColCream);
+            stBody = MakeLabel(20, TextAnchor.MiddleLeft, FontStyle.Normal, ColCream);
+            stSmall = MakeLabel(17, TextAnchor.MiddleLeft, FontStyle.Normal, ColMuted);
+            stRightBody = MakeLabel(21, TextAnchor.MiddleRight, FontStyle.Bold, ColCream);
+            stRightSmall = MakeLabel(16, TextAnchor.MiddleRight, FontStyle.Normal, ColMuted);
+            stTag = MakeLabel(15, TextAnchor.MiddleCenter, FontStyle.Bold, ColCream);
+
+            stPanel = MakeBox(texPanel, new RectOffset(28, 28, 28, 28));
+            stCard = MakeBox(texCard, new RectOffset(16, 16, 16, 16));
+            stCardActive = MakeBox(texCardActive, new RectOffset(16, 16, 16, 16));
+            stBadge = MakeBox(texBadge, new RectOffset(18, 18, 18, 18));
+
+            stBtnPrimary = MakeBtn(texBtnPrimN, texBtnPrimH, texBtnPrimA, new RectOffset(24, 24, 24, 24), 28, ColCream);
+            stBtnSec = MakeBtn(texBtnSecN, texBtnSecH, texBtnSecA, new RectOffset(16, 16, 16, 16), 19, ColCream);
+            stBtnSecDisabled = MakeBtn(texBtnDis, texBtnDis, texBtnDis, new RectOffset(16, 16, 16, 16), 19, new Color(0.45f, 0.45f, 0.48f));
+            stTabOn = MakeBtn(texTabOn, texTabOn, texTabOn, new RectOffset(18, 18, 18, 18), 21, ColGold);
+            stTabOff = MakeBtn(texTabOff, texTabOn, texTabOff, new RectOffset(18, 18, 18, 18), 20, ColMuted);
+
+            stScrollV = new GUIStyle(GUI.skin.verticalScrollbar) { fixedWidth = 10f };
+        }
+
+        static GUIStyle MakeLabel(int size, TextAnchor anchor, FontStyle style, Color col)
+        {
+            var s = UiFont.Make(size, anchor, style);
+            s.normal.textColor = col;
+            s.wordWrap = false;
+            return s;
+        }
+
+        static GUIStyle MakeBox(Texture2D tex, RectOffset border)
+        {
+            var s = new GUIStyle(GUIStyle.none) { border = border };
+            s.normal.background = tex;
+            return s;
+        }
+
+        static GUIStyle MakeBtn(Texture2D n, Texture2D h, Texture2D a, RectOffset border, int fontSize, Color textCol)
+        {
+            var s = new GUIStyle(GUI.skin.button)
+            {
+                border = border,
+                fontSize = fontSize,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                margin = new RectOffset(0, 0, 0, 0),
+                padding = new RectOffset(8, 8, 4, 4),
+            };
+            if (UiFont.Korean != null) s.font = UiFont.Korean;
+            s.normal.background = n; s.normal.textColor = textCol;
+            s.hover.background = h; s.hover.textColor = Color.white;
+            s.active.background = a; s.active.textColor = ColGold;
+            s.focused.background = n; s.focused.textColor = textCol;
+            return s;
+        }
+
+        static void ShadowLabel(Rect r, string text, GUIStyle style, Color? overrideCol = null)
+        {
+            Color prev = style.normal.textColor;
+            style.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.8f, r.width, r.height), text, style);
+            style.normal.textColor = overrideCol ?? prev;
+            GUI.Label(r, text, style);
+            style.normal.textColor = prev;
+        }
+
+        static void DrawSolid(Rect r, Color c)
         {
             Color old = GUI.color;
             GUI.color = c;
@@ -50,207 +172,411 @@ namespace TowerClimb
             GUI.color = old;
         }
 
+        void DrawProgressBar(Rect r, float ratio, bool blue)
+        {
+            if (texBarBg != null) GUI.DrawTexture(r, texBarBg, ScaleMode.StretchToFill);
+            else DrawSolid(r, new Color(0.06f, 0.06f, 0.09f));
+
+            ratio = Mathf.Clamp01(ratio);
+            if (ratio <= 0.001f) return;
+            Texture2D fill = blue ? texBarBlue : texBarGold;
+            Rect fillRect = new Rect(r.x + 2, r.y + 2, Mathf.Max(4f, (r.width - 4f) * ratio), r.height - 4f);
+            if (fill != null) GUI.DrawTexture(fillRect, fill, ScaleMode.StretchToFill);
+            else DrawSolid(fillRect, blue ? ColActiveBlue : ColGold);
+        }
+
+        bool DrawStyledButton(Rect r, string label, GUIStyle style, bool enabled = true)
+        {
+            bool prev = GUI.enabled;
+            GUI.enabled = enabled;
+            bool clicked = GUI.Button(r, label, enabled ? style : stBtnSecDisabled);
+            GUI.enabled = prev;
+            return clicked;
+        }
+
+        bool DrawCostButton(Rect r, Texture2D icon, string currencyName, int cost, bool enabled)
+        {
+            bool prev = GUI.enabled;
+            GUI.enabled = enabled;
+            bool clicked = GUI.Button(r, GUIContent.none, enabled ? stBtnSec : stBtnSecDisabled);
+            GUI.enabled = prev;
+
+            string label = currencyName + " (" + cost + ")";
+            float textW = stBtnSec.CalcSize(new GUIContent(label)).x;
+            float iconSize = icon != null ? 24f : 0f;
+            float gap = icon != null ? 6f : 0f;
+            float totalW = iconSize + gap + textW;
+            float sx = r.x + (r.width - totalW) * 0.5f;
+
+            Color prevCol = GUI.color;
+            if (!enabled) GUI.color = new Color(0.65f, 0.65f, 0.68f, 0.72f);
+
+            if (icon != null)
+                GUI.DrawTexture(new Rect(sx, r.y + (r.height - iconSize) * 0.5f, iconSize, iconSize), icon, ScaleMode.ScaleToFit);
+
+            Color textCol = enabled ? ColCream : new Color(0.55f, 0.55f, 0.58f);
+            ShadowLabel(new Rect(sx + iconSize + gap, r.y, textW + 4f, r.height), label, stBody, textCol);
+
+            GUI.color = prevCol;
+            return clicked;
+        }
+
         void OnGUI()
         {
-            if (title == null)
-            {
-                title = UiFont.Make(34, TextAnchor.MiddleLeft, FontStyle.Bold);
-                big = UiFont.Make(26, TextAnchor.MiddleLeft, FontStyle.Bold);
-                mid = UiFont.Make(20, TextAnchor.MiddleLeft);
-                small = UiFont.Make(16, TextAnchor.MiddleLeft);
-                center = UiFont.Make(20, TextAnchor.MiddleCenter);
-                foreach (var s in new[] { title, big, mid, small, center }) s.normal.textColor = Color.white;
-                tabBtn = new GUIStyle(GUI.skin.button) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
-                if (UiFont.Korean != null) tabBtn.font = UiFont.Korean;
-            }
+            EnsureAssetsAndStyles();
+
+            // 1. 전체 화면 배경 (비율 유지 채우기)
+            if (texBg != null)
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), texBg, ScaleMode.ScaleAndCrop);
+            else
+                DrawSolid(new Rect(0, 0, Screen.width, Screen.height), new Color(0.05f, 0.05f, 0.08f));
+
+            // 2. 1920x1080 가상 캔버스 매트릭스
+            float scale = Mathf.Min(Screen.width / RefW, Screen.height / RefH);
+            float ox = (Screen.width - RefW * scale) * 0.5f;
+            float oy = (Screen.height - RefH * scale) * 0.5f;
+            Matrix4x4 prevMat = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
 
             SaveData d = SaveManager.Data;
-            float w = Screen.width, h = Screen.height;
-            Fill(new Rect(0, 0, w, h), new Color(0.07f, 0.08f, 0.11f));
+            DrawHeader(d);
+            DrawLeftColumn(d);
+            DrawRightColumn(d);
+            DrawFooter();
 
-            float left = Mathf.Max(30f, w * 0.5f - 560f);
-            float top = 24f;
+            GUI.matrix = prevMat;
+        }
 
-            GUI.Label(new Rect(left, top, 600, 44), "준비", title);
-            GUI.Label(new Rect(left + 700, top, 220, 36), "정수  " + d.upgradeCurrency, big);
-            GUI.Label(new Rect(left + 930, top, 220, 36), "각인석  " + d.unlockCurrency, big);
+        void DrawHeader(SaveData d)
+        {
+            ShadowLabel(new Rect(80, 26, 420, 22), "TOWER OF BLACK MAGIC", stSubTitle);
+            ShadowLabel(new Rect(78, 48, 480, 48), "전투 준비", stTitle);
 
-            // 도전 층 정보
-            FloorType type = ProgressionRules.TypeOf(d.currentFloor);
-            Fill(new Rect(left, top + 60, 1120, 110), new Color(1, 1, 1, 0.06f));
-            bool rooftop = ProgressionRules.IsRooftop(d.currentFloor);
-            GUI.Label(new Rect(left + 20, top + 66, 500, 40),
-                ProgressionRules.FloorName(d.currentFloor) + "  (" + (rooftop ? "최종 보스" : ProgressionRules.TypeName(type)) + ")", big);
-            ProgressionRules.Reward(d.currentFloor, out int essence, out int sigil);
-            string rewardText = rooftop ? (d.gameCleared ? "게임 클리어 달성" : "클리어하면 게임 클리어") : "첫 클리어 보상: 정수 " + essence + ", 각인석 " + sigil;
-            GUI.Label(new Rect(left + 20, top + 106, 760, 30), rewardText + "     최고 도달 층 " + ProgressionRules.FloorName(Mathf.Min(d.highestFloor, ProgressionRules.RooftopFloor)), small);
+            // 정수 배지
+            Rect essenceBadge = new Rect(1370, 34, 226, 56);
+            GUI.Box(essenceBadge, GUIContent.none, stBadge);
+            if (texEssence != null) GUI.DrawTexture(new Rect(essenceBadge.x + 14, essenceBadge.y + 10, 36, 36), texEssence, ScaleMode.ScaleToFit);
+            ShadowLabel(new Rect(essenceBadge.x + 56, essenceBadge.y + 12, 70, 32), "정수", stSmall, ColEssence);
+            ShadowLabel(new Rect(essenceBadge.x + 110, essenceBadge.y + 10, 98, 36), d.upgradeCurrency.ToString("N0"), stRightBody, ColCream);
+
+            // 각인석 배지
+            Rect sigilBadge = new Rect(1614, 34, 226, 56);
+            GUI.Box(sigilBadge, GUIContent.none, stBadge);
+            if (texSigil != null) GUI.DrawTexture(new Rect(sigilBadge.x + 14, sigilBadge.y + 10, 36, 36), texSigil, ScaleMode.ScaleToFit);
+            ShadowLabel(new Rect(sigilBadge.x + 56, sigilBadge.y + 12, 80, 32), "각인석", stSmall, ColGold);
+            ShadowLabel(new Rect(sigilBadge.x + 120, sigilBadge.y + 10, 88, 36), d.unlockCurrency.ToString("N0"), stRightBody, ColGold);
+
+            if (texDivider != null)
+                GUI.DrawTexture(new Rect(80, 102, 1760, 16), texDivider, ScaleMode.StretchToFill);
+        }
+
+        void DrawLeftColumn(SaveData d)
+        {
+            // 상단: 도전 층 카드
+            Rect challengeCard = new Rect(80, 134, 620, 600);
+            GUI.Box(challengeCard, GUIContent.none, stPanel);
+
+            int floor = d.currentFloor;
+            FloorType type = ProgressionRules.TypeOf(floor);
+            bool rooftop = ProgressionRules.IsRooftop(floor);
+
+            float cx = challengeCard.x + 36;
+            float cw = challengeCard.width - 72;
+
+            // 대형 층 타이틀 + 층 유형 배지
+            ShadowLabel(new Rect(cx, challengeCard.y + 40, cw - 130, 56), ProgressionRules.FloorName(floor), stFloorTitle);
+
+            string typeStr = rooftop ? "최종 보스" : ProgressionRules.TypeName(type);
+            Color typeCol = type == FloorType.Boss ? ColDanger : (type == FloorType.Elite ? ColActiveBlue : ColMuted);
+            Rect typePill = new Rect(cx + cw - 116, challengeCard.y + 52, 116, 32);
+            DrawSolid(typePill, new Color(typeCol.r, typeCol.g, typeCol.b, 0.16f));
+            ShadowLabel(typePill, typeStr, stTag, typeCol);
+
+            if (texDivider != null)
+                GUI.DrawTexture(new Rect(cx, challengeCard.y + 116, cw, 12), texDivider, ScaleMode.StretchToFill);
+
+            // 첫 클리어 보상 박스
+            Rect rewardBox = new Rect(cx, challengeCard.y + 148, cw, 96);
+            GUI.Box(rewardBox, GUIContent.none, stCard);
+            if (rooftop)
+            {
+                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 14, rewardBox.width - 40, 28), "최종 목표", stSmall, ColGold);
+                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 44, rewardBox.width - 40, 32),
+                    d.gameCleared ? "게임 클리어 달성 완료" : "옥상 보스를 처치하면 게임 클리어", stBody, ColCream);
+            }
+            else
+            {
+                ProgressionRules.Reward(floor, out int essence, out int sigil);
+                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 12, rewardBox.width - 40, 26), "첫 클리어 보상", stSmall, ColGold);
+                float rx = rewardBox.x + 20;
+                float ry = rewardBox.y + 44;
+                if (texEssence != null) GUI.DrawTexture(new Rect(rx, ry, 30, 30), texEssence, ScaleMode.ScaleToFit);
+                ShadowLabel(new Rect(rx + 36, ry - 2, 170, 34), "정수 +" + essence, stBody, ColEssence);
+                if (texSigil != null) GUI.DrawTexture(new Rect(rx + 220, ry, 30, 30), texSigil, ScaleMode.ScaleToFit);
+                ShadowLabel(new Rect(rx + 256, ry - 2, 180, 34), "각인석 +" + sigil, stBody, ColGold);
+            }
+
+            // 상태 경고 배너 (실패 보정 / 보스 / 추천 능력)
+            float wy = challengeCard.y + 264;
             if (d.currentFloorFailCount > 0)
             {
                 int pct = 3 * Mathf.Min(d.currentFloorFailCount, 10);
-                GUI.color = new Color(1f, 0.85f, 0.4f);
-                GUI.Label(new Rect(left + 20, top + 134, 700, 30), "몬스터 능력치 -" + pct + "% (실패 " + d.currentFloorFailCount + "회)", small);
-                GUI.color = Color.white;
+                Rect warn = new Rect(cx, wy, cw, 46);
+                DrawSolid(warn, new Color(ColWarn.r, ColWarn.g, ColWarn.b, 0.12f));
+                DrawSolid(new Rect(warn.x, warn.y, 4, warn.height), ColWarn);
+                ShadowLabel(new Rect(warn.x + 16, warn.y + 8, warn.width - 24, 30),
+                    "실패 보정 적용 중: 몬스터 능력치 -" + pct + "% (실패 " + d.currentFloorFailCount + "회)", stSmall, ColWarn);
+                wy += 56;
             }
             else if (type == FloorType.Boss)
             {
-                GUI.color = new Color(1f, 0.5f, 0.4f);
-                GUI.Label(new Rect(left + 20, top + 134, 700, 30), "보스 층입니다", small);
-                GUI.color = Color.white;
+                Rect warn = new Rect(cx, wy, cw, 46);
+                DrawSolid(warn, new Color(ColDanger.r, ColDanger.g, ColDanger.b, 0.14f));
+                DrawSolid(new Rect(warn.x, warn.y, 4, warn.height), ColDanger);
+                ShadowLabel(new Rect(warn.x + 16, warn.y + 8, warn.width - 24, 30),
+                    rooftop ? "최종 보스가 기다리는 탑의 정상입니다." : "강력한 보스가 대기 중인 층입니다.", stSmall, ColDanger);
+                wy += 56;
             }
 
-            // 추천 능력 (04 8.0, B5): 일격으로만 파훼되는 패턴이 있는 보스 층
-            AbilityType? recommended = ProgressionRules.RecommendedAbility(d.currentFloor);
+            AbilityType? recommended = ProgressionRules.RecommendedAbility(floor);
             if (recommended.HasValue)
             {
                 bool owned = SaveManager.AbilityLevel(recommended.Value) > 0;
-                GUI.color = owned ? new Color(1f, 0.85f, 0.4f) : new Color(1f, 0.35f, 0.3f);
-                GUI.Label(new Rect(left + 380, top + 134, 440, 30),
-                    "추천 능력: " + AbilityRules.Name(recommended.Value) + (owned ? "" : "  (아직 없음 — 필수)"), small);
-                GUI.color = Color.white;
+                Color rc = owned ? ColWarn : ColDanger;
+                Rect warn = new Rect(cx, wy, cw, 46);
+                DrawSolid(warn, new Color(rc.r, rc.g, rc.b, 0.14f));
+                DrawSolid(new Rect(warn.x, warn.y, 4, warn.height), rc);
+                ShadowLabel(new Rect(warn.x + 16, warn.y + 8, warn.width - 24, 30),
+                    "추천 능력: " + AbilityRules.Name(recommended.Value) + (owned ? "  (보유 중)" : "  (미보유 — 필수)"), stSmall, rc);
             }
 
-            if (GUI.Button(new Rect(left + 840, top + 80, 260, 70), "도전 시작", center))
+            // 도전 시작 CTA 버튼
+            if (DrawStyledButton(new Rect(cx, challengeCard.yMax - 122, cw, 86), "도전 시작", stBtnPrimary))
                 StartFloor(false);
 
-            // 연습 모드와 훈련장
-            float y = top + 182;
-            GUI.Label(new Rect(left, y, 330, 34), "연습 모드 (보상 없음)", mid);
+            // 하단: 연습 모드 & 훈련장 카드
+            Rect practiceCard = new Rect(80, 754, 620, 240);
+            GUI.Box(practiceCard, GUIContent.none, stPanel);
+
+            float px = practiceCard.x + 36;
+            float pw = practiceCard.width - 72;
+            ShadowLabel(new Rect(px, practiceCard.y + 24, pw, 28), "연습 모드  (보상 없음)", stSectionTitle, ColCream);
+
             bool hasPractice = d.highestFloor > 1;
-            GUI.enabled = hasPractice;
             practiceFloor = Mathf.Clamp(practiceFloor, 1, Mathf.Max(1, d.highestFloor - 1));
-            if (GUI.Button(new Rect(left + 260, y, 40, 34), "<", center)) practiceFloor = Mathf.Max(1, practiceFloor - 1);
-            GUI.Label(new Rect(left + 305, y, 110, 34), hasPractice ? ProgressionRules.FloorName(practiceFloor) : "-", center);
-            if (GUI.Button(new Rect(left + 420, y, 40, 34), ">", center)) practiceFloor = Mathf.Min(d.highestFloor - 1, practiceFloor + 1);
-            if (GUI.Button(new Rect(left + 480, y, 140, 34), "연습 시작", small)) StartFloor(true);
-            GUI.enabled = true;
-            if (GUI.Button(new Rect(left + 940, y, 180, 34), "훈련장", small)) SceneManager.LoadScene(arenaScene);
 
-            // 탭
-            y += 54;
-            if (GUI.Toggle(new Rect(left, y, 180, 38), tab == 0, "능력치 강화", tabBtn) && tab != 0) { tab = 0; notice = ""; }
-            if (GUI.Toggle(new Rect(left + 190, y, 180, 38), tab == 1, "특수 능력", tabBtn) && tab != 1) { tab = 1; notice = ""; }
+            float rowY = practiceCard.y + 68;
+            if (DrawStyledButton(new Rect(px, rowY, 56, 48), "<", stBtnSec, hasPractice))
+            {
+                practiceFloor = Mathf.Max(1, practiceFloor - 1);
+                AudioManager.PlayUiClick();
+            }
 
-            string resetLabel = tab == 0 ? "전체 초기화" : "전체 초기화";
-            if (GUI.Button(new Rect(left + 940, y, 180, 38), resetLabel, small))
+            GUI.Box(new Rect(px + 66, rowY, 190, 48), GUIContent.none, stCard);
+            ShadowLabel(new Rect(px + 66, rowY + 8, 190, 32), hasPractice ? ProgressionRules.FloorName(practiceFloor) : "미개방", stTag, hasPractice ? ColCream : ColMuted);
+
+            if (DrawStyledButton(new Rect(px + 266, rowY, 56, 48), ">", stBtnSec, hasPractice))
+            {
+                practiceFloor = Mathf.Min(d.highestFloor - 1, practiceFloor + 1);
+                AudioManager.PlayUiClick();
+            }
+
+            if (DrawStyledButton(new Rect(px + 338, rowY, pw - 338, 48), "연습 시작", stBtnSec, hasPractice))
+                StartFloor(true);
+
+            if (texDivider != null)
+                GUI.DrawTexture(new Rect(px, practiceCard.y + 132, pw, 12), texDivider, ScaleMode.StretchToFill);
+
+            if (DrawStyledButton(new Rect(px, practiceCard.y + 156, pw, 52), "훈련장 입장", stBtnSec))
+            {
+                AudioManager.PlayUiStart();
+                SceneManager.LoadScene(arenaScene);
+            }
+        }
+
+        void DrawRightColumn(SaveData d)
+        {
+            Rect panel = new Rect(728, 134, 1112, 860);
+            GUI.Box(panel, GUIContent.none, stPanel);
+
+            float x = panel.x + 34;
+            float w = panel.width - 68;
+            float topY = panel.y + 30;
+
+            // 탭 버튼 + 전체 초기화
+            if (GUI.Button(new Rect(x, topY, 220, 56), "능력치 강화", tab == 0 ? stTabOn : stTabOff) && tab != 0)
+            {
+                tab = 0;
+                notice = "";
+                AudioManager.PlayUiClick();
+            }
+            if (GUI.Button(new Rect(x + 234, topY, 220, 56), "특수 능력", tab == 1 ? stTabOn : stTabOff) && tab != 1)
+            {
+                tab = 1;
+                notice = "";
+                AudioManager.PlayUiClick();
+            }
+
+            if (DrawStyledButton(new Rect(x + w - 180, topY + 4, 180, 48), "전체 초기화", stBtnSec))
             {
                 if (tab == 0)
                 {
                     int refund = SaveManager.ResetAllStats();
-                    notice = refund > 0 ? "정수 " + refund + " 환급" : "";
+                    notice = refund > 0 ? "모든 능력치를 초기화하여 정수 " + refund + " 환급" : "초기화할 능력치가 없습니다.";
+                    if (refund > 0) AudioManager.PlayUiReset();
                 }
                 else
                 {
                     int refund = SaveManager.ResetAllAbilities();
-                    notice = refund > 0 ? "각인석 " + refund + " 환급" : "";
+                    notice = refund > 0 ? "모든 특수 능력을 초기화하여 각인석 " + refund + " 환급" : "초기화할 특수 능력이 없습니다.";
+                    if (refund > 0) AudioManager.PlayUiReset();
                 }
             }
 
-            y += 48;
+            if (texDivider != null)
+                GUI.DrawTexture(new Rect(x, topY + 68, w, 12), texDivider, ScaleMode.StretchToFill);
+
+            float listY = topY + 92;
+            float listH = panel.yMax - listY - 58;
+
             if (tab == 0)
             {
+                float cardH = 122f;
+                float gap = 14f;
                 for (int i = 0; i < ProgressionRules.StatCount; i++)
                 {
-                    DrawStatRow((StatType)i, left, y);
-                    y += 52;
+                    DrawStatCard((StatType)i, new Rect(x, listY + i * (cardH + gap), w, cardH));
                 }
             }
             else
             {
+                int count = 0;
+                foreach (AbilityType t in AbilityRules.DisplayOrder)
+                    if (AbilityRules.Implemented(t)) count++;
+
+                float cardH = 104f;
+                float gap = 12f;
+                float contentH = count * (cardH + gap) - gap;
+                Rect viewRect = new Rect(x, listY, w, listH);
+                Rect contentRect = new Rect(0, 0, w - 20f, Mathf.Max(listH, contentH));
+
+                abilityScroll = GUI.BeginScrollView(viewRect, abilityScroll, contentRect, GUIStyle.none, stScrollV);
+                float cy = 0f;
                 foreach (AbilityType t in AbilityRules.DisplayOrder)
                 {
                     if (!AbilityRules.Implemented(t)) continue;
-                    DrawAbilityRow(t, left, y);
-                    y += 52;
+                    DrawAbilityCard(t, new Rect(0, cy, contentRect.width, cardH));
+                    cy += cardH + gap;
                 }
+                GUI.EndScrollView();
             }
 
-            if (notice.Length > 0)
-                GUI.Label(new Rect(left, y + 6, 700, 30), notice, small);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            GUI.color = new Color(1, 1, 1, 0.45f);
-            GUI.Label(new Rect(left, h - 34, 1100, 28), "개발용: F9 재화 지급 / F10·F11 도전 층 ±1 / F12 저장 삭제", small);
-            GUI.color = Color.white;
-#endif
+            // 하단 환급/안내 토스트
+            if (!string.IsNullOrEmpty(notice))
+                ShadowLabel(new Rect(x, panel.yMax - 46, w, 30), notice, stSmall, ColGold);
         }
 
-        void DrawStatRow(StatType s, float x, float y)
+        void DrawStatCard(StatType s, Rect r)
         {
+            GUI.Box(r, GUIContent.none, stCard);
+
             int lv = SaveManager.StatLevel(s);
             int max = ProgressionRules.MaxLevel(s);
-            Fill(new Rect(x, y, 1120, 46), new Color(1, 1, 1, 0.05f));
-            GUI.Label(new Rect(x + 14, y + 6, 170, 34), ProgressionRules.Name(s), mid);
-            GUI.Label(new Rect(x + 190, y + 6, 130, 34), "Lv " + lv + " / " + max, mid);
+
+            ShadowLabel(new Rect(r.x + 24, r.y + 18, 220, 32), ProgressionRules.Name(s), stCardTitle);
+            ShadowLabel(new Rect(r.x + 24, r.y + 52, 130, 26), "Lv " + lv + " / " + max, stSmall, lv >= max ? ColGold : ColMuted);
+            DrawProgressBar(new Rect(r.x + 152, r.y + 58, 180, 14), (float)lv / max, false);
 
             string effect = ProgressionRules.Effect(s, lv, config);
             if (lv < max) effect += "  →  " + ProgressionRules.Effect(s, lv + 1, config);
-            GUI.Label(new Rect(x + 330, y + 6, 420, 34), effect, small);
+            ShadowLabel(new Rect(r.x + 365, r.y + 42, 320, 34), effect, stBody, lv > 0 ? ColCream : ColMuted);
 
+            float btnY = r.y + 35;
             if (lv >= max)
             {
-                GUI.Label(new Rect(x + 770, y + 6, 140, 34), "최대", mid);
+                ShadowLabel(new Rect(r.xMax - 350, btnY + 8, 192, 36), "최대 달성", stTag, ColGold);
             }
             else
             {
                 int cost = ProgressionRules.Cost(s, lv + 1);
-                GUI.enabled = SaveManager.CanUpgrade(s);
-                if (GUI.Button(new Rect(x + 760, y + 6, 170, 34), "강화  (" + cost + ")", small))
+                if (DrawCostButton(new Rect(r.xMax - 350, btnY, 192, 52), texEssence, "정수", cost, SaveManager.CanUpgrade(s)))
                 {
-                    SaveManager.TryUpgrade(s);
+                    if (SaveManager.TryUpgrade(s)) AudioManager.PlayUiUpgrade();
                     notice = "";
                 }
-                GUI.enabled = true;
             }
 
-            GUI.enabled = lv > 0;
-            if (GUI.Button(new Rect(x + 950, y + 6, 150, 34), "초기화", small))
+            if (DrawStyledButton(new Rect(r.xMax - 144, btnY, 120, 52), "초기화", stBtnSec, lv > 0))
             {
                 int refund = SaveManager.ResetStat(s);
-                notice = "정수 " + refund + " 환급";
+                if (refund > 0) AudioManager.PlayUiReset();
+                notice = ProgressionRules.Name(s) + " 초기화 완료 — 정수 " + refund + " 환급";
             }
-            GUI.enabled = true;
         }
 
-        void DrawAbilityRow(AbilityType t, float x, float y)
+        void DrawAbilityCard(AbilityType t, Rect r)
         {
+            bool isActive = AbilityRules.IsActive(t);
+            GUI.Box(r, GUIContent.none, isActive ? stCardActive : stCard);
+
             int lv = SaveManager.AbilityLevel(t);
-            // 액티브(조작이 달라지는 능력)는 푸른 줄, 패시브는 회색 줄로 구분한다
-            Fill(new Rect(x, y, 1120, 46), AbilityRules.IsActive(t) ? new Color(0.35f, 0.6f, 1f, 0.10f) : new Color(1, 1, 1, 0.05f));
-            Fill(new Rect(x, y, 4, 46), AbilityRules.IsActive(t) ? new Color(0.4f, 0.7f, 1f, 0.9f) : new Color(1, 1, 1, 0.25f));
-            GUI.Label(new Rect(x + 14, y + 6, 130, 34), AbilityRules.Name(t), mid);
-            GUI.Label(new Rect(x + 150, y + 6, 190, 34), lv == 0 ? "잠김" : "Lv " + lv + " / " + AbilityRules.MaxLevel, mid);
+
+            // 액티브/패시브 태그
+            Rect tagRect = new Rect(r.x + 20, r.y + 16, 78, 26);
+            Color tagCol = isActive ? ColActiveBlue : ColMuted;
+            DrawSolid(tagRect, new Color(tagCol.r, tagCol.g, tagCol.b, 0.16f));
+            ShadowLabel(tagRect, isActive ? "액티브" : "패시브", stTag, tagCol);
+
+            ShadowLabel(new Rect(r.x + 110, r.y + 13, 190, 32), AbilityRules.Name(t), stCardTitle);
+
+            // 레벨 피프
+            for (int i = 0; i < AbilityRules.MaxLevel; i++)
+            {
+                Rect pip = new Rect(r.x + 22 + i * 24, r.y + 56, 18, 18);
+                DrawSolid(pip, i < lv ? (isActive ? ColActiveBlue : ColGold) : new Color(1f, 1f, 1f, 0.12f));
+            }
+            ShadowLabel(new Rect(r.x + 102, r.y + 52, 120, 26), lv == 0 ? "잠김" : "Lv " + lv + " / " + AbilityRules.MaxLevel, stSmall, lv > 0 ? ColGold : ColMuted);
 
             string effect = AbilityRules.Effect(t, lv);
-            if (lv < AbilityRules.MaxLevel) effect += (lv == 0 ? "" : "  →  ") + (lv == 0 ? "" : AbilityRules.Effect(t, lv + 1));
-            if (lv == 0) effect = AbilityRules.Kind(t) + "   (Lv1: " + AbilityRules.Effect(t, 1) + ")";
-            GUI.Label(new Rect(x + 330, y + 6, 430, 34), effect, small);
+            if (lv == 0) effect = AbilityRules.Kind(t) + "  |  Lv1: " + AbilityRules.Effect(t, 1);
+            else if (lv < AbilityRules.MaxLevel) effect += "  →  " + AbilityRules.Effect(t, lv + 1);
+            ShadowLabel(new Rect(r.x + 250, r.y + 34, r.width - 610, 36), effect, stSmall, lv > 0 ? ColCream : ColMuted);
 
+            float btnY = r.y + 26;
             if (lv >= AbilityRules.MaxLevel)
             {
-                GUI.Label(new Rect(x + 770, y + 6, 140, 34), "최대", mid);
+                ShadowLabel(new Rect(r.xMax - 350, btnY + 8, 192, 36), "최대 달성", stTag, ColGold);
             }
             else
             {
                 int cost = AbilityRules.Cost(lv + 1);
-                GUI.enabled = SaveManager.CanUpgradeAbility(t);
-                if (GUI.Button(new Rect(x + 760, y + 6, 170, 34), (lv == 0 ? "해금" : "강화") + "  (" + cost + ")", small))
+                if (DrawCostButton(new Rect(r.xMax - 350, btnY, 192, 52), texSigil, "각인석", cost, SaveManager.CanUpgradeAbility(t)))
                 {
-                    SaveManager.TryUpgradeAbility(t);
+                    if (SaveManager.TryUpgradeAbility(t)) AudioManager.PlayUiUpgrade();
                     notice = "";
                 }
-                GUI.enabled = true;
             }
 
-            GUI.enabled = lv > 0;
-            if (GUI.Button(new Rect(x + 950, y + 6, 150, 34), "초기화", small))
+            if (DrawStyledButton(new Rect(r.xMax - 144, btnY, 120, 52), "초기화", stBtnSec, lv > 0))
             {
                 int refund = SaveManager.ResetAbility(t);
-                notice = "각인석 " + refund + " 환급";
+                if (refund > 0) AudioManager.PlayUiReset();
+                notice = AbilityRules.Name(t) + " 초기화 완료 — 각인석 " + refund + " 환급";
             }
-            GUI.enabled = true;
+        }
+
+        void DrawFooter()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ShadowLabel(new Rect(80, 1020, 1760, 32),
+                "개발용 단축키:  F9 재화 지급 (+1000 정수 / +20 각인석)   |   F10 · F11 도전 층 ±1   |   F12 저장 초기화",
+                stSmall, new Color(0.65f, 0.65f, 0.70f, 0.75f));
+#endif
         }
 
         void StartFloor(bool practice)
         {
+            AudioManager.PlayUiStart();
             GameSession.IsPractice = practice;
             GameSession.PracticeFloor = practiceFloor;
             SceneManager.LoadScene(floorScene);

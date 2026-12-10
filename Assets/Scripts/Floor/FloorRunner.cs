@@ -240,20 +240,24 @@ namespace TowerClimb
         {
             if (StateTime < resultInputDelay) return;
             Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
-            {
-                Projectile.DestroyAll();
-                SwordWave.DestroyAll();
-                AoeZone.DestroyAll();
-                Meteor.DestroyAll();
-                ShockRing.DestroyAll();
-                DarkRift.DestroyAll();
-                CrossWave.DestroyAll();
-                DarkOrb.DestroyAll();
-                CombatVfx.DestroyAll();
-                SceneManager.LoadScene(prepareScene);
-            }
+            if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
+                ReturnToPrepare();
+        }
+
+        public void ReturnToPrepare()
+        {
+            if (State != FloorState.Result || StateTime < resultInputDelay) return;
+            AudioManager.PlayUiClick();
+            Projectile.DestroyAll();
+            SwordWave.DestroyAll();
+            AoeZone.DestroyAll();
+            Meteor.DestroyAll();
+            ShockRing.DestroyAll();
+            DarkRift.DestroyAll();
+            CrossWave.DestroyAll();
+            DarkOrb.DestroyAll();
+            CombatVfx.DestroyAll();
+            SceneManager.LoadScene(prepareScene);
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
@@ -297,6 +301,21 @@ namespace TowerClimb
                 cc.enabled = false;
                 controller.transform.position = new Vector3(0f, 0.1f, -14f);
                 cc.enabled = true;
+            }
+            if (ProgressionRules.IsRooftop(Floor))
+            {
+                AudioManager.PlayBgm("bgm_rooftop", 0.48f);
+                AudioManager.PlayAmbience("amb_rooftop_rain", 0.38f);
+            }
+            else if (isBoss)
+            {
+                AudioManager.PlayBgm("bgm_boss", 0.46f);
+                AudioManager.StopAmbience();
+            }
+            else
+            {
+                AudioManager.PlayBgm("bgm_battle", 0.40f);
+                AudioManager.StopAmbience();
             }
         }
 
@@ -501,6 +520,8 @@ namespace TowerClimb
             Cleared = cleared;
             FailReason = reason;
             controller.InputBlocked = true;
+            controller.ReleaseCursor();
+            AudioManager.PlayUiResult(cleared);
 
             foreach (Enemy e in spawned)
                 if (e != null) e.enabled = false;

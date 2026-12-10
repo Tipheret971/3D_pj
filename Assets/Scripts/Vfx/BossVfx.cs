@@ -322,6 +322,17 @@ namespace TowerClimb
             return fx;
         }
 
+        /// <summary>40층 페이즈 전환 검무: 피격 범위 전체 허공에 번쩍이는 칼날 스크래치 참격.</summary>
+        public static void SpawnDanceScratch(Vector3 center, float radius, Color glow)
+        {
+            float ang = Random.Range(0f, Mathf.PI * 2f);
+            float dist = Random.Range(1.5f, Mathf.Max(2f, radius * 0.96f));
+            Vector3 pos = center + new Vector3(Mathf.Cos(ang) * dist, Random.Range(0.45f, 3.1f), Mathf.Sin(ang) * dist);
+            Quaternion rot = Random.rotation;
+            var root = CreateRoot("Vfx_DanceScratch", pos, rot, 0.32f);
+            root.AddComponent<VfxDanceScratch>().Init(glow);
+        }
+
         // ================= 3. 대마법사·라이프코어 배리어 / 폭발 / 레이저 =================
 
         /// <summary>배리어 구체 주변에 맴도는 마력 입자 오라 (배리어 활성화 동안 유지).</summary>
@@ -1343,6 +1354,99 @@ namespace TowerClimb
                     inhalePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     corePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     sootPs.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
+            }
+        }
+
+        sealed class VfxDanceScratch : MonoBehaviour
+        {
+            struct Layer
+            {
+                public Transform tr;
+                public Renderer rend;
+                public Color color;
+                public float maxLen;
+                public float baseWidth;
+            }
+
+            const float GrowTime = 0.045f;
+            const float TotalTime = 0.24f;
+
+            Layer[] layers;
+            MaterialPropertyBlock mpb;
+            float elapsed;
+
+            public void Init(Color glow)
+            {
+                mpb = new MaterialPropertyBlock();
+                bool cross = Random.value < 0.35f;
+                layers = new Layer[cross ? 4 : 2];
+
+                Color outer = new Color(glow.r, glow.g, glow.b, 1f);
+                Color core = Color.Lerp(outer, Color.white, 0.65f);
+                float len1 = Random.Range(1.6f, 3.1f);
+                layers[0] = MakeSlash("ScratchOuter_0", 0f, outer, len1, 0.13f);
+                layers[1] = MakeSlash("ScratchCore_0", 0f, core, len1 * 0.92f, 0.05f);
+
+                if (cross)
+                {
+                    float ang = Random.Range(55f, 115f) * (Random.value < 0.5f ? 1f : -1f);
+                    float len2 = Random.Range(1.5f, 2.8f);
+                    layers[2] = MakeSlash("ScratchOuter_1", ang, outer, len2, 0.13f);
+                    layers[3] = MakeSlash("ScratchCore_1", ang, core, len2 * 0.92f, 0.05f);
+                }
+
+                Apply(0.1f, 1f, 1f);
+            }
+
+            Layer MakeSlash(string name, float angleZ, Color col, float len, float width)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = name;
+                Object.Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(transform, false);
+                go.transform.localRotation = Quaternion.Euler(0f, 0f, angleZ);
+                var r = go.GetComponent<Renderer>();
+                r.sharedMaterial = VfxAssets.GlowAdditive;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return new Layer { tr = go.transform, rend = r, color = col, maxLen = len, baseWidth = width };
+            }
+
+            void Update()
+            {
+                elapsed += Time.deltaTime;
+                if (elapsed >= TotalTime) { Destroy(gameObject); return; }
+
+                float lenScale, widthScale, alpha;
+                if (elapsed < GrowTime)
+                {
+                    float g = Mathf.Clamp01(elapsed / GrowTime);
+                    lenScale = Mathf.Lerp(0.1f, 1f, 1f - (1f - g) * (1f - g));
+                    widthScale = Mathf.Lerp(1.25f, 1f, g);
+                    alpha = 1f;
+                }
+                else
+                {
+                    float f = Mathf.Clamp01((elapsed - GrowTime) / (TotalTime - GrowTime));
+                    lenScale = Mathf.Lerp(1f, 1.06f, f);
+                    widthScale = Mathf.Lerp(1f, 0.12f, f);
+                    alpha = 1f - f * f;
+                }
+
+                Apply(lenScale, widthScale, alpha);
+            }
+
+            void Apply(float lenScale, float widthScale, float alpha)
+            {
+                for (int i = 0; i < layers.Length; i++)
+                {
+                    var l = layers[i];
+                    if (l.tr == null) continue;
+                    l.tr.localScale = new Vector3(l.maxLen * lenScale, l.baseWidth * widthScale, 1f);
+                    Color c = new Color(l.color.r, l.color.g, l.color.b, alpha);
+                    mpb.SetColor("_BaseColor", c);
+                    mpb.SetColor("_Color", c);
+                    l.rend.SetPropertyBlock(mpb);
                 }
             }
         }

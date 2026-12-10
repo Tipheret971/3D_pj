@@ -110,7 +110,7 @@ namespace TowerClimb
         // 40층 강화 상태
         Transform upSword;
         Vector3 upSwordBase, dashTarget;
-        float upSwordTime, upSwordDuration, crossReadyAt, spinReadyAt, spinUntil, nextTick;
+        float upSwordTime, upSwordDuration, crossReadyAt, spinReadyAt, spinUntil, nextTick, danceScratchTimer;
         bool upSwordLanded, returning;
         Renderer spinDisc, danceDisc;
         bool thrust;
@@ -620,6 +620,13 @@ namespace TowerClimb
         void UpdateDance(float dt)
         {
             transform.Rotate(0f, 900f * dt, 0f);
+            danceScratchTimer -= dt;
+            if (danceScratchTimer <= 0f)
+            {
+                danceScratchTimer = Random.Range(0.045f, 0.07f);
+                int burst = Random.Range(2, 4);
+                for (int i = 0; i < burst; i++) BossVfx.SpawnDanceScratch(Feet, danceRadius, FxColor);
+            }
             if (Now < nextTick) return;
             nextTick += danceTick;
             FlashAttack();
@@ -681,8 +688,9 @@ namespace TowerClimb
                 if (danceDisc != null) Destroy(danceDisc.gameObject);
                 danceDisc = AoeZone.MakeDisc(null, "KnightDance", 0f, danceRadius * 2f, markerMaterial, AttackPalette.Zone(true));   // 패링·회피 불가 장판 = 보라
                 danceDisc.transform.position = new Vector3(0f, 0.03f, 0f);
-                if (danceVortex == null) danceVortex = BossVfx.AttachBladeVortex(transform, danceRadius * 0.6f, FxColor);
+                if (danceVortex == null) danceVortex = BossVfx.AttachBladeVortex(transform, danceRadius * 0.35f, FxColor);
                 danceVortex.Play();
+                danceScratchTimer = 0f;
             }
         }
     }

@@ -80,8 +80,8 @@ namespace TowerClimb
                     count = 10; speedMin = 2.5f; speedMax = 5.5f; sizeScale = 0.8f; ringSize = 0.7f;
                     break;
                 case HitVfxStyle.Execution:
-                    coreColor = StrikeGold;
-                    sparkColor = FrenzyRed;
+                    coreColor = new Color(1f, 0.35f, 0.30f, 1f);
+                    sparkColor = new Color(0.88f, 0.06f, 0.10f, 1f);
                     count = 28; speedMin = 5.5f; speedMax = 12.5f; sizeScale = 1.7f; ringSize = 1.9f;
                     break;
                 default: // Normal
@@ -100,6 +100,24 @@ namespace TowerClimb
             // 3. 강타·일격·처형·방패 막힘은 짧은 충격파 링 추가
             if (style != HitVfxStyle.Normal)
                 AddExpandingRing(root.transform, sparkColor, 0.15f, ringSize, 0.20f, false);
+
+            if (style == HitVfxStyle.Execution)
+                SpawnExecutionCross(pos, incomingDir);
+        }
+
+        /// <summary>처형 발동 시 적 정면(카메라 향함)에 붉은 X자 참격 이펙트를 그린다.</summary>
+        public static void SpawnExecutionCross(Vector3 pos, Vector3 incomingDir)
+        {
+            Camera cam = Camera.main;
+            Vector3 toCam = cam != null
+                ? (cam.transform.position - pos).normalized
+                : (incomingDir.sqrMagnitude > 0.0001f ? -incomingDir.normalized : Vector3.back);
+            if (toCam.sqrMagnitude < 0.0001f) toCam = Vector3.back;
+
+            Vector3 spawnPos = pos + toCam * 0.35f;
+            Quaternion look = Quaternion.LookRotation(toCam, Vector3.up);
+            var root = CreateRoot("Vfx_ExecutionCross", spawnPos, look, 0.5f);
+            root.AddComponent<VfxExecutionCross>().Init();
         }
 
         /// <summary>패링 성공 시 검 앞 금속 섬광 + 충격파 링 + 청백/황금 스파크 (임시 "패링!" 문구 대체).</summary>
@@ -461,6 +479,95 @@ namespace TowerClimb
                     orbs[i].position = Vector3.Lerp(a, b, ease);
                 }
                 if (t >= 1f) Destroy(gameObject);
+            }
+        }
+
+        sealed class VfxExecutionCross : MonoBehaviour
+        {
+            struct Layer
+            {
+                public Transform tr;
+                public Renderer rend;
+                public Color color;
+                public float maxLen;
+                public float baseWidth;
+            }
+
+            const float GrowTime = 0.07f;
+            const float TotalTime = 0.42f;
+            static readonly Color OuterCrimson = new Color(0.92f, 0.04f, 0.08f, 1f);
+            static readonly Color InnerScarlet = new Color(1.00f, 0.38f, 0.32f, 1f);
+
+            Layer[] layers;
+            MaterialPropertyBlock mpb;
+            float elapsed;
+
+            public void Init()
+            {
+                mpb = new MaterialPropertyBlock();
+                layers = new Layer[4];
+                float[] angles = { 45f, -45f };
+                int idx = 0;
+                for (int i = 0; i < 2; i++)
+                {
+                    layers[idx++] = MakeSlash("CrossOuter_" + i, angles[i], OuterCrimson, 2.55f, 0.28f, 0f);
+                    layers[idx++] = MakeSlash("CrossCore_" + i, angles[i], InnerScarlet, 2.35f, 0.11f, -0.01f);
+                }
+                Apply(0.05f, 1f, 1f);
+            }
+
+            Layer MakeSlash(string name, float angleZ, Color col, float len, float width, float zOffset)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = name;
+                Object.Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 0f, zOffset);
+                go.transform.localRotation = Quaternion.Euler(0f, 0f, angleZ);
+                var r = go.GetComponent<Renderer>();
+                r.sharedMaterial = VfxAssets.GlowAdditive;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return new Layer { tr = go.transform, rend = r, color = col, maxLen = len, baseWidth = width };
+            }
+
+            void Update()
+            {
+                elapsed += Time.deltaTime;
+                if (elapsed >= TotalTime) { Destroy(gameObject); return; }
+
+                float lenScale;
+                float widthScale;
+                float alpha;
+                if (elapsed < GrowTime)
+                {
+                    float g = Mathf.Clamp01(elapsed / GrowTime);
+                    lenScale = Mathf.Lerp(0.15f, 1f, 1f - (1f - g) * (1f - g));
+                    widthScale = Mathf.Lerp(1.2f, 1f, g);
+                    alpha = 1f;
+                }
+                else
+                {
+                    float f = Mathf.Clamp01((elapsed - GrowTime) / (TotalTime - GrowTime));
+                    lenScale = Mathf.Lerp(1f, 1.08f, f);
+                    widthScale = Mathf.Lerp(1f, 0.12f, f);
+                    alpha = 1f - f * f;
+                }
+
+                Apply(lenScale, widthScale, alpha);
+            }
+
+            void Apply(float lenScale, float widthScale, float alpha)
+            {
+                for (int i = 0; i < layers.Length; i++)
+                {
+                    var l = layers[i];
+                    if (l.tr == null) continue;
+                    l.tr.localScale = new Vector3(l.maxLen * lenScale, l.baseWidth * widthScale, 1f);
+                    Color c = new Color(l.color.r, l.color.g, l.color.b, alpha);
+                    mpb.SetColor("_BaseColor", c);
+                    mpb.SetColor("_Color", c);
+                    l.rend.SetPropertyBlock(mpb);
+                }
             }
         }
     }
