@@ -73,8 +73,17 @@ namespace TowerClimb
         /// <summary>이번 결과로 게임을 클리어했다(옥상 첫 클리어)</summary>
         public bool GameClearedNow { get; private set; }
 
+        /// <summary>이번 비보스 층의 조우 이름(시작 연출 표시용)</summary>
+        public string EncounterTitle { get; private set; } = "";
+
+        struct PlannedWave
+        {
+            public SpawnFormation formation;
+            public List<Enemy> enemies;
+        }
+
         /// <summary>웨이브별로 나올 적 (층 번호로 고정, F1)</summary>
-        readonly List<List<Enemy>> waves = new List<List<Enemy>>();
+        readonly List<PlannedWave> waves = new List<PlannedWave>();
         int nextWave;
         float waveSpawnAt = -1f;
         float hpMul, atkMul;
@@ -95,19 +104,36 @@ namespace TowerClimb
             // 연습 모드는 실패 보정 없는 원래 능력치 (02 2.5)
             FailCountThisRun = IsPractice ? 0 : d.currentFloorFailCount;
             FailMultiplier = 1f - 0.03f * Mathf.Min(FailCountThisRun, 10);
-            hpMul = (1f + 0.15f * (Floor - 1)) * FailMultiplier;
+            hpMul = (1f + 0.14f * (Floor - 1)) * FailMultiplier;
             atkMul = (1f + 0.10f * (Floor - 1)) * FailMultiplier;
 
             BossPrefab = Type == FloorType.Boss ? BossFor(Floor) : null;
-            if (BossPrefab != null) waves.Add(new List<Enemy> { BossPrefab });
+            if (BossPrefab != null)
+            {
+                waves.Add(new PlannedWave { formation = SpawnFormation.FrontArc, enemies = new List<Enemy> { BossPrefab } });
+            }
             else
             {
-                if (Type == FloorType.Elite) PlanEliteFloor();
-                else PlanMinionFloor();   // 아직 보스를 만들지 않은 보스 층(지금은 모든 보스 층에 보스가 있어 쓰이지 않음)은 잡몹 층으로 처리한다
-                AddCommander();
+                FloorEncounter enc = FloorEncounterTable.Get(Floor);
+                EncounterTitle = enc.title ?? "";
+                if (enc.waves != null && enc.waves.Length > 0)
+                {
+                    foreach (WaveDef wd in enc.waves)
+                    {
+                        var list = new List<Enemy>(wd.enemies.Length);
+                        foreach (EnemySlot slot in wd.enemies) list.Add(PrefabFor(slot));
+                        waves.Add(new PlannedWave { formation = wd.formation, enemies = list });
+                    }
+                }
+                else
+                {
+                    if (Type == FloorType.Elite) PlanEliteFloor();
+                    else PlanMinionFloor();
+                    AddCommander();
+                }
             }
             TotalEnemies = 0;
-            foreach (var w in waves) TotalEnemies += w.Count;
+            foreach (var w in waves) TotalEnemies += w.enemies.Count;
 
             TimeRemaining = TimeLimit;
             NextFloor = d.currentFloor;
@@ -286,14 +312,28 @@ namespace TowerClimb
             return chargerPrefab;
         }
 
+        Enemy PrefabFor(EnemySlot slot)
+        {
+            switch (slot)
+            {
+                case EnemySlot.Thrower: return throwerPrefab != null ? throwerPrefab : chargerPrefab;
+                case EnemySlot.Bomber: return bomberPrefab != null ? bomberPrefab : chargerPrefab;
+                case EnemySlot.ShieldBearer: return shieldBearerPrefab != null ? shieldBearerPrefab : chargerPrefab;
+                case EnemySlot.Berserker: return berserkerPrefab != null ? berserkerPrefab : chargerPrefab;
+                case EnemySlot.Mage: return magePrefab != null ? magePrefab : chargerPrefab;
+                case EnemySlot.Commander: return commanderPrefab != null ? commanderPrefab : chargerPrefab;
+                default: return chargerPrefab;
+            }
+        }
+
         /// <summary>11층부터 보스 층이 아닌 층은 마지막 웨이브에 지휘관 1체를 더한다 (04 7.2, 7.4)</summary>
         void AddCommander()
         {
             if (Floor >= 11 && commanderPrefab != null && waves.Count > 0)
-                waves[waves.Count - 1].Add(commanderPrefab);
+                waves[waves.Count - 1].enemies.Add(commanderPrefab);
         }
 
-        /// <summary>잡몹 층: 적 수 6 + N (상한 20), 8마리 이하면 2웨이브, 많으면 3웨이브 (04 2장, 7.2)</summary>
+        /// <summary>폴백용 잡몹 층: 적 수 6 + N (상한 20), 8마리 이하면 2웨이브, 많으면 3웨이브 (04 2장, 7.2)</summary>
         void PlanMinionFloor()
         {
             int total = Mathf.Min(6 + Floor, 20);
@@ -306,13 +346,12 @@ namespace TowerClimb
             {
                 var list = new List<Enemy>();
                 for (int k = 0; k < sizes[w]; k++) list.Add(MinionAt(index++));
-                waves.Add(list);
+                waves.Add(new PlannedWave { formation = SpawnFormation.FrontArc, enemies = list });
             }
         }
 
         /// <summary>
-        /// 엘리트 층 (04 7.3, 초안): 구간 2번째 층은 엘리트 2체, 4번째 층은 3체. 광전사·마법사를 번갈아 낸다.
-        /// 2웨이브로 나눠 1웨이브에 엘리트 1체 + 잡몹 3, 2웨이브에 나머지 엘리트 + 잡몹 2.
+        /// 폴백용 엘리트 층 (04 7.3): 구간 2번째 층은 엘리트 2체, 4번째 층은 3체.
         /// </summary>
         void PlanEliteFloor()
         {
@@ -327,44 +366,26 @@ namespace TowerClimb
             var second = new List<Enemy>();
             for (int i = 1; i < eliteCount; i++) second.Add(elites[i]);
             for (int k = 0; k < 2; k++) second.Add(MinionAt(minion++));
-            waves.Add(first);
-            waves.Add(second);
+            waves.Add(new PlannedWave { formation = SpawnFormation.FrontArc, enemies = first });
+            waves.Add(new PlannedWave { formation = SpawnFormation.FrontArc, enemies = second });
         }
 
         void SpawnWave()
         {
             waveSpawnAt = -1f;
             WaveNumber = nextWave + 1;
-            List<Enemy> list = waves[nextWave];
+            PlannedWave wave = waves[nextWave];
+            List<Enemy> list = wave.enemies;
 
-            // 층 번호별로 고정된 배치 (F1): 엘리트는 플레이어 반대편(북쪽) 반지름 9 m에, 잡몹은 부채꼴 -80°~80°에 두 줄로 세운다
-            int eliteTotal = 0;
-            foreach (Enemy p in list) if (p.kind != EnemyKind.Minion) eliteTotal++;
-            int minionTotal = list.Count - eliteTotal;
-            int eliteIndex = 0, minionIndex = 0;
-
-            foreach (Enemy prefab in list)
+            Vector3[] positions = ComputeFormationPositions(wave.formation, list);
+            for (int i = 0; i < list.Count; i++)
             {
-                Vector3 pos;
-                if (prefab.kind != EnemyKind.Minion)
-                {
-                    float angle = (eliteTotal == 1 ? 0f : Mathf.Lerp(-30f, 30f, eliteIndex / (float)(eliteTotal - 1))) * Mathf.Deg2Rad;
-                    pos = new Vector3(Mathf.Sin(angle) * 9f, 0f, Mathf.Cos(angle) * 9f);
-                    eliteIndex++;
-                }
-                else
-                {
-                    int k = minionIndex++;
-                    float t = (k + 0.5f) / minionTotal;
-                    float angle = Mathf.Lerp(-80f, 80f, t) * Mathf.Deg2Rad;
-                    float radius = (k % 2 == 0) ? 11f : 13f;
-                    pos = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
-                }
-                // 캡슐 중심 높이 = 크기 배율 (바닥 위에 서도록)
+                Enemy prefab = list[i];
+                Vector3 pos = positions[i];
                 pos.y = prefab.transform.localScale.y;
 
                 Vector3 facing = new Vector3(-pos.x, 0f, -pos.z);
-                    if (prefab.kind == EnemyKind.Boss)
+                if (prefab.kind == EnemyKind.Boss)
                 {
                     pos = new Vector3(0f, prefab.transform.localScale.y, 8f);
                     facing = Vector3.back;
@@ -378,6 +399,99 @@ namespace TowerClimb
             }
 
             nextWave++;
+        }
+
+        static bool IsBackline(Enemy prefab)
+            => prefab != null && (prefab.name.Contains("Thrower") || prefab.name.Contains("Mage") || prefab.name.Contains("Commander"));
+
+        static Vector3[] ComputeFormationPositions(SpawnFormation formation, List<Enemy> list)
+        {
+            var result = new Vector3[list.Count];
+            int eliteTotal = 0;
+            foreach (Enemy p in list) if (p.kind != EnemyKind.Minion) eliteTotal++;
+            int minionTotal = list.Count - eliteTotal;
+
+            switch (formation)
+            {
+                case SpawnFormation.Phalanx:
+                {
+                    // 전열(방패·돌격·광전사·자폭) 10.0 m + 후열(투척·마법사·지휘관) 13.2 m 2열 방진
+                    int frontTotal = 0, backTotal = 0;
+                    foreach (Enemy p in list)
+                        if (IsBackline(p)) backTotal++; else frontTotal++;
+                    int fi = 0, bi = 0;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        bool back = IsBackline(list[i]);
+                        int idx = back ? bi++ : fi++;
+                        int tot = back ? backTotal : frontTotal;
+                        float span = back ? 55f : 48f;
+                        float t = tot <= 1 ? 0.5f : (idx + 0.5f) / tot;
+                        float angle = Mathf.Lerp(-span, span, t) * Mathf.Deg2Rad;
+                        float radius = back ? 13.2f : 10.0f;
+                        result[i] = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
+                    }
+                    break;
+                }
+
+                case SpawnFormation.FlankPincer:
+                {
+                    // 동(+62°~+118°)·서(-62°~-118°) 양측 협공
+                    int eastTotal = (list.Count + 1) / 2;
+                    int westTotal = list.Count / 2;
+                    int ei = 0, wi = 0;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        bool east = (i % 2 == 0);
+                        int idx = east ? ei++ : wi++;
+                        int tot = east ? eastTotal : westTotal;
+                        float t = tot <= 1 ? 0.5f : (idx + 0.5f) / tot;
+                        float deg = Mathf.Lerp(62f, 118f, t) * (east ? 1f : -1f);
+                        float angle = deg * Mathf.Deg2Rad;
+                        float radius = list[i].kind != EnemyKind.Minion ? 10.5f : (idx % 2 == 0 ? 11.5f : 13.2f);
+                        result[i] = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
+                    }
+                    break;
+                }
+
+                case SpawnFormation.Surround:
+                {
+                    // 플레이어 바로 뒤(-160°~160° 밖)를 비운 320° 포위 진형
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        float t = list.Count <= 1 ? 0.5f : (i + 0.5f) / list.Count;
+                        float angle = Mathf.Lerp(-155f, 155f, t) * Mathf.Deg2Rad;
+                        float radius = list[i].kind != EnemyKind.Minion ? 11.8f : (i % 2 == 0 ? 12.6f : 13.5f);
+                        result[i] = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
+                    }
+                    break;
+                }
+
+                default: // FrontArc
+                {
+                    int eliteIndex = 0, minionIndex = 0;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        if (list[i].kind != EnemyKind.Minion)
+                        {
+                            float angle = (eliteTotal <= 1 ? 0f : Mathf.Lerp(-30f, 30f, eliteIndex / (float)(eliteTotal - 1))) * Mathf.Deg2Rad;
+                            result[i] = new Vector3(Mathf.Sin(angle) * 9.5f, 0f, Mathf.Cos(angle) * 9.5f);
+                            eliteIndex++;
+                        }
+                        else
+                        {
+                            int k = minionIndex++;
+                            float t = minionTotal <= 1 ? 0.5f : (k + 0.5f) / minionTotal;
+                            float angle = Mathf.Lerp(-75f, 75f, t) * Mathf.Deg2Rad;
+                            float radius = (k % 2 == 0) ? 11f : 13f;
+                            result[i] = new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius);
+                        }
+                    }
+                    break;
+                }
+            }
+
+            return result;
         }
 
         void Finish(bool cleared, string reason, bool countFail)

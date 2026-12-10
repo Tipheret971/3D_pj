@@ -80,7 +80,7 @@ namespace TowerClimb
         public static AbilityType? RecommendedAbility(int floor) =>
             floor == 25 || floor == 50 || floor == 51 ? AbilityType.Strike : (AbilityType?)null;
 
-        /// <summary>제한 시간 (04 1.1): 보스 층 7분, 그 외 5분</summary>
-        public static float TimeLimit(int floor) => TypeOf(floor) == FloorType.Boss ? 420f : 300f;
+        /// <summary>제한 시간 (04 1.1·F2): 실패 보정 전제 첫 도전 긴장감을 위해 일반·엘리트 3분, 보스 4분</summary>
+        public static float TimeLimit(int floor) => TypeOf(floor) == FloorType.Boss ? 240f : 180f;
     }
 }
