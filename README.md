@@ -19,7 +19,7 @@
 ## 스크린샷
 
 <div align="center">
-  <img src="Docs/Media/gameplay_preview.png" alt="Gameplay Preview" width="760" />
+  <img src="Docs/Media/gameplay_preview.gif" alt="Gameplay Preview" width="760" />
   <p><em>5층 보스전 진입</em></p>
 </div>
 
