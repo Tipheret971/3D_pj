@@ -40,7 +40,7 @@ namespace TowerClimb
         public virtual bool UsesGroggyGauge => true;
         /// <summary>HUD 보스 이름 옆에 붙일 상태 문구(그로기·페이즈 전환이 아닐 때)</summary>
         public virtual string StatusText => "";
-        public string BossName => string.IsNullOrEmpty(displayName) ? name : displayName;
+        public string BossName => Loc.BossOrEnemyName(string.IsNullOrEmpty(displayName) ? name : displayName);
 
         float groggyUntil = -1f;
         float groggyLength = 1f;

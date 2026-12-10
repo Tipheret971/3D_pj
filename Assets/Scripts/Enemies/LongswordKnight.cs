@@ -135,8 +135,8 @@ namespace TowerClimb
             state == State.Counter || state == State.Charging || state == State.ChargeSlashWindup || state == State.ChargeSpinWindup;
 
         public override string StatusText =>
-            state == State.Counter ? "반격 태세 " + counterCount + "/" + counterHits + " — 치지 마라"
-            : state == State.Charging ? "차징 " + Mathf.Max(0f, stateUntil - Now).ToString("0.0") + "초 — 일격으로 끊어라"
+            state == State.Counter ? Loc.T("반격 태세 " + counterCount + "/" + counterHits, "Counter Stance " + counterCount + "/" + counterHits)
+            : state == State.Charging ? Loc.T("차징 " + Mathf.Max(0f, stateUntil - Now).ToString("0.0") + "초", "Charging " + Mathf.Max(0f, stateUntil - Now).ToString("0.0") + "s")
             : "";
 
         protected override void Start()

@@ -456,7 +456,7 @@ namespace TowerClimb
             float ratio = MaxHp > 0 ? (float)Hp / MaxHp : 0f;
             HudSkin.BarRaw(new Rect(x, y, w, h), ratio, HudSkin.HpRed);
 
-            string label = string.IsNullOrEmpty(displayName) ? kind.ToString() : displayName;
+            string label = string.IsNullOrEmpty(displayName) ? kind.ToString() : Loc.BossOrEnemyName(displayName);
             int fontSize = Mathf.Max(11, Mathf.RoundToInt(15f * s));
             HudSkin.Text(new Rect(x - 40f * s, y - 22f * s, w + 80f * s, 20f * s), label, fontSize, TextAnchor.LowerCenter, HudSkin.Cream);
 

@@ -193,7 +193,7 @@ namespace TowerClimb
                 if (videoReady && rt != null)
                     GUI.DrawTexture(new Rect(0, 0, vw, vh), rt, ScaleMode.ScaleToFit);
                 else
-                    HudSkin.Text(new Rect(0, vh * 0.45f, vw, 50f), current.title, 28, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
+                    HudSkin.Text(new Rect(0, vh * 0.45f, vw, 50f), current.Title, 28, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
 
                 DrawActiveSubtitle(vw, vh);
             }
@@ -203,7 +203,7 @@ namespace TowerClimb
             }
 
             // 우측 하단 건너뛰기 버튼
-            if (GUI.Button(new Rect(vw - 240f, vh - 86f, 200f, 52f), "건너뛰기 (ESC)", HudSkin.ButtonSecondary))
+            if (GUI.Button(new Rect(vw - 240f, vh - 86f, 200f, 52f), Loc.T("건너뛰기 (ESC)", "Skip (ESC)"), HudSkin.ButtonSecondary))
             {
                 AudioManager.PlayUiClick();
                 FinishCutscene();
@@ -229,7 +229,7 @@ namespace TowerClimb
         void DrawSubtitleBar(float vw, float vh, SubtitleLine line)
         {
             HudSkin.Fill(new Rect(vw * 0.14f, vh - 172f, vw * 0.72f, 94f), new Color(0f, 0f, 0f, 0.72f));
-            string full = string.IsNullOrEmpty(line.speaker) ? line.text : "[" + line.speaker + "]  " + line.text;
+            string full = string.IsNullOrEmpty(line.Speaker) ? line.Text : "[" + line.Speaker + "]  " + line.Text;
             HudSkin.TextWrapped(new Rect(vw * 0.16f, vh - 166f, vw * 0.68f, 82f), full, 24, TextAnchor.MiddleCenter, HudSkin.Cream);
         }
 
@@ -248,19 +248,19 @@ namespace TowerClimb
             Rect box = new Rect(vw * 0.5f - 520f, vh * 0.5f - 170f, 1040f, 340f);
             HudSkin.Box(box, HudSkin.PanelStyle);
 
-            HudSkin.Text(new Rect(box.x + 40f, box.y + 34f, box.width - 80f, 40f), current.title, 28, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
+            HudSkin.Text(new Rect(box.x + 40f, box.y + 34f, box.width - 80f, 40f), current.Title, 28, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
             Texture2D div = HudSkin.Tex("UI/divider_ornament");
             if (div != null) GUI.DrawTexture(new Rect(box.x + 180f, box.y + 84f, box.width - 360f, 12f), div, ScaleMode.StretchToFill);
 
             if (current.subtitles != null && cardIndex < current.subtitles.Length)
             {
                 var line = current.subtitles[cardIndex];
-                if (!string.IsNullOrEmpty(line.speaker))
-                    HudSkin.Text(new Rect(box.x + 60f, box.y + 114f, box.width - 120f, 34f), line.speaker, 22, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
-                HudSkin.TextWrapped(new Rect(box.x + 60f, box.y + 150f, box.width - 120f, 96f), line.text, 24, TextAnchor.MiddleCenter, HudSkin.Cream);
+                if (!string.IsNullOrEmpty(line.Speaker))
+                    HudSkin.Text(new Rect(box.x + 60f, box.y + 114f, box.width - 120f, 34f), line.Speaker, 22, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
+                HudSkin.TextWrapped(new Rect(box.x + 60f, box.y + 150f, box.width - 120f, 96f), line.Text, 24, TextAnchor.MiddleCenter, HudSkin.Cream);
             }
 
-            if (GUI.Button(new Rect(box.x + box.width * 0.5f - 120f, box.yMax - 76f, 240f, 48f), "다음  (Space)", HudSkin.ButtonPrimary))
+            if (GUI.Button(new Rect(box.x + box.width * 0.5f - 120f, box.yMax - 76f, 240f, 48f), Loc.T("다음  (Space)", "Next  (Space)"), HudSkin.ButtonPrimary))
             {
                 AudioManager.PlayUiClick();
                 AdvanceCard();

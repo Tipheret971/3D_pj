@@ -177,7 +177,7 @@ public static class PrototypeSceneBuilder
         // 공격 동작: 펀치 = two_hand_attack 중 한 팔 내려치기 구간(기본), 돌 던지기 = two_hand_attack 중 머리 위로 들어 내던지는 구간(Attack2), 내려찍기 = gorilla_pound_attack(Attack3).
         // Golem이 SelectAttackAnim으로 고른다 (05 12.6)
         var golemMat = MakeMaterial("BossGolem", new Color(0.45f, 0.42f, 0.38f));
-        var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 4.4f, "문지기 골렘", model: "Golem",
+        var golemPrefab = MakeEnemyPrefab<Golem>("Boss_Golem", golemMat, 900, 20, null, EnemyKind.Boss, 4.4f, "바위 골렘", model: "Golem",
             // 펀치 = two_hand_attack(32초) 중 오른팔 하나를 머리 뒤로 크게 치켜들었다가(20.0~20.2초) 앞으로 내려치는 19.6~20.35초. 자동으로 찾은 타격(20.23초)은 팔이 아직 위에 있어 직접 지정
             // (플레이테스트: 복싱 펀치는 사람 같고, werewolf_anger_swing_1은 팔을 든 채 시작해 예고 동안 준비 동작이 없음)
             attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(false));
@@ -189,7 +189,7 @@ public static class PrototypeSceneBuilder
 
         // 10층 보스 쌍검 기사 (04 3.3, 7.7): 크기 1.5배, 2페이즈는 HP 25%. 3D 모델 = 경갑 + 찢어진 망토의 언데드 쌍검 기사(04 0.1)
         var knightMat = MakeMaterial("BossKnight", new Color(0.25f, 0.28f, 0.4f));
-        var knightPrefab = MakeEnemyPrefab<Knight>("Boss_Knight", knightMat, 800, 14, null, EnemyKind.Boss, 1.5f, "쌍검 기사", model: "Knight",
+        var knightPrefab = MakeEnemyPrefab<Knight>("Boss_Knight", knightMat, 800, 14, null, EnemyKind.Boss, 1.5f, "세뇌된 쌍검 기사", model: "Knight",
             // 정면 찌르기 = forward_sword_stab(6.0초) 중 오른손을 허리 뒤로 당기는 0.95초부터 정면으로 길게 찌르는 1.80초 구간
             attackStart: 0.95f, attackSearchEnd: 1.95f, attackFollowThrough: 0.35f, attackHit: 1.80f, extraAttacks: KnightAttacks(false));
         knightPrefab.phase2Threshold = 0.25f;
@@ -235,7 +235,7 @@ public static class PrototypeSceneBuilder
 
         // 25층 보스 마법사 (04 8.3, 7.12): 크기 1.5배, 2페이즈 HP 35%. 화살 패링은 게이지가 없어 게이지를 작게
         var archmagePrefab = MakeEnemyPrefab<Archmage>("Boss_Archmage", MakeMaterial("BossArchmage", new Color(0.18f, 0.08f, 0.28f)),
-            1000, 18, null, EnemyKind.Boss, 1.5f, "대마법사", model: "Archmage",
+            1000, 18, null, EnemyKind.Boss, 1.5f, "마녀", model: "Archmage",
             // 마법 화살 = staff_cast12(18초) 중 지팡이를 등 뒤로 휘둘러 올렸다가(2.4초) 앞으로 내지르는 3.0초. 예고(0.6초)가 짧아 내지르기 직전만 쓴다
             attackStart: 2.4f, attackSearchEnd: 3.2f, attackFollowThrough: 0.4f, attackHit: 3.0f, extraAttacks: ArchmageAttacks(false));
         archmagePrefab.phase2Threshold = 0.35f;
@@ -253,7 +253,7 @@ public static class PrototypeSceneBuilder
         // 30층 보스 골렘(re) (04 8.4, 7.13): 5층 골렘과 같은 클래스에 흑마법 강화 옵션을 켠다. 크기 4.8배(플레이테스트: 2.4 → 4.8), 2페이즈 HP 50%
         // 3D 모델 = 흑마법 강화판(검은 바위·보라 결정, 04 0.1). 동작은 5층과 같고 사슬 = magic_pull(Attack4), 균열 = magic_ground_slam(Attack5)을 더한다
         var golemReMat = MakeMaterial("BossGolemRe", new Color(0.25f, 0.2f, 0.3f));
-        var golemRePrefab = MakeEnemyPrefab<Golem>("Boss_GolemRe", golemReMat, 1400, 22, null, EnemyKind.Boss, 4.8f, "흑마법 골렘", model: "GolemRe",
+        var golemRePrefab = MakeEnemyPrefab<Golem>("Boss_GolemRe", golemReMat, 1400, 22, null, EnemyKind.Boss, 4.8f, "침식된 바위 골렘", model: "GolemRe",
             // 펀치 = two_hand_attack(32초) 중 오른팔 하나를 머리 뒤로 크게 치켜들었다가(20.0~20.2초) 앞으로 내려치는 19.6~20.35초. 자동으로 찾은 타격(20.23초)은 팔이 아직 위에 있어 직접 지정
             // (플레이테스트: 복싱 펀치는 사람 같고, werewolf_anger_swing_1은 팔을 든 채 시작해 예고 동안 준비 동작이 없음)
             attackStart: 19.6f, attackSearchEnd: 20.6f, attackFollowThrough: 0.4f, attackHit: 20.35f, extraAttacks: GolemAttacks(true));
@@ -274,7 +274,7 @@ public static class PrototypeSceneBuilder
 
         // 35층 보스 드래곤 (04 8.5, 7.14): 플레이어의 5.4배(플레이테스트로 3배의 1.8배), 2페이즈 HP 50%
         var dragonPrefab = MakeEnemyPrefab<Dragon>("Boss_Dragon", MakeMaterial("BossDragon", new Color(0.45f, 0.1f, 0.08f)),
-            1440, 31, null, EnemyKind.Boss, 5.4f, "드래곤",   // 플레이테스트 2026-12-09: HP 1600 → 1440 (-10%)
+            1440, 31, null, EnemyKind.Boss, 5.4f, "본 드래곤",   // 플레이테스트 2026-12-09: HP 1600 → 1440 (-10%)
             model: "Dragon",   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배). 크기 3배의 1.8배 = 5.4배(플레이테스트 2026-12-08)
             attackStart: DragonAttackStart, attackSearchEnd: DragonAttackEnd, attackFollowThrough: 0.4f, attackHit: DragonAttackHit, extraAttacks: DragonAttacks());
         dragonPrefab.phase2Threshold = 0.5f;
@@ -285,7 +285,7 @@ public static class PrototypeSceneBuilder
 
         // 40층 보스 쌍검 기사(re) (04 8.6, 7.15): 10층 기사와 같은 클래스에 강화 옵션. 2페이즈 HP 50%, 전환 4초 검무. 3D 모델 = 흑염 강화판(04 0.1)
         var knightRePrefab = MakeEnemyPrefab<Knight>("Boss_KnightRe", MakeMaterial("BossKnightRe", new Color(0.12f, 0.08f, 0.18f)),
-            1800, 28, null, EnemyKind.Boss, 1.5f, "흑염 쌍검 기사", model: "KnightRe",
+            1800, 28, null, EnemyKind.Boss, 1.5f, "침식된 쌍검 기사", model: "KnightRe",
             attackStart: 0.95f, attackSearchEnd: 1.95f, attackFollowThrough: 0.35f, attackHit: 1.80f, extraAttacks: KnightAttacks(true));
         knightRePrefab.phase2Threshold = 0.5f;
         knightRePrefab.transitionTime = 4f;
@@ -314,7 +314,7 @@ public static class PrototypeSceneBuilder
         // 50층 보스 마법사(re) (04 8.8, 7.17): 25층 대마법사와 같은 클래스에 50층 옵션.
         // HP 70%에 골렘(re), 40%에 쌍검 기사(re)를 최대 HP 50%로 불러내고, 기사를 처치하면 2페이즈(HP 기준 전환은 쓰지 않음).
         var archmageRePrefab = MakeEnemyPrefab<Archmage>("Boss_ArchmageRe", MakeMaterial("BossArchmageRe", new Color(0.1f, 0.03f, 0.16f)),
-            1000, 18, null, EnemyKind.Boss, 1.5f, "흑마법 대마법사", model: "ArchmageRe",
+            1000, 18, null, EnemyKind.Boss, 1.5f, "침식된 마녀", model: "ArchmageRe",
             attackStart: 2.4f, attackSearchEnd: 3.2f, attackFollowThrough: 0.4f, attackHit: 3.0f, extraAttacks: ArchmageAttacks(true));
         archmageRePrefab.phase2Threshold = 0f;
         archmageRePrefab.groggyMax = 300f;
@@ -330,7 +330,7 @@ public static class PrototypeSceneBuilder
 
         // 옥상 최종 보스 장검 기사 (04 8.9, 7.18): 3페이즈(HP 50% 공격력 +30%, 20% 모든 공격 패링 불가)
         var longswordPrefab = MakeEnemyPrefab<LongswordKnight>("Boss_LongswordKnight", MakeMaterial("BossLongsword", new Color(0.55f, 0.55f, 0.6f)),
-            2500, 26, null, EnemyKind.Boss, 1.8f, "장검 기사", model: "LongswordKnight",
+            2500, 26, null, EnemyKind.Boss, 1.8f, "???", model: "LongswordKnight",
             attackStart: LongswordAttackStart, attackSearchEnd: LongswordAttackEnd, attackFollowThrough: 0.6f, attackHit: LongswordAttackHit, extraAttacks: LongswordAttacks());
         longswordPrefab.phase2Threshold = 0.5f;
         longswordPrefab.phase3Threshold = 0.2f;

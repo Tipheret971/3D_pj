@@ -106,7 +106,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Archmage
   kind: 2
-  displayName: "\uB300\uB9C8\uBC95\uC0AC"
+  displayName: "\uB9C8\uB140"
   baseMaxHp: 1000
   baseAttackDamage: 18
   respawnDelay: 0

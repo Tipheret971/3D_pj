@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace TowerClimb
 {
@@ -18,14 +17,15 @@ namespace TowerClimb
         void Update()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb.backspaceKey.wasPressedThisFrame) SceneManager.LoadScene(prepareScene);
+            if (kb != null && kb.backspaceKey.wasPressedThisFrame && !ScreenFader.IsTransitioning)
+                ScreenFader.LoadScene(prepareScene);
         }
 
         void OnGUI()
         {
             GUI.depth = 0;
             Matrix4x4 prev = HudSkin.Begin();
-            HudSkin.Text(new Rect(HudSkin.VW - 340f, HudSkin.VH - 42f, 300f, 28f), "Backspace: 준비화면으로", 16, TextAnchor.LowerRight, HudSkin.Muted);
+            HudSkin.Text(new Rect(HudSkin.VW - 340f, HudSkin.VH - 42f, 300f, 28f), Loc.T("Backspace: 준비화면으로", "Backspace: Return to Prepare"), 16, TextAnchor.LowerRight, HudSkin.Muted);
             GUI.matrix = prev;
         }
     }

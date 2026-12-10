@@ -36,8 +36,7 @@ namespace TowerClimb
         float bgmFadeSpeed = 1f;
         float bgmFadeT = 1f;
 
-        // 임시 음소거(사용자 요청) — BGM 재청취 시 설정/1f로 복구
-        public static float BgmMasterVolume = 0f;
+        public static float BgmMasterVolume = 0.7f;
         public static float SfxMasterVolume = 1f;
         public static float AmbienceMasterVolume = 1f;
         float ambBaseVol = 0.36f;

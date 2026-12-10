@@ -143,7 +143,7 @@ namespace TowerClimb
 
         public override bool UsesGroggyGauge => false;
         public override float[] HpMarkers => new[] { stage2Threshold, phase2Threshold };
-        public override string StatusText => Phase >= 2 ? "" : HandGroggy ? "손 그로기!" : "숨어 있음";
+        public override string StatusText => Phase >= 2 ? "" : HandGroggy ? Loc.T("손 그로기!", "Hand Groggy!") : Loc.T("숨어 있음", "Hidden");
 
         bool HandGroggy => state == State.HandDown || (state == State.Rise && Time.time < handGroggyUntil);
         bool Hidden => Phase < 2;

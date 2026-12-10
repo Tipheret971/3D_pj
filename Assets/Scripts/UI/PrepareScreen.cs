@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace TowerClimb
 {
@@ -241,7 +240,7 @@ namespace TowerClimb
 
             SaveData d = SaveManager.Data;
             bool prevEnabled = GUI.enabled;
-            if (SettingsOverlay.IsOpen || CutscenePlayer.IsPlaying) GUI.enabled = false;
+            if (SettingsOverlay.IsOpen || CutscenePlayer.IsPlaying || ScreenFader.IsTransitioning) GUI.enabled = false;
             DrawHeader(d);
             DrawLeftColumn(d);
             DrawRightColumn(d);
@@ -255,30 +254,30 @@ namespace TowerClimb
 
         void DrawHeader(SaveData d)
         {
-            ShadowLabel(new Rect(80, 26, 420, 22), "TOWER OF BLACK MAGIC", stSubTitle);
-            ShadowLabel(new Rect(78, 48, 480, 48), "전투 준비", stTitle);
+            ShadowLabel(new Rect(80, 26, 420, 22), Loc.T("REQUIEM", "THE WITCH'S SPIRE"), stSubTitle);
+            ShadowLabel(new Rect(78, 48, 480, 48), Loc.T("전투 준비", "Preparation"), stTitle);
 
-            if (DrawStyledButton(new Rect(1042, 38, 148, 48), "타이틀로", stBtnSec))
+            if (DrawStyledButton(new Rect(1042, 38, 148, 48), Loc.T("타이틀로", "Title"), stBtnSec))
             {
                 AudioManager.PlayUiClick();
-                SceneManager.LoadScene(titleScene);
+                ScreenFader.LoadScene(titleScene);
             }
 
-            if (DrawStyledButton(new Rect(1204, 38, 144, 48), "설정", stBtnSec))
+            if (DrawStyledButton(new Rect(1204, 38, 144, 48), Loc.T("설정", "Settings"), stBtnSec))
                 SettingsOverlay.Open();
 
             // 정수 배지
             Rect essenceBadge = new Rect(1370, 34, 226, 56);
             GUI.Box(essenceBadge, GUIContent.none, stBadge);
             if (texEssence != null) GUI.DrawTexture(new Rect(essenceBadge.x + 14, essenceBadge.y + 10, 36, 36), texEssence, ScaleMode.ScaleToFit);
-            ShadowLabel(new Rect(essenceBadge.x + 56, essenceBadge.y + 12, 70, 32), "정수", stSmall, ColEssence);
+            ShadowLabel(new Rect(essenceBadge.x + 56, essenceBadge.y + 12, 70, 32), Loc.T("정수", "Essence"), stSmall, ColEssence);
             ShadowLabel(new Rect(essenceBadge.x + 110, essenceBadge.y + 10, 98, 36), d.upgradeCurrency.ToString("N0"), stRightBody, ColCream);
 
             // 각인석 배지
             Rect sigilBadge = new Rect(1614, 34, 226, 56);
             GUI.Box(sigilBadge, GUIContent.none, stBadge);
             if (texSigil != null) GUI.DrawTexture(new Rect(sigilBadge.x + 14, sigilBadge.y + 10, 36, 36), texSigil, ScaleMode.ScaleToFit);
-            ShadowLabel(new Rect(sigilBadge.x + 56, sigilBadge.y + 12, 80, 32), "각인석", stSmall, ColGold);
+            ShadowLabel(new Rect(sigilBadge.x + 56, sigilBadge.y + 12, 80, 32), Loc.T("각인석", "Sigil"), stSmall, ColGold);
             ShadowLabel(new Rect(sigilBadge.x + 120, sigilBadge.y + 10, 88, 36), d.unlockCurrency.ToString("N0"), stRightBody, ColGold);
 
             if (texDivider != null)
@@ -301,7 +300,7 @@ namespace TowerClimb
             // 대형 층 타이틀 + 층 유형 배지
             ShadowLabel(new Rect(cx, challengeCard.y + 40, cw - 130, 56), ProgressionRules.FloorName(floor), stFloorTitle);
 
-            string typeStr = rooftop ? "최종 보스" : ProgressionRules.TypeName(type);
+            string typeStr = rooftop ? Loc.T("최종 보스", "Final Boss") : ProgressionRules.TypeName(type);
             Color typeCol = type == FloorType.Boss ? ColDanger : (type == FloorType.Elite ? ColActiveBlue : ColMuted);
             Rect typePill = new Rect(cx + cw - 116, challengeCard.y + 52, 116, 32);
             DrawSolid(typePill, new Color(typeCol.r, typeCol.g, typeCol.b, 0.16f));
@@ -315,20 +314,20 @@ namespace TowerClimb
             GUI.Box(rewardBox, GUIContent.none, stCard);
             if (rooftop)
             {
-                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 14, rewardBox.width - 40, 28), "최종 목표", stSmall, ColGold);
+                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 14, rewardBox.width - 40, 28), Loc.T("최종 목표", "Final Objective"), stSmall, ColGold);
                 ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 44, rewardBox.width - 40, 32),
-                    d.gameCleared ? "게임 클리어 달성 완료" : "옥상 보스를 처치하면 게임 클리어", stBody, ColCream);
+                    d.gameCleared ? Loc.T("게임 클리어 달성 완료", "Game Cleared") : Loc.T("옥상 보스를 처치하면 게임 클리어", "Defeat the Rooftop Boss to clear the game"), stBody, ColCream);
             }
             else
             {
                 ProgressionRules.Reward(floor, out int essence, out int sigil);
-                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 12, rewardBox.width - 40, 26), "첫 클리어 보상", stSmall, ColGold);
+                ShadowLabel(new Rect(rewardBox.x + 20, rewardBox.y + 12, rewardBox.width - 40, 26), Loc.T("첫 클리어 보상", "First Clear Reward"), stSmall, ColGold);
                 float rx = rewardBox.x + 20;
                 float ry = rewardBox.y + 44;
                 if (texEssence != null) GUI.DrawTexture(new Rect(rx, ry, 30, 30), texEssence, ScaleMode.ScaleToFit);
-                ShadowLabel(new Rect(rx + 36, ry - 2, 170, 34), "정수 +" + essence, stBody, ColEssence);
+                ShadowLabel(new Rect(rx + 36, ry - 2, 170, 34), Loc.T("정수 +", "Essence +") + essence, stBody, ColEssence);
                 if (texSigil != null) GUI.DrawTexture(new Rect(rx + 220, ry, 30, 30), texSigil, ScaleMode.ScaleToFit);
-                ShadowLabel(new Rect(rx + 256, ry - 2, 180, 34), "각인석 +" + sigil, stBody, ColGold);
+                ShadowLabel(new Rect(rx + 256, ry - 2, 180, 34), Loc.T("각인석 +", "Sigil +") + sigil, stBody, ColGold);
             }
 
             // 상태 경고 배너 (실패 보정 / 보스 / 추천 능력)
@@ -340,7 +339,8 @@ namespace TowerClimb
                 DrawSolid(warn, new Color(ColWarn.r, ColWarn.g, ColWarn.b, 0.12f));
                 DrawSolid(new Rect(warn.x, warn.y, 4, warn.height), ColWarn);
                 ShadowLabel(new Rect(warn.x + 16, warn.y + 8, warn.width - 24, 30),
-                    "실패 보정 적용 중: 몬스터 능력치 -" + pct + "% (실패 " + d.currentFloorFailCount + "회)", stSmall, ColWarn);
+                    Loc.T("실패 보정 적용 중: 몬스터 능력치 -" + pct + "% (실패 " + d.currentFloorFailCount + "회)",
+                          "Mercy Active: Enemy Stats -" + pct + "% (" + d.currentFloorFailCount + " Fails)"), stSmall, ColWarn);
                 wy += 56;
             }
             else if (type == FloorType.Boss)
@@ -349,7 +349,8 @@ namespace TowerClimb
                 DrawSolid(warn, new Color(ColDanger.r, ColDanger.g, ColDanger.b, 0.14f));
                 DrawSolid(new Rect(warn.x, warn.y, 4, warn.height), ColDanger);
                 ShadowLabel(new Rect(warn.x + 16, warn.y + 8, warn.width - 24, 30),
-                    rooftop ? "최종 보스가 기다리는 탑의 정상입니다." : "강력한 보스가 대기 중인 층입니다.", stSmall, ColDanger);
+                    rooftop ? Loc.T("최종 보스가 기다리는 탑의 정상입니다.", "The summit where the final boss awaits.")
+                            : Loc.T("강력한 보스가 대기 중인 층입니다.", "A powerful boss guards this floor."), stSmall, ColDanger);
                 wy += 56;
             }
 
@@ -362,20 +363,24 @@ namespace TowerClimb
                 DrawSolid(warn, new Color(rc.r, rc.g, rc.b, 0.14f));
                 DrawSolid(new Rect(warn.x, warn.y, 4, warn.height), rc);
                 ShadowLabel(new Rect(warn.x + 16, warn.y + 8, warn.width - 24, 30),
-                    "추천 능력: " + AbilityRules.Name(recommended.Value) + (owned ? "  (보유 중)" : "  (미보유 — 필수)"), stSmall, rc);
+                    Loc.T("추천 능력: ", "Recommended: ") + AbilityRules.Name(recommended.Value) + (owned ? Loc.T("  (보유 중)", "  (Owned)") : Loc.T("  (미보유 — 필수)", "  (Unowned — Essential)")), stSmall, rc);
             }
 
             // 도전 시작 CTA 버튼
-            if (DrawStyledButton(new Rect(cx, challengeCard.yMax - 122, cw, 86), "도전 시작", stBtnPrimary))
+            if (DrawStyledButton(new Rect(cx, challengeCard.yMax - 122, cw, 86), Loc.T("도전 시작", "Enter Tower"), stBtnPrimary))
                 StartFloor(false);
 
             // 하단: 연습 모드 & 훈련장 카드
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Rect practiceCard = new Rect(80, 754, 620, 240);
+#else
+            Rect practiceCard = new Rect(80, 754, 620, 148);
+#endif
             GUI.Box(practiceCard, GUIContent.none, stPanel);
 
             float px = practiceCard.x + 36;
             float pw = practiceCard.width - 72;
-            ShadowLabel(new Rect(px, practiceCard.y + 24, pw, 28), "연습 모드  (보상 없음)", stSectionTitle, ColCream);
+            ShadowLabel(new Rect(px, practiceCard.y + 24, pw, 28), Loc.T("연습 모드  (보상 없음)", "Practice Mode  (No Rewards)"), stSectionTitle, ColCream);
 
             bool hasPractice = d.highestFloor > 1;
             practiceFloor = Mathf.Clamp(practiceFloor, 1, Mathf.Max(1, d.highestFloor - 1));
@@ -388,7 +393,7 @@ namespace TowerClimb
             }
 
             GUI.Box(new Rect(px + 66, rowY, 190, 48), GUIContent.none, stCard);
-            ShadowLabel(new Rect(px + 66, rowY + 8, 190, 32), hasPractice ? ProgressionRules.FloorName(practiceFloor) : "미개방", stTag, hasPractice ? ColCream : ColMuted);
+            ShadowLabel(new Rect(px + 66, rowY + 8, 190, 32), hasPractice ? ProgressionRules.FloorName(practiceFloor) : Loc.T("미개방", "Locked"), stTag, hasPractice ? ColCream : ColMuted);
 
             if (DrawStyledButton(new Rect(px + 266, rowY, 56, 48), ">", stBtnSec, hasPractice))
             {
@@ -396,17 +401,19 @@ namespace TowerClimb
                 AudioManager.PlayUiClick();
             }
 
-            if (DrawStyledButton(new Rect(px + 338, rowY, pw - 338, 48), "연습 시작", stBtnSec, hasPractice))
+            if (DrawStyledButton(new Rect(px + 338, rowY, pw - 338, 48), Loc.T("연습 시작", "Practice"), stBtnSec, hasPractice))
                 StartFloor(true);
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (texDivider != null)
                 GUI.DrawTexture(new Rect(px, practiceCard.y + 132, pw, 12), texDivider, ScaleMode.StretchToFill);
 
-            if (DrawStyledButton(new Rect(px, practiceCard.y + 156, pw, 52), "훈련장 입장", stBtnSec))
+            if (DrawStyledButton(new Rect(px, practiceCard.y + 156, pw, 52), Loc.T("훈련장 입장", "Training Ground"), stBtnSec))
             {
                 AudioManager.PlayUiStart();
-                SceneManager.LoadScene(arenaScene);
+                ScreenFader.LoadScene(arenaScene);
             }
+#endif
         }
 
         void DrawRightColumn(SaveData d)
@@ -419,31 +426,31 @@ namespace TowerClimb
             float topY = panel.y + 30;
 
             // 탭 버튼 + 전체 초기화
-            if (GUI.Button(new Rect(x, topY, 220, 56), "능력치 강화", tab == 0 ? stTabOn : stTabOff) && tab != 0)
+            if (GUI.Button(new Rect(x, topY, 220, 56), Loc.T("능력치 강화", "Stats"), tab == 0 ? stTabOn : stTabOff) && tab != 0)
             {
                 tab = 0;
                 notice = "";
                 AudioManager.PlayUiClick();
             }
-            if (GUI.Button(new Rect(x + 234, topY, 220, 56), "특수 능력", tab == 1 ? stTabOn : stTabOff) && tab != 1)
+            if (GUI.Button(new Rect(x + 234, topY, 220, 56), Loc.T("특수 능력", "Abilities"), tab == 1 ? stTabOn : stTabOff) && tab != 1)
             {
                 tab = 1;
                 notice = "";
                 AudioManager.PlayUiClick();
             }
 
-            if (DrawStyledButton(new Rect(x + w - 180, topY + 4, 180, 48), "전체 초기화", stBtnSec))
+            if (DrawStyledButton(new Rect(x + w - 180, topY + 4, 180, 48), Loc.T("전체 초기화", "Reset All"), stBtnSec))
             {
                 if (tab == 0)
                 {
                     int refund = SaveManager.ResetAllStats();
-                    notice = refund > 0 ? "모든 능력치를 초기화하여 정수 " + refund + " 환급" : "초기화할 능력치가 없습니다.";
+                    notice = refund > 0 ? Loc.T("모든 능력치를 초기화하여 정수 " + refund + " 환급", "Reset all stats — refunded " + refund + " Essence") : Loc.T("초기화할 능력치가 없습니다.", "No stats to reset.");
                     if (refund > 0) AudioManager.PlayUiReset();
                 }
                 else
                 {
                     int refund = SaveManager.ResetAllAbilities();
-                    notice = refund > 0 ? "모든 특수 능력을 초기화하여 각인석 " + refund + " 환급" : "초기화할 특수 능력이 없습니다.";
+                    notice = refund > 0 ? Loc.T("모든 특수 능력을 초기화하여 각인석 " + refund + " 환급", "Reset all abilities — refunded " + refund + " Sigils") : Loc.T("초기화할 특수 능력이 없습니다.", "No abilities to reset.");
                     if (refund > 0) AudioManager.PlayUiReset();
                 }
             }
@@ -509,23 +516,23 @@ namespace TowerClimb
             float btnY = r.y + 35;
             if (lv >= max)
             {
-                ShadowLabel(new Rect(r.xMax - 350, btnY + 8, 192, 36), "최대 달성", stTag, ColGold);
+                ShadowLabel(new Rect(r.xMax - 350, btnY + 8, 192, 36), Loc.T("최대 달성", "MAX"), stTag, ColGold);
             }
             else
             {
                 int cost = ProgressionRules.Cost(s, lv + 1);
-                if (DrawCostButton(new Rect(r.xMax - 350, btnY, 192, 52), texEssence, "정수", cost, SaveManager.CanUpgrade(s)))
+                if (DrawCostButton(new Rect(r.xMax - 350, btnY, 192, 52), texEssence, Loc.T("정수", "Essence"), cost, SaveManager.CanUpgrade(s)))
                 {
                     if (SaveManager.TryUpgrade(s)) AudioManager.PlayUiUpgrade();
                     notice = "";
                 }
             }
 
-            if (DrawStyledButton(new Rect(r.xMax - 144, btnY, 120, 52), "초기화", stBtnSec, lv > 0))
+            if (DrawStyledButton(new Rect(r.xMax - 144, btnY, 120, 52), Loc.T("초기화", "Reset"), stBtnSec, lv > 0))
             {
                 int refund = SaveManager.ResetStat(s);
                 if (refund > 0) AudioManager.PlayUiReset();
-                notice = ProgressionRules.Name(s) + " 초기화 완료 — 정수 " + refund + " 환급";
+                notice = ProgressionRules.Name(s) + Loc.T(" 초기화 완료 — 정수 " + refund + " 환급", " reset — refunded " + refund + " Essence");
             }
         }
 
@@ -540,7 +547,7 @@ namespace TowerClimb
             Rect tagRect = new Rect(r.x + 20, r.y + 16, 78, 26);
             Color tagCol = isActive ? ColActiveBlue : ColMuted;
             DrawSolid(tagRect, new Color(tagCol.r, tagCol.g, tagCol.b, 0.16f));
-            ShadowLabel(tagRect, isActive ? "액티브" : "패시브", stTag, tagCol);
+            ShadowLabel(tagRect, isActive ? Loc.T("액티브", "Active") : Loc.T("패시브", "Passive"), stTag, tagCol);
 
             ShadowLabel(new Rect(r.x + 110, r.y + 13, 190, 32), AbilityRules.Name(t), stCardTitle);
 
@@ -550,7 +557,7 @@ namespace TowerClimb
                 Rect pip = new Rect(r.x + 22 + i * 24, r.y + 56, 18, 18);
                 DrawSolid(pip, i < lv ? (isActive ? ColActiveBlue : ColGold) : new Color(1f, 1f, 1f, 0.12f));
             }
-            ShadowLabel(new Rect(r.x + 102, r.y + 52, 120, 26), lv == 0 ? "잠김" : "Lv " + lv + " / " + AbilityRules.MaxLevel, stSmall, lv > 0 ? ColGold : ColMuted);
+            ShadowLabel(new Rect(r.x + 102, r.y + 52, 120, 26), lv == 0 ? Loc.T("잠김", "Locked") : "Lv " + lv + " / " + AbilityRules.MaxLevel, stSmall, lv > 0 ? ColGold : ColMuted);
 
             string effect = AbilityRules.Effect(t, lv);
             if (lv == 0) effect = AbilityRules.Kind(t) + "  |  Lv1: " + AbilityRules.Effect(t, 1);
@@ -560,23 +567,23 @@ namespace TowerClimb
             float btnY = r.y + 26;
             if (lv >= AbilityRules.MaxLevel)
             {
-                ShadowLabel(new Rect(r.xMax - 350, btnY + 8, 192, 36), "최대 달성", stTag, ColGold);
+                ShadowLabel(new Rect(r.xMax - 350, btnY + 8, 192, 36), Loc.T("최대 달성", "MAX"), stTag, ColGold);
             }
             else
             {
                 int cost = AbilityRules.Cost(lv + 1);
-                if (DrawCostButton(new Rect(r.xMax - 350, btnY, 192, 52), texSigil, "각인석", cost, SaveManager.CanUpgradeAbility(t)))
+                if (DrawCostButton(new Rect(r.xMax - 350, btnY, 192, 52), texSigil, Loc.T("각인석", "Sigil"), cost, SaveManager.CanUpgradeAbility(t)))
                 {
                     if (SaveManager.TryUpgradeAbility(t)) AudioManager.PlayUiUpgrade();
                     notice = "";
                 }
             }
 
-            if (DrawStyledButton(new Rect(r.xMax - 144, btnY, 120, 52), "초기화", stBtnSec, lv > 0))
+            if (DrawStyledButton(new Rect(r.xMax - 144, btnY, 120, 52), Loc.T("초기화", "Reset"), stBtnSec, lv > 0))
             {
                 int refund = SaveManager.ResetAbility(t);
                 if (refund > 0) AudioManager.PlayUiReset();
-                notice = AbilityRules.Name(t) + " 초기화 완료 — 각인석 " + refund + " 환급";
+                notice = AbilityRules.Name(t) + Loc.T(" 초기화 완료 — 각인석 " + refund + " 환급", " reset — refunded " + refund + " Sigils");
             }
         }
 
@@ -594,7 +601,7 @@ namespace TowerClimb
             AudioManager.PlayUiStart();
             GameSession.IsPractice = practice;
             GameSession.PracticeFloor = practiceFloor;
-            SceneManager.LoadScene(floorScene);
+            ScreenFader.LoadScene(floorScene);
         }
     }
 }

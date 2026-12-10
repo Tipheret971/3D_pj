@@ -263,7 +263,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Knight
   kind: 2
-  displayName: "\uC30D\uAC80 \uAE30\uC0AC"
+  displayName: "\uC138\uB1CC\uB41C \uC30D\uAC80 \uAE30\uC0AC"
   baseMaxHp: 800
   baseAttackDamage: 14
   respawnDelay: 0

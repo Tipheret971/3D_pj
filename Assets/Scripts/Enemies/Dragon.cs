@@ -136,7 +136,7 @@ namespace TowerClimb
 
         // 비행 돌진과 화염 비(착지까지) 동안 그로기 게이지가 잠긴다 (04 8.5)
         protected override bool AttackLocksGroggy => Airborne || state == State.DashGo;
-        public override string StatusText => Airborne ? "비행 중" : "";
+        public override string StatusText => Airborne ? Loc.T("비행 중", "Airborne") : "";
 
         protected override void Awake()
         {

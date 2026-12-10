@@ -123,7 +123,7 @@ namespace TowerClimb
         bool BarrierUp => state == State.Barrier;
         protected override bool AttackLocksGroggy => state == State.Barrier || state == State.BarrierWindup;
         public override string StatusText => BarrierUp
-            ? "배리어 " + Mathf.Max(0f, timer).ToString("0.0") + "초 — 일격으로 파괴" + (Phase >= 2 ? " (못 깨면 맵 전체 폭발)" : " (못 깨면 회복)")
+            ? Loc.T("배리어 " + Mathf.Max(0f, timer).ToString("0.0") + "초", "Barrier " + Mathf.Max(0f, timer).ToString("0.0") + "s")
             : "";
 
         protected override void Start()

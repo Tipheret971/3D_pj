@@ -570,7 +570,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Golem
   kind: 2
-  displayName: "\uD751\uB9C8\uBC95 \uACE8\uB818"
+  displayName: "\uCE68\uC2DD\uB41C \uBC14\uC704 \uACE8\uB818"
   baseMaxHp: 1400
   baseAttackDamage: 22
   respawnDelay: 0

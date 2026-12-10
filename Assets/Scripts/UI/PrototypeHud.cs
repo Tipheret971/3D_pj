@@ -49,7 +49,7 @@ namespace TowerClimb
 
         void OnGUI()
         {
-            if (CutscenePlayer.IsPlaying) return;
+            if (CutscenePlayer.IsPlaying || EndingScreen.IsOpen) return;
 
             GUI.depth = 0;
             Matrix4x4 prev = HudSkin.Begin();
@@ -68,20 +68,20 @@ namespace TowerClimb
             DrawHp(vh);
 
             if (health.IsDead)
-                HudSkin.Text(new Rect(0, vh * 0.4f, vw, 70), "쓰러짐 — 부활 중…", 44, TextAnchor.MiddleCenter, HudSkin.Danger, FontStyle.Bold);
+                HudSkin.Text(new Rect(0, vh * 0.4f, vw, 70), Loc.T("쓰러짐 — 부활 중…", "Defeated — Respawning..."), 44, TextAnchor.MiddleCenter, HudSkin.Danger, FontStyle.Bold);
 
             if (!controller.CursorLocked && !controller.InputBlocked && !controller.Paused)
             {
                 HudSkin.Fill(new Rect(0, vh * 0.45f - 10, vw, 70), new Color(0f, 0f, 0f, 0.5f));
-                HudSkin.Text(new Rect(0, vh * 0.45f, vw, 50), "클릭하여 계속", 36, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
+                HudSkin.Text(new Rect(0, vh * 0.45f, vw, 50), Loc.T("클릭하여 계속", "Click to Resume"), 36, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
             }
 
             // 훈련장 조작 안내
             if (isTraining)
             {
                 HudSkin.Box(new Rect(40, 30, 560, 96), HudSkin.PanelStyle);
-                HudSkin.Text(new Rect(64, 42, 520, 34), "WASD 이동 · 마우스 시점 · 좌클릭 공격(3연타)", 16, TextAnchor.MiddleLeft, HudSkin.Muted);
-                HudSkin.Text(new Rect(64, 76, 520, 34), "Space 점프 · Shift 대시 · Esc 커서 해제", 16, TextAnchor.MiddleLeft, HudSkin.Muted);
+                HudSkin.Text(new Rect(64, 42, 520, 34), Loc.T("WASD 이동 · 마우스 시점 · 좌클릭 공격(3연타)", "WASD Move · Mouse Look · LMB Attack (3-Hit)"), 16, TextAnchor.MiddleLeft, HudSkin.Muted);
+                HudSkin.Text(new Rect(64, 76, 520, 34), Loc.T("Space 점프 · Shift 대시 · Esc 커서 해제", "Space Jump · Shift Dash · Esc Release Cursor"), 16, TextAnchor.MiddleLeft, HudSkin.Muted);
             }
 
             GUI.matrix = prev;
@@ -132,7 +132,7 @@ namespace TowerClimb
             Rect bar = new Rect(frame.x + 30, frame.y + 30, 460, 22);
             HudSkin.Bar(bar, lagRatio, new Color(1f, 1f, 1f, 0.55f));
             HudSkin.Bar(bar, ratio, HudSkin.HpRed, false);
-            HudSkin.Text(new Rect(frame.x + 30, frame.y + 4, 120, 24), "체력", 16, TextAnchor.MiddleLeft, HudSkin.Gold, FontStyle.Bold);
+            HudSkin.Text(new Rect(frame.x + 30, frame.y + 4, 120, 24), Loc.T("체력", "HP"), 16, TextAnchor.MiddleLeft, HudSkin.Gold, FontStyle.Bold);
             HudSkin.Text(new Rect(frame.x + 30, frame.y + 2, 460, 26), health.Current + " / " + health.Max, 18, TextAnchor.MiddleRight, HudSkin.Cream);
         }
     }

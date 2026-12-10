@@ -9,8 +9,10 @@ namespace TowerClimb
         public const int MaxLevel = 3;
 
         static readonly string[] names = { "패링", "일격", "폭주", "검기", "시간 감속", "처형", "공격 범위 증가", "이중 도약", "흡혈" };
+        static readonly string[] namesEng = { "Parry", "Heavy Strike", "Frenzy", "Sword Wave", "Time Slow", "Execution", "Attack Range+", "Double Jump", "Lifesteal" };
         // 03 4.1 (P11): 플레이어의 조작이 직접 달라지는 능력은 액티브(패링·일격·이중 도약), 알아서 발동·적용되는 능력은 패시브
         static readonly string[] kinds = { "액티브 · 마우스 오른쪽", "액티브 · Q 누르고 있기", "패시브", "패시브", "패시브", "패시브", "패시브", "액티브 · 공중에서 Space", "패시브" };
+        static readonly string[] kindsEng = { "Active · Right Click", "Active · Hold Q", "Passive", "Passive", "Passive", "Passive", "Passive", "Active · Space in Air", "Passive" };
 
         /// <summary>준비화면에 보여 주는 순서: 액티브 3종 → 패시브 6종. 저장 칸 번호(AbilityType)와는 별개다.</summary>
         public static readonly AbilityType[] DisplayOrder =
@@ -80,8 +82,8 @@ namespace TowerClimb
         /// <summary>지금까지 구현된 능력만 준비화면에 보여 준다. 구현하면 여기에 추가한다.</summary>
         public static bool Implemented(AbilityType t) => true;
 
-        public static string Name(AbilityType t) => names[(int)t];
-        public static string Kind(AbilityType t) => kinds[(int)t];
+        public static string Name(AbilityType t) => Loc.T(names[(int)t], namesEng[(int)t]);
+        public static string Kind(AbilityType t) => Loc.T(kinds[(int)t], kindsEng[(int)t]);
 
         /// <summary>레벨 targetLevel(1~3)로 올릴 때의 각인석 비용</summary>
         public static int Cost(int targetLevel) => costs[targetLevel - 1];
@@ -97,29 +99,31 @@ namespace TowerClimb
 
         public static string Effect(AbilityType t, int level)
         {
-            if (level <= 0) return "잠김";
+            if (level <= 0) return Loc.T("잠김", "Locked");
             int i = level - 1;
             switch (t)
             {
                 case AbilityType.Parry:
-                    return "판정 " + ParryWindow[i] + "초, 경직 " + ParryStagger[i] + "초" + (level >= 3 ? ", 반격 150%" : "");
+                    return Loc.T("판정 ", "Window ") + ParryWindow[i] + Loc.T("초, 경직 ", "s, Stagger ") + ParryStagger[i] + Loc.T("초", "s") + (level >= 3 ? Loc.T(", 반격 150%", ", Counter 150%") : "");
                 case AbilityType.Strike:
-                    return "피해 " + (StrikeMultiplier[i] * 100f) + "%, 쿨 " + StrikeCooldown[i] + "초"
-                           + (level >= StrikeSuperArmorLevel ? ", 모으는 동안 슈퍼아머" : "");
+                    return Loc.T("피해 ", "Dmg ") + (StrikeMultiplier[i] * 100f) + Loc.T("%, 쿨 ", "%, CD ") + StrikeCooldown[i] + Loc.T("초", "s")
+                           + (level >= StrikeSuperArmorLevel ? Loc.T(", 모으는 동안 슈퍼아머", ", Super Armor on Charge") : "");
                 case AbilityType.Frenzy:
-                    return FrenzyDuration[i] + "초, 공격력 +" + Pct(FrenzyAttackBonus[i]) + ", 공속 +" + Pct(FrenzyAttackSpeedBonus[i]);
+                    return FrenzyDuration[i] + Loc.T("초, 공격력 +", "s, ATK +") + Pct(FrenzyAttackBonus[i]) + Loc.T(", 공속 +", ", SPD +") + Pct(FrenzyAttackSpeedBonus[i]);
                 case AbilityType.Shockwave:
-                    return "피해 " + Pct(WaveDamageRatio[i]) + ", 사거리 " + WaveDistance[i] + "m";
+                    return Loc.T("피해 ", "Dmg ") + Pct(WaveDamageRatio[i]) + Loc.T(", 사거리 ", ", Range ") + WaveDistance[i] + "m";
                 case AbilityType.TimeSlow:
-                    return TimeSlowDuration[i] + "초, 대기 " + TimeSlowRearm[i] + "초";
+                    return TimeSlowDuration[i] + Loc.T("초, 대기 ", "s, CD ") + TimeSlowRearm[i] + Loc.T("초", "s");
                 case AbilityType.Execution:
-                    return "HP " + Pct(ExecutionThreshold[i]) + " 이하";
+                    return Loc.T("HP " + Pct(ExecutionThreshold[i]) + " 이하", "Below " + Pct(ExecutionThreshold[i]) + " HP");
                 case AbilityType.Range:
-                    return "사거리·범위 +" + Pct(RangeBonus[i]);
+                    return Loc.T("사거리·범위 +", "Range & Arc +") + Pct(RangeBonus[i]);
                 case AbilityType.DoubleJump:
-                    return level == 1 ? "2단 점프" : level == 2 ? "2단 점프, 낙하 속도 -30%" : "2단 점프, 낙하 -30%, 공중 공격 피해 +30%";
+                    return level == 1 ? Loc.T("2단 점프", "Double Jump")
+                         : level == 2 ? Loc.T("2단 점프, 낙하 속도 -30%", "Double Jump, Fall Speed -30%")
+                                      : Loc.T("2단 점프, 낙하 -30%, 공중 공격 피해 +30%", "Double Jump, Fall -30%, Air Attack +30%");
                 case AbilityType.Lifesteal:
-                    return "피해의 " + Pct(LifestealRatio[i]) + " 회복";
+                    return Loc.T("피해의 " + Pct(LifestealRatio[i]) + " 회복", "Heal " + Pct(LifestealRatio[i]) + " of Damage");
                 default:
                     return "";
             }

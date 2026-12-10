@@ -7,9 +7,11 @@ namespace TowerClimb
     [Serializable]
     public class GameSettingsData
     {
-        public float bgmVolume = 0f;
+        public float bgmVolume = 0.7f;
         public float sfxVolume = 1f;
         public float mouseSensitivity = 1f;
+        public int language = 0; // 0: 한국어, 1: 영어
+        public bool fullscreen = true;
         public string attackBinding = "<Mouse>/leftButton";
         public string jumpBinding = "<Keyboard>/space";
         public string dashBinding = "<Keyboard>/leftShift";
@@ -21,6 +23,7 @@ namespace TowerClimb
             bgmVolume = Mathf.Clamp01(bgmVolume);
             sfxVolume = Mathf.Clamp01(sfxVolume);
             mouseSensitivity = Mathf.Clamp(mouseSensitivity, 0.2f, 3f);
+            language = language == 1 ? 1 : 0;
             if (string.IsNullOrEmpty(attackBinding)) attackBinding = "<Mouse>/leftButton";
             if (string.IsNullOrEmpty(jumpBinding)) jumpBinding = "<Keyboard>/space";
             if (string.IsNullOrEmpty(dashBinding)) dashBinding = "<Keyboard>/leftShift";
@@ -75,9 +78,23 @@ namespace TowerClimb
             AudioManager.SetSfxMasterVolume(d.sfxVolume);
         }
 
+        public static void ApplyDisplay()
+        {
+            if (Data.fullscreen)
+            {
+                Resolution r = Screen.currentResolution;
+                Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
+            }
+            else
+            {
+                Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+            }
+        }
+
         public static void Apply()
         {
             ApplyAudioOnly();
+            ApplyDisplay();
             var inputs = UnityEngine.Object.FindObjectsByType<GameInput>(FindObjectsSortMode.None);
             foreach (var inp in inputs) inp.RefreshBindings();
         }
@@ -94,9 +111,9 @@ namespace TowerClimb
             if (string.IsNullOrEmpty(bindingPath)) return "-";
             switch (bindingPath)
             {
-                case "<Mouse>/leftButton": return "좌클릭";
-                case "<Mouse>/rightButton": return "우클릭";
-                case "<Mouse>/middleButton": return "휠클릭";
+                case "<Mouse>/leftButton": return Loc.T("좌클릭", "LMB");
+                case "<Mouse>/rightButton": return Loc.T("우클릭", "RMB");
+                case "<Mouse>/middleButton": return Loc.T("휠클릭", "MMB");
                 case "<Keyboard>/leftShift":
                 case "<Keyboard>/rightShift": return "Shift";
                 case "<Keyboard>/leftCtrl":

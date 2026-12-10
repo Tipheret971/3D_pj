@@ -85,8 +85,8 @@ namespace TowerClimb
 
         protected override bool AttackLocksGroggy => BarrierUp;
         public override string StatusText => BarrierUp
-            ? $"배리어 {barrierHits}/{barrierMaxHits} — 공격하면 폭발"
-            : groggyCount > 0 ? $"강화 ×{Buff:0.0}" : "";
+            ? Loc.T($"배리어 {barrierHits}/{barrierMaxHits}", $"Barrier {barrierHits}/{barrierMaxHits}")
+            : groggyCount > 0 ? Loc.T($"강화 ×{Buff:0.0}", $"Empowered ×{Buff:0.0}") : "";
 
         protected override void Start()
         {

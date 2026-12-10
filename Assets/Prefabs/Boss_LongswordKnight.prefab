@@ -582,7 +582,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.LongswordKnight
   kind: 2
-  displayName: "\uC7A5\uAC80 \uAE30\uC0AC"
+  displayName: "???"
   baseMaxHp: 2500
   baseAttackDamage: 26
   respawnDelay: 0

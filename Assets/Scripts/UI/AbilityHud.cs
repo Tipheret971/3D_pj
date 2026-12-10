@@ -44,7 +44,7 @@ namespace TowerClimb
 
         void OnGUI()
         {
-            if (CutscenePlayer.IsPlaying) return;
+            if (CutscenePlayer.IsPlaying || EndingScreen.IsOpen) return;
 
             GUI.depth = 0;
             Matrix4x4 prev = HudSkin.Begin();
@@ -106,11 +106,11 @@ namespace TowerClimb
                 float sy = y + (size - small) * 0.5f;
                 if (hasFrenzy)
                 {
-                    DrawSmall(new Rect(x, sy, small, small), HudSkin.Skill("skill_frenzy"), "폭주", sFrenzy, triggers.FrenzyActive, triggers.FrenzyRemaining, triggers.FrenzyRearmRemaining);
+                    DrawSmall(new Rect(x, sy, small, small), HudSkin.Skill("skill_frenzy"), Loc.T("폭주", "Frenzy"), sFrenzy, triggers.FrenzyActive, triggers.FrenzyRemaining, triggers.FrenzyRearmRemaining);
                     x += small + 10f;
                 }
                 if (hasSlow)
-                    DrawSmall(new Rect(x, sy, small, small), HudSkin.Skill("skill_timeslow"), "시간 감속", sSlow, triggers.SlowActive, triggers.SlowRemaining, triggers.SlowRearmRemaining);
+                    DrawSmall(new Rect(x, sy, small, small), HudSkin.Skill("skill_timeslow"), Loc.T("시간 감속", "Time Slow"), sSlow, triggers.SlowActive, triggers.SlowRemaining, triggers.SlowRearmRemaining);
             }
         }
 

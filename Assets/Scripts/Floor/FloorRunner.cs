@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace TowerClimb
 {
@@ -169,7 +168,7 @@ namespace TowerClimb
 
         void Update()
         {
-            if (WaitingCutscene || CutscenePlayer.IsPlaying) return;
+            if (WaitingCutscene || CutscenePlayer.IsPlaying || EndingScreen.IsOpen) return;
 
             Keyboard kb = Keyboard.current;
             if (State != FloorState.Result && kb != null && kb.escapeKey.wasPressedThisFrame)
@@ -206,7 +205,7 @@ namespace TowerClimb
         public void GiveUp()
         {
             SetPaused(false);
-            Finish(false, "포기", countFail: sinceEntry > freeGiveUpTime);
+            Finish(false, Loc.T("포기", "Gave Up"), countFail: sinceEntry > freeGiveUpTime);
         }
 
         void UpdateIntro()
@@ -228,8 +227,8 @@ namespace TowerClimb
             ElapsedTime += dt;
             TimeRemaining = Mathf.Max(0f, TimeLimit - ElapsedTime);
 
-            if (health.IsDead) { Finish(false, "쓰러짐", true); return; }
-            if (TimeRemaining <= 0f) { Finish(false, "시간 초과", true); return; }
+            if (health.IsDead) { Finish(false, Loc.T("쓰러짐", "Defeated"), true); return; }
+            if (TimeRemaining <= 0f) { Finish(false, Loc.T("시간 초과", "Time Up"), true); return; }
 
             // 보스를 처치하면 남은 적(소환된 적)은 모두 사라지고 클리어한다 (04 8.1, B6)
             if (CurrentBoss != null && CurrentBoss.IsDead)
@@ -262,18 +261,20 @@ namespace TowerClimb
 
         public void ReturnToPrepare()
         {
-            if (State != FloorState.Result || StateTime < resultInputDelay) return;
+            if (State != FloorState.Result || StateTime < resultInputDelay || ScreenFader.IsTransitioning) return;
             AudioManager.PlayUiClick();
-            Projectile.DestroyAll();
-            SwordWave.DestroyAll();
-            AoeZone.DestroyAll();
-            Meteor.DestroyAll();
-            ShockRing.DestroyAll();
-            DarkRift.DestroyAll();
-            CrossWave.DestroyAll();
-            DarkOrb.DestroyAll();
-            CombatVfx.DestroyAll();
-            SceneManager.LoadScene(prepareScene);
+            ScreenFader.LoadScene(prepareScene, beforeLoad: () =>
+            {
+                Projectile.DestroyAll();
+                SwordWave.DestroyAll();
+                AoeZone.DestroyAll();
+                Meteor.DestroyAll();
+                ShockRing.DestroyAll();
+                DarkRift.DestroyAll();
+                CrossWave.DestroyAll();
+                DarkOrb.DestroyAll();
+                CombatVfx.DestroyAll();
+            });
         }
 
         /// <summary>층별 보스 (04 3.3). 아직 만들지 않은 층은 null.</summary>
@@ -594,6 +595,28 @@ namespace TowerClimb
                 {
                     WaitingCutscene = true;
                     CutscenePlayer.PlayIfUnseen(clearCutscene, () =>
+                    {
+                        if (ProgressionRules.IsRooftop(Floor))
+                        {
+                            EndingScreen.Show(() =>
+                            {
+                                WaitingCutscene = false;
+                                StateTime = 0f;
+                                controller.ReleaseCursor();
+                            });
+                        }
+                        else
+                        {
+                            WaitingCutscene = false;
+                            StateTime = 0f;
+                            controller.ReleaseCursor();
+                        }
+                    });
+                }
+                else if (ProgressionRules.IsRooftop(Floor))
+                {
+                    WaitingCutscene = true;
+                    EndingScreen.Show(() =>
                     {
                         WaitingCutscene = false;
                         StateTime = 0f;

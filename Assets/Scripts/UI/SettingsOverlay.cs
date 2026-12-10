@@ -40,12 +40,12 @@ namespace TowerClimb
 
             HudSkin.Fill(new Rect(0, 0, vw, vh), new Color(0f, 0f, 0f, 0.72f));
 
-            Rect p = new Rect(vw * 0.5f - 360f, vh * 0.5f - 330f, 720f, 660f);
+            Rect p = new Rect(vw * 0.5f - 360f, vh * 0.5f - 360f, 720f, 720f);
             HudSkin.Box(p, HudSkin.PanelStyle);
 
             float x = p.x + 44f;
             float w = p.width - 88f;
-            HudSkin.Text(new Rect(x, p.y + 26f, w, 46f), "설정", 34, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
+            HudSkin.Text(new Rect(x, p.y + 26f, w, 46f), Loc.T("설정", "Settings"), 34, TextAnchor.MiddleCenter, HudSkin.Gold, FontStyle.Bold);
 
             Texture2D div = HudSkin.Tex("UI/divider_ornament");
             if (div != null) GUI.DrawTexture(new Rect(x + 60f, p.y + 78f, w - 120f, 12f), div, ScaleMode.StretchToFill);
@@ -55,35 +55,53 @@ namespace TowerClimb
 
             // 1. 사운드 & 감도 슬라이더
             bool changed = false;
-            changed |= DrawSliderRow(x, y, w, "배경음 (BGM)", ref d.bgmVolume, 0f, 1f, v => Mathf.RoundToInt(v * 100f) + "%");
+            changed |= DrawSliderRow(x, y, w, Loc.T("배경음 (BGM)", "BGM Volume"), ref d.bgmVolume, 0f, 1f, v => Mathf.RoundToInt(v * 100f) + "%");
             y += 56f;
-            changed |= DrawSliderRow(x, y, w, "효과음 (SFX)", ref d.sfxVolume, 0f, 1f, v => Mathf.RoundToInt(v * 100f) + "%");
+            changed |= DrawSliderRow(x, y, w, Loc.T("효과음 (SFX)", "SFX Volume"), ref d.sfxVolume, 0f, 1f, v => Mathf.RoundToInt(v * 100f) + "%");
             y += 56f;
-            changed |= DrawSliderRow(x, y, w, "마우스 감도", ref d.mouseSensitivity, 0.2f, 3.0f, v => v.ToString("0.00") + "x");
+            changed |= DrawSliderRow(x, y, w, Loc.T("마우스 감도", "Mouse Sensitivity"), ref d.mouseSensitivity, 0.2f, 3.0f, v => v.ToString("0.00") + "x");
             if (changed) GameSettings.ApplyAudioOnly();
+
+            y += 56f;
+            HudSkin.Text(new Rect(x, y, 200f, 36f), Loc.T("화면 모드", "Display Mode"), 20, TextAnchor.MiddleLeft, HudSkin.Cream);
+            float btnW = (w - 220f) * 0.5f;
+            if (GUI.Button(new Rect(x + 210f, y, btnW, 38f), Loc.T("전체화면", "Fullscreen"), d.fullscreen ? HudSkin.ButtonPrimary : HudSkin.ButtonSecondary))
+            {
+                d.fullscreen = true;
+                GameSettings.ApplyDisplay();
+                GameSettings.Save();
+                AudioManager.PlayUiClick();
+            }
+            if (GUI.Button(new Rect(x + 220f + btnW, y, btnW, 38f), Loc.T("창모드", "Windowed"), !d.fullscreen ? HudSkin.ButtonPrimary : HudSkin.ButtonSecondary))
+            {
+                d.fullscreen = false;
+                GameSettings.ApplyDisplay();
+                GameSettings.Save();
+                AudioManager.PlayUiClick();
+            }
 
             y += 64f;
             if (div != null) GUI.DrawTexture(new Rect(x + 60f, y - 10f, w - 120f, 10f), div, ScaleMode.StretchToFill);
 
             // 2. 조작 키 설정
-            HudSkin.Text(new Rect(x, y + 6f, w, 28f), "조작 키 설정  (클릭 후 새 키 또는 마우스 버튼 입력, ESC 취소)", 16, TextAnchor.MiddleLeft, HudSkin.Gold, FontStyle.Bold);
+            HudSkin.Text(new Rect(x, y + 6f, w, 28f), Loc.T("조작 키 설정  (클릭 후 새 키 또는 마우스 버튼 입력, ESC 취소)", "Key Bindings  (Click and press a key or mouse button, ESC to cancel)"), 16, TextAnchor.MiddleLeft, HudSkin.Gold, FontStyle.Bold);
             y += 42f;
 
-            y = DrawBindRow(x, y, w, 0, "기본 공격", d.attackBinding);
-            y = DrawBindRow(x, y, w, 1, "점프 / 2단 점프", d.jumpBinding);
-            y = DrawBindRow(x, y, w, 2, "대시", d.dashBinding);
-            y = DrawBindRow(x, y, w, 3, "패링", d.parryBinding);
-            y = DrawBindRow(x, y, w, 4, "일격", d.strikeBinding);
+            y = DrawBindRow(x, y, w, 0, Loc.T("기본 공격", "Basic Attack"), d.attackBinding);
+            y = DrawBindRow(x, y, w, 1, Loc.T("점프 / 2단 점프", "Jump / Double Jump"), d.jumpBinding);
+            y = DrawBindRow(x, y, w, 2, Loc.T("대시", "Dash"), d.dashBinding);
+            y = DrawBindRow(x, y, w, 3, Loc.T("패링", "Parry"), d.parryBinding);
+            y = DrawBindRow(x, y, w, 4, Loc.T("일격", "Heavy Strike"), d.strikeBinding);
 
             // 3. 하단 버튼
             float by = p.yMax - 82f;
-            if (GUI.Button(new Rect(x, by, 210f, 52f), "기본값 복원", HudSkin.ButtonSecondary))
+            if (GUI.Button(new Rect(x, by, 210f, 52f), Loc.T("기본값 복원", "Reset Defaults"), HudSkin.ButtonSecondary))
             {
                 rebindIndex = -1;
                 GameSettings.ResetDefaults();
                 AudioManager.PlayUiReset();
             }
-            if (GUI.Button(new Rect(p.xMax - 44f - 220f, by, 220f, 52f), "저장 및 닫기", HudSkin.ButtonPrimary))
+            if (GUI.Button(new Rect(p.xMax - 44f - 220f, by, 220f, 52f), Loc.T("저장 및 닫기", "Save & Close"), HudSkin.ButtonPrimary))
             {
                 Close();
             }
@@ -124,7 +142,7 @@ namespace TowerClimb
         {
             HudSkin.Text(new Rect(x + 8f, y, 260f, 40f), label, 19, TextAnchor.MiddleLeft, HudSkin.Cream);
             bool waiting = rebindIndex == idx;
-            string btnText = waiting ? "입력 대기 중..." : GameSettings.DisplayName(currentBinding);
+            string btnText = waiting ? Loc.T("입력 대기 중...", "Press any key...") : GameSettings.DisplayName(currentBinding);
             GUIStyle st = waiting ? HudSkin.ButtonPrimary : HudSkin.ButtonSecondary;
             if (GUI.Button(new Rect(x + w - 210f, y + 2f, 210f, 38f), btnText, st))
             {

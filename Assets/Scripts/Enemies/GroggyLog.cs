@@ -37,10 +37,12 @@ namespace TowerClimb
         /// <summary>층 전투가 시작될 때 부른다.</summary>
         public static void Begin()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             entries.Clear();
             byBoss.Clear();
             LastSummary = "";
             startTime = Time.time;
+#endif
         }
 
         static Entry Get(Boss b)
@@ -56,6 +58,7 @@ namespace TowerClimb
 
         public static void Gauge(Boss b, HitKind kind, bool applied)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Entry e = Get(b);
             if (!applied) { e.blocked++; return; }
             switch (kind)
@@ -64,27 +67,38 @@ namespace TowerClimb
                 case HitKind.Strike: e.strike++; break;
                 case HitKind.Parry: e.parry++; break;
             }
+#endif
         }
 
-        public static void GaugeOther(Boss b) => Get(b).other++;
+        public static void GaugeOther(Boss b)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Get(b).other++;
+#endif
+        }
 
         public static void Groggy(Boss b, bool fromGauge)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Entry e = Get(b);
             if (fromGauge) e.gaugeGroggies++; else e.patternGroggies++;
             e.groggyTimes.Add(Time.time - startTime);
+#endif
         }
 
         public static void Damage(Boss b, int amount, bool groggy)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Entry e = Get(b);
             e.damage += amount;
             if (groggy) e.groggyDamage += amount;
+#endif
         }
 
         /// <summary>층이 끝날 때 부른다. 기록이 없으면(보스 층이 아니면) 아무것도 하지 않는다.</summary>
         public static void Write(int floor, string result, float elapsed, int failCount)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (entries.Count == 0) return;
             foreach (var kv in byBoss)
                 if (kv.Key != null) kv.Value.gaugeAtEnd = kv.Key.Groggy;
@@ -122,6 +136,7 @@ namespace TowerClimb
             try { File.AppendAllText(FilePath, sb.ToString(), new UTF8Encoding(newFile)); }
             catch (IOException ex) { Debug.LogWarning("[GroggyLog] 기록 실패: " + ex.Message); }
             Debug.Log("[GroggyLog] " + floor + "층 " + result + " " + elapsed.ToString("0") + "초\n" + LastSummary + "\n→ " + FilePath);
+#endif
         }
     }
 }

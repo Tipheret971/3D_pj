@@ -15,8 +15,12 @@ namespace TowerClimb
                 if (!tried)
                 {
                     tried = true;
-                    try { font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 20); }
-                    catch { font = null; }
+                    font = Resources.Load<Font>("Fonts/GameFont");
+                    if (font == null)
+                    {
+                        try { font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 20); }
+                        catch { font = null; }
+                    }
                 }
                 return font;
             }

@@ -14,16 +14,17 @@ namespace TowerClimb
         public const int RooftopFloor = 51;
 
         public static bool IsRooftop(int floor) => floor == RooftopFloor;
-        /// <summary>화면에 보일 층 이름: 51층은 "옥상"</summary>
-        public static string FloorName(int floor) => IsRooftop(floor) ? "옥상" : floor + "층";
+        /// <summary>화면에 보일 층 이름: 51층은 "옥상"/"Rooftop"</summary>
+        public static string FloorName(int floor) => IsRooftop(floor) ? Loc.T("옥상", "Rooftop") : Loc.T(floor + "층", "Floor " + floor);
 
         static readonly int[] maxLevels = { 30, 30, 20, 15, 20 };
         static readonly int[] baseCosts = { 15, 15, 20, 20, 20 };
         static readonly int[] costSteps = { 5, 5, 7, 10, 7 };
         static readonly string[] names = { "최대 체력", "공격력", "공격 속도", "이동 속도", "방어력" };
+        static readonly string[] namesEng = { "Max HP", "Attack Power", "Attack Speed", "Move Speed", "Defense" };
 
         public static int MaxLevel(StatType s) => maxLevels[(int)s];
-        public static string Name(StatType s) => names[(int)s];
+        public static string Name(StatType s) => Loc.T(names[(int)s], namesEng[(int)s]);
 
         /// <summary>레벨 L로 올릴 때의 정수 비용 = 기본비용 + 증가량 × (L - 1)</summary>
         public static int Cost(StatType s, int targetLevel) => baseCosts[(int)s] + costSteps[(int)s] * (targetLevel - 1);
@@ -42,10 +43,10 @@ namespace TowerClimb
             switch (s)
             {
                 case StatType.MaxHp: return (c.maxHp + c.maxHpBonusPerLevel * level) + " HP";
-                case StatType.Attack: return "피해 +" + Mathf.RoundToInt(c.attackBonusPerLevel * level * 100f) + "%";
+                case StatType.Attack: return Loc.T("피해 +", "Damage +") + Mathf.RoundToInt(c.attackBonusPerLevel * level * 100f) + "%";
                 case StatType.AttackSpeed: return "+" + Mathf.RoundToInt(c.attackSpeedBonusPerLevel * level * 100f) + "%";
                 case StatType.MoveSpeed: return "+" + Mathf.RoundToInt(c.moveSpeedBonusPerLevel * level * 100f) + "%";
-                default: return "받는 피해 -" + Mathf.RoundToInt(c.defenseReductionPerLevel * level * 100f) + "%";
+                default: return Loc.T("받는 피해 -", "Damage Taken -") + Mathf.RoundToInt(c.defenseReductionPerLevel * level * 100f) + "%";
             }
         }
 
@@ -58,7 +59,7 @@ namespace TowerClimb
             return FloorType.Normal;
         }
 
-        public static string TypeName(FloorType t) => t == FloorType.Boss ? "보스" : t == FloorType.Elite ? "엘리트" : "일반";
+        public static string TypeName(FloorType t) => t == FloorType.Boss ? Loc.T("보스", "Boss") : t == FloorType.Elite ? Loc.T("엘리트", "Elite") : Loc.T("일반", "Normal");
 
         /// <summary>03 1장 층별 지급량 (첫 클리어)</summary>
         public static void Reward(int floor, out int essence, out int sigil)

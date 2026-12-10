@@ -676,7 +676,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerClimb.Dragon
   kind: 2
-  displayName: "\uB4DC\uB798\uACE4"
+  displayName: "\uBCF8 \uB4DC\uB798\uACE4"
   baseMaxHp: 1440
   baseAttackDamage: 31
   respawnDelay: 0
