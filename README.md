@@ -16,6 +16,19 @@
 
 ---
 
+## 스크린샷
+
+<div align="center">
+  <img src="Docs/Media/gameplay_preview.png" alt="Gameplay Preview" width="760" />
+  <p><em>5층 보스전 진입</em></p>
+</div>
+
+| 준비화면 (ENG) | 1층 전투 | 5층 보스: 바위 골렘 |
+|---|---|---|
+| ![Preparation Screen](Docs/Media/prepare_screen.jpg) | ![Floor 1 Combat](Docs/Media/combat_floor1.jpg) | ![Boss Stone Golem](Docs/Media/boss_stone_golem.jpg) |
+
+---
+
 ## 주요 특징
 
 - **1인칭 검술 & 특수 능력 9종**
