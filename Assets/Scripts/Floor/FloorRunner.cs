@@ -56,6 +56,7 @@ namespace TowerClimb
         public bool Cleared { get; private set; }
         public string FailReason { get; private set; } = "";
         public float StateTime { get; private set; }
+        public bool WaitingCutscene { get; private set; }
         /// <summary>보스 층의 보스 (HUD가 이름·체력·그로기 게이지를 그린다). 없으면 null.</summary>
         public Boss CurrentBoss { get; private set; }
         /// <summary>이번 층의 보스 프리팹 (시작 연출에 이름 표시)</summary>
@@ -149,12 +150,27 @@ namespace TowerClimb
             GroggyLog.Begin();
             State = FloorState.Intro;
             Time.timeScale = 1f;
+
+            string introCutscene = !IsPractice ? IntroCutsceneFor(Floor) : null;
+            if (!string.IsNullOrEmpty(introCutscene) && !SaveManager.HasSeenCutscene(introCutscene))
+            {
+                WaitingCutscene = true;
+                controller.ReleaseCursor();
+                CutscenePlayer.PlayIfUnseen(introCutscene, () =>
+                {
+                    WaitingCutscene = false;
+                    StateTime = 0f;
+                    controller.RelockCursor();
+                });
+            }
         }
 
         void OnDestroy() => Time.timeScale = 1f;
 
         void Update()
         {
+            if (WaitingCutscene || CutscenePlayer.IsPlaying) return;
+
             Keyboard kb = Keyboard.current;
             if (State != FloorState.Result && kb != null && kb.escapeKey.wasPressedThisFrame)
                 SetPaused(!Paused);
@@ -570,6 +586,32 @@ namespace TowerClimb
             NextFloor = d.currentFloor;
             FailCountAfter = d.currentFloorFailCount;
             SaveManager.Save();
+
+            if (cleared)
+            {
+                string clearCutscene = ClearCutsceneFor(Floor);
+                if (!string.IsNullOrEmpty(clearCutscene) && !SaveManager.HasSeenCutscene(clearCutscene))
+                {
+                    WaitingCutscene = true;
+                    CutscenePlayer.PlayIfUnseen(clearCutscene, () =>
+                    {
+                        WaitingCutscene = false;
+                        StateTime = 0f;
+                        controller.ReleaseCursor();
+                    });
+                }
+            }
         }
+
+        static string IntroCutsceneFor(int floor) =>
+            floor == 50 ? "floor50_intro" :
+            floor == ProgressionRules.RooftopFloor ? "floor51_intro" : null;
+
+        static string ClearCutsceneFor(int floor) =>
+            floor == 10 ? "floor10_clear" :
+            floor == 25 ? "floor25_clear" :
+            floor == 40 ? "floor40_clear" :
+            floor == 50 ? "floor50_clear" :
+            floor == ProgressionRules.RooftopFloor ? "floor51_clear" : null;
     }
 }

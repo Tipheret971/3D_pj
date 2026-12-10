@@ -44,6 +44,8 @@ namespace TowerClimb
 
         void OnGUI()
         {
+            if (CutscenePlayer.IsPlaying) return;
+
             GUI.depth = 0;
             Matrix4x4 prev = HudSkin.Begin();
             float vw = HudSkin.VW, vh = HudSkin.VH;
@@ -71,29 +73,30 @@ namespace TowerClimb
             float x = vw * 0.5f - total * 0.5f;
             float y = vh - 150f;
 
+            var gs = GameSettings.Data;
             if (hasJump)
             {
-                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_double_jump"), "Space", 0f, 0f, false, !controller.DoubleJumpReady);
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_double_jump"), GameSettings.DisplayName(gs.jumpBinding), 0f, 0f, false, !controller.DoubleJumpReady);
                 x += size + gap;
             }
             if (controller != null)
             {
                 float cdMax = stats != null && stats.config != null ? stats.config.dashCooldown : 1f;
-                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_dash"), "Shift", controller.DashCooldownRemaining, cdMax, false, false);
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_dash"), GameSettings.DisplayName(gs.dashBinding), controller.DashCooldownRemaining, cdMax, false, false);
             }
             x += size + gap;
             if (hasParry)
             {
                 float cd = parry.CooldownRemaining;
                 float ratio = Ratio(sParry, cd);
-                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_parry"), "우클릭", cd, ratio > 0f ? cd / ratio : 0f, parry.IsActive, parry.IsLocked);
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_parry"), GameSettings.DisplayName(gs.parryBinding), cd, ratio > 0f ? cd / ratio : 0f, parry.IsActive, parry.IsLocked);
                 x += size + gap;
             }
             if (hasStrike)
             {
                 float cd = strike.CooldownRemaining;
                 float ratio = Ratio(sStrike, cd);
-                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_strike"), "Q", cd, ratio > 0f ? cd / ratio : 0f, strike.IsCharging, false);
+                DrawSlot(new Rect(x, y, size, size), HudSkin.Skill("skill_strike"), GameSettings.DisplayName(gs.strikeBinding), cd, ratio > 0f ? cd / ratio : 0f, strike.IsCharging, false);
                 x += size + gap;
             }
 

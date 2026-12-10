@@ -21,6 +21,8 @@ namespace TowerClimb
 
         void OnGUI()
         {
+            if (CutscenePlayer.IsPlaying) return;
+
             GUI.depth = -10;
             Matrix4x4 prev = HudSkin.Begin();
             float vw = HudSkin.VW, vh = HudSkin.VH;
@@ -40,10 +42,12 @@ namespace TowerClimb
             }
 
             if (runner.State == FloorState.Intro) DrawIntro(vw, vh, floorLabel);
-            if (runner.State == FloorState.Result) DrawResult(vw, vh, floorLabel);
+            if (runner.State == FloorState.Result && !runner.WaitingCutscene) DrawResult(vw, vh, floorLabel);
             if (runner.Paused) DrawPause(vw, vh);
 
             GUI.matrix = prev;
+
+            SettingsOverlay.Draw();
         }
 
         void DrawTimer(float vw, string floorLabel)
@@ -221,22 +225,29 @@ namespace TowerClimb
         void DrawPause(float vw, float vh)
         {
             HudSkin.Fill(new Rect(0, 0, vw, vh), new Color(0f, 0f, 0f, 0.65f));
-            Rect p = new Rect(vw * 0.5f - 260f, vh * 0.26f, 520f, 380f);
+            Rect p = new Rect(vw * 0.5f - 260f, vh * 0.24f, 520f, 444f);
             HudSkin.Box(p, HudSkin.PanelStyle);
-            HudSkin.Text(new Rect(p.x, p.y + 34, p.width, 70), "일시정지", 48, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
-            DrawDivider(p, p.y + 108f);
+            HudSkin.Text(new Rect(p.x, p.y + 30, p.width, 66), "일시정지", 48, TextAnchor.MiddleCenter, HudSkin.Cream, FontStyle.Bold);
+            DrawDivider(p, p.y + 102f);
 
-            if (GUI.Button(new Rect(p.x + 80, p.y + 140, p.width - 160, 72), "계속", HudSkin.ButtonPrimary))
+            bool prevEnabled = GUI.enabled;
+            if (SettingsOverlay.IsOpen) GUI.enabled = false;
+
+            if (GUI.Button(new Rect(p.x + 80, p.y + 132, p.width - 160, 68), "계속", HudSkin.ButtonPrimary))
             {
                 AudioManager.PlayUiClick();
                 runner.SetPaused(false);
             }
-            if (GUI.Button(new Rect(p.x + 80, p.y + 226, p.width - 160, 60), "포기", HudSkin.ButtonSecondary))
+            if (GUI.Button(new Rect(p.x + 80, p.y + 214, p.width - 160, 58), "설정", HudSkin.ButtonSecondary))
+                SettingsOverlay.Open();
+            if (GUI.Button(new Rect(p.x + 80, p.y + 286, p.width - 160, 58), "포기", HudSkin.ButtonSecondary))
             {
                 AudioManager.PlayUiClick();
                 runner.GiveUp();
             }
-            HudSkin.Text(new Rect(p.x + 20, p.y + 304, p.width - 40, 40), "포기는 실패로 처리됩니다 (진입 10초 이내는 실패 횟수 제외)", 15, TextAnchor.MiddleCenter, HudSkin.Muted);
+
+            GUI.enabled = prevEnabled;
+            HudSkin.Text(new Rect(p.x + 20, p.y + 364, p.width - 40, 40), "포기는 실패로 처리됩니다 (진입 10초 이내는 실패 횟수 제외)", 15, TextAnchor.MiddleCenter, HudSkin.Muted);
         }
     }
 }

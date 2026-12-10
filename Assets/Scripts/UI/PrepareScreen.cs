@@ -14,6 +14,7 @@ namespace TowerClimb
         const float RefH = 1080f;
 
         public PlayerConfig config;
+        public string titleScene = "Title";
         public string floorScene = "Floor_Tower";
         public string arenaScene = "Proto_Arena";
 
@@ -239,18 +240,32 @@ namespace TowerClimb
             GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0f), Quaternion.identity, new Vector3(scale, scale, 1f));
 
             SaveData d = SaveManager.Data;
+            bool prevEnabled = GUI.enabled;
+            if (SettingsOverlay.IsOpen || CutscenePlayer.IsPlaying) GUI.enabled = false;
             DrawHeader(d);
             DrawLeftColumn(d);
             DrawRightColumn(d);
             DrawFooter();
+            GUI.enabled = prevEnabled;
 
             GUI.matrix = prevMat;
+
+            SettingsOverlay.Draw();
         }
 
         void DrawHeader(SaveData d)
         {
             ShadowLabel(new Rect(80, 26, 420, 22), "TOWER OF BLACK MAGIC", stSubTitle);
             ShadowLabel(new Rect(78, 48, 480, 48), "전투 준비", stTitle);
+
+            if (DrawStyledButton(new Rect(1042, 38, 148, 48), "타이틀로", stBtnSec))
+            {
+                AudioManager.PlayUiClick();
+                SceneManager.LoadScene(titleScene);
+            }
+
+            if (DrawStyledButton(new Rect(1204, 38, 144, 48), "설정", stBtnSec))
+                SettingsOverlay.Open();
 
             // 정수 배지
             Rect essenceBadge = new Rect(1370, 34, 226, 56);

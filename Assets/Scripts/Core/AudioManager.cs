@@ -36,8 +36,11 @@ namespace TowerClimb
         float bgmFadeSpeed = 1f;
         float bgmFadeT = 1f;
 
-        // 임시 음소거(사용자 요청) — BGM 재청취 시 1f로 복구
+        // 임시 음소거(사용자 요청) — BGM 재청취 시 설정/1f로 복구
         public static float BgmMasterVolume = 0f;
+        public static float SfxMasterVolume = 1f;
+        public static float AmbienceMasterVolume = 1f;
+        float ambBaseVol = 0.36f;
 
         public static void SetBgmMasterVolume(float volume)
         {
@@ -46,6 +49,15 @@ namespace TowerClimb
             AudioSource active = instance.bgmAIsActive ? instance.bgmA : instance.bgmB;
             if (active != null && instance.bgmFadeT >= 1f)
                 active.volume = instance.bgmTargetVol * BgmMasterVolume;
+        }
+
+        public static void SetSfxMasterVolume(float volume)
+        {
+            volume = Mathf.Clamp01(volume);
+            SfxMasterVolume = volume;
+            AmbienceMasterVolume = volume;
+            if (instance != null && instance.ambSource != null && instance.ambSource.isPlaying)
+                instance.ambSource.volume = instance.ambBaseVol * AmbienceMasterVolume;
         }
 
         static AudioManager Ensure()
@@ -64,6 +76,7 @@ namespace TowerClimb
             instance.bgmA = MakeLoopSource(go);
             instance.bgmB = MakeLoopSource(go);
             instance.ambSource = MakeLoopSource(go);
+            GameSettings.ApplyAudioOnly();
             return instance;
         }
 
@@ -110,7 +123,7 @@ namespace TowerClimb
             AudioSource src = m.pool[m.nextSource];
             m.nextSource = (m.nextSource + 1) % PoolSize;
             src.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
-            src.PlayOneShot(clip, Mathf.Clamp01(volume));
+            src.PlayOneShot(clip, Mathf.Clamp01(volume) * SfxMasterVolume);
         }
 
         static string Suffix(HitMaterial mat)
@@ -197,14 +210,15 @@ namespace TowerClimb
             if (string.IsNullOrEmpty(key)) return;
             AudioManager m = Ensure();
             volume = Mathf.Clamp01(volume);
-            if (m.currentAmbKey == key && m.ambSource.isPlaying) { m.ambSource.volume = volume; return; }
+            m.ambBaseVol = volume;
+            if (m.currentAmbKey == key && m.ambSource.isPlaying) { m.ambSource.volume = volume * AmbienceMasterVolume; return; }
 
             AudioClip clip = m.LoadPath("Audio/Ambience/" + key);
             if (clip == null) return;
 
             m.currentAmbKey = key;
             m.ambSource.clip = clip;
-            m.ambSource.volume = volume;
+            m.ambSource.volume = volume * AmbienceMasterVolume;
             m.ambSource.Play();
         }
 

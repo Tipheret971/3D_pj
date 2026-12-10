@@ -50,7 +50,9 @@
 | M8-3 | 사운드 3차 — 다크판타지 UI 효과음 6종(`sfx_ui_click`·`upgrade`·`reset`·`start`·`result_clear`·`result_fail`) 제작 및 `PrepareScreen`·`FloorHud`·`FloorRunner` 연동 | (현재 작업) |
 | M9-1 | UI 1차 — 다크판타지 성소 테마 준비화면 실 UI(`PrepareScreen`), 직접 제작한 UI 아트워크·9-slice 프레임·아이콘 20종(`Assets/Resources/UI/`), 임포트 자동화(`UiAssetPostprocessor`) | (현재 작업) |
 | M9-2 | UI 2차 — 전투 HUD 실 UI(`HudSkin`, `Assets/Resources/UI/Hud/` 능력 아이콘 6종·HUD 프레임), 층 진행·결과·일시정지·보스 바·적 머리 위 바 교체 | (현재 작업) |
-| M9-3 | UI 3차 — 피격 방향 표시(`hud_hit_arc`, `PlayerHealth.Damaged`, `PrototypeHud`) 구현, 화면 밖 공격 예고·투사체 방향 표시는 미적용(사용자 결정) | (현재 작업) |
+| M9-3 | UI 3차 — 피격 방향 표시(`hud_hit_arc`, `PlayerHealth.Damaged`, `PrototypeHud`) 구현, 화면 밖 공격 예고·투사체 방향 표시는 미적용(사용자 결정) | 412e0a2 |
+| M9-4 | UI 4차 — 타이틀 화면(`Title.unity`, `TitleScreen`), 설정 UI(`SettingsOverlay`, `GameSettings` BGM·SFX·마우스 감도·키 바인딩), 준비·일시정지 설정 연동 | (현재 작업) |
+| M10-1 | 스토리 컷신 — `CutscenePlayer`(`VideoPlayer` mp4 재생 + 자막 스토리 카드 폴백), `CutsceneCatalog`(8종), `SaveData.seenCutscenes`, `FloorRunner`·`TitleScreen` 8개 시점 연동, [07_StoryCutscenes.md](07_StoryCutscenes.md) | (현재 작업) |
 
 ## 3. 남은 작업
 
@@ -192,7 +194,7 @@
 | F5 | 11층 이후 추가 적 종류(방패병·지휘관 외). 보스 기획은 모두 04 8장에 정했다. 적은 만들 때마다 사용자가 패턴을 정한다 |
 | C5 | 전투 수치 확정. 레벨 디자인을 마친 뒤 밸런싱한다(사용자 결정 2026-12-05) |
 | 그로기 밸런싱 | 1차 반영(2026-12-09, 위 "다음 할 일" 1). 고친 값(골렘 300·소환사 80·대마법사 200)으로 다시 기록해 확인한다 |
-| 키 설정 | 03 4.1.1 "키를 바꿀 수 있게 한다". `GameInput`을 `InputActionAsset`으로 옮길 때 구현 |
+| 키 설정 | 03 4.1.1 구현 완료(`GameSettings`, `GameInput.RefreshBindings`, `SettingsOverlay`, M9-4) |
 | 미구현 UI | 피격 방향 표시 완료(`M9-3`). 화면 밖 공격 예고·투사체 방향 표시는 미적용(사용자 결정 2026-12-10) |
 
 ## 4. 구현된 코드 위치 (요약)

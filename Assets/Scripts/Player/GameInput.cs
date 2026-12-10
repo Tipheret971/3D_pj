@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace TowerClimb
 {
-    /// <summary>키보드·마우스 입력. 키 변경 기능(03 4.1.1)을 넣을 때 InputActionAsset으로 옮긴다.</summary>
+    /// <summary>키보드·마우스 입력. GameSettings의 키 바인딩을 읽어 런타임에 반영한다(03 4.1.1).</summary>
     public class GameInput : MonoBehaviour
     {
         InputAction move, look, attack, jump, dash, pause, parry, strike;
@@ -17,13 +17,24 @@ namespace TowerClimb
                 .With("Left", "<Keyboard>/a")
                 .With("Right", "<Keyboard>/d");
 
+            var s = GameSettings.Data;
             look = new InputAction("Look", InputActionType.Value, "<Mouse>/delta", expectedControlType: "Vector2");
-            attack = new InputAction("Attack", InputActionType.Button, "<Mouse>/leftButton");
-            jump = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
-            dash = new InputAction("Dash", InputActionType.Button, "<Keyboard>/leftShift");
+            attack = new InputAction("Attack", InputActionType.Button, s.attackBinding);
+            jump = new InputAction("Jump", InputActionType.Button, s.jumpBinding);
+            dash = new InputAction("Dash", InputActionType.Button, s.dashBinding);
             pause = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
-            parry = new InputAction("Parry", InputActionType.Button, "<Mouse>/rightButton");
-            strike = new InputAction("Strike", InputActionType.Button, "<Keyboard>/q");
+            parry = new InputAction("Parry", InputActionType.Button, s.parryBinding);
+            strike = new InputAction("Strike", InputActionType.Button, s.strikeBinding);
+        }
+
+        public void RefreshBindings()
+        {
+            var s = GameSettings.Data;
+            if (attack != null) attack.ApplyBindingOverride(0, s.attackBinding);
+            if (jump != null) jump.ApplyBindingOverride(0, s.jumpBinding);
+            if (dash != null) dash.ApplyBindingOverride(0, s.dashBinding);
+            if (parry != null) parry.ApplyBindingOverride(0, s.parryBinding);
+            if (strike != null) strike.ApplyBindingOverride(0, s.strikeBinding);
         }
 
         void OnEnable()

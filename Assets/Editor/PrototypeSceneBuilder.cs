@@ -15,6 +15,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class PrototypeSceneBuilder
 {
+    const string TitleScenePath = "Assets/Scenes/Title.unity";
     const string PrepareScenePath = "Assets/Scenes/Prepare.unity";
     const string ArenaScenePath = "Assets/Scenes/Proto_Arena.unity";
     const string FloorScenePath = "Assets/Scenes/Floor_Tower.unity";
@@ -23,12 +24,14 @@ public static class PrototypeSceneBuilder
     [MenuItem("Tools/TowerClimb/Build All Scenes")]
     public static void BuildAll()
     {
+        BuildTitleScene();
         BuildPrepareScene();
         BuildArenaProps();
         BuildArenaScene();
         BuildFloorScene();
         EditorBuildSettings.scenes = new[]
         {
+            new EditorBuildSettingsScene(TitleScenePath, true),
             new EditorBuildSettingsScene(PrepareScenePath, true),
             new EditorBuildSettingsScene(FloorScenePath, true),
             new EditorBuildSettingsScene(ArenaScenePath, true),
@@ -60,6 +63,24 @@ public static class PrototypeSceneBuilder
         light.shadows = LightShadows.Soft;
         light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
         RenderSettings.sun = light;
+    }
+
+    static void BuildTitleScene()
+    {
+        Prepare(out _);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        var camGo = new GameObject("Main Camera");
+        camGo.tag = "MainCamera";
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.05f, 0.05f, 0.08f);
+        camGo.AddComponent<AudioListener>();
+
+        new GameObject("TitleScreen").AddComponent<TitleScreen>();
+
+        EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), TitleScenePath);
+        Debug.Log("[PrototypeSceneBuilder] 씬 생성 완료: " + TitleScenePath);
     }
 
     static void BuildPrepareScene()

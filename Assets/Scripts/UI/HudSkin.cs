@@ -140,12 +140,26 @@ namespace TowerClimb
         public static void Text(Rect r, string text, int size, TextAnchor anchor, Color c, FontStyle style = FontStyle.Normal)
         {
             GUIStyle s = TextStyle(size, anchor, style);
+            s.wordWrap = false;
             Color prev = s.normal.textColor;
             s.normal.textColor = new Color(0f, 0f, 0f, 0.85f * c.a);
             GUI.Label(new Rect(r.x + 1.5f, r.y + 1.8f, r.width, r.height), text, s);
             s.normal.textColor = c;
             GUI.Label(r, text, s);
             s.normal.textColor = prev;
+        }
+
+        public static void TextWrapped(Rect r, string text, int size, TextAnchor anchor, Color c, FontStyle style = FontStyle.Normal)
+        {
+            GUIStyle s = TextStyle(size, anchor, style);
+            s.wordWrap = true;
+            Color prev = s.normal.textColor;
+            s.normal.textColor = new Color(0f, 0f, 0f, 0.85f * c.a);
+            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.8f, r.width, r.height), text, s);
+            s.normal.textColor = c;
+            GUI.Label(r, text, s);
+            s.normal.textColor = prev;
+            s.wordWrap = false;
         }
 
         public static float TextWidth(string text, int size, FontStyle style = FontStyle.Normal)

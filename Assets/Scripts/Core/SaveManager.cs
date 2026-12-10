@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -17,6 +18,7 @@ namespace TowerClimb
         public int[] abilityLevels = new int[ProgressionRules.AbilityCount];
         /// <summary>옥상 최종 보스를 처치했다 (게임 클리어, 04 7.18)</summary>
         public bool gameCleared;
+        public List<string> seenCutscenes = new List<string>();
 
         public void Fix()
         {
@@ -27,6 +29,8 @@ namespace TowerClimb
                 Array.Resize(ref statLevels, ProgressionRules.StatCount);
             if (abilityLevels == null || abilityLevels.Length != ProgressionRules.AbilityCount)
                 Array.Resize(ref abilityLevels, ProgressionRules.AbilityCount);
+            if (seenCutscenes == null)
+                seenCutscenes = new List<string>();
         }
     }
 
@@ -144,6 +148,17 @@ namespace TowerClimb
             int total = 0;
             for (int i = 0; i < ProgressionRules.AbilityCount; i++) total += ResetAbility((AbilityType)i);
             return total;
+        }
+
+        // ---- 스토리 컷신 시청 기록 ----
+
+        public static bool HasSeenCutscene(string id) => !string.IsNullOrEmpty(id) && Data.seenCutscenes.Contains(id);
+
+        public static void MarkCutsceneSeen(string id)
+        {
+            if (string.IsNullOrEmpty(id) || Data.seenCutscenes.Contains(id)) return;
+            Data.seenCutscenes.Add(id);
+            Save();
         }
     }
 

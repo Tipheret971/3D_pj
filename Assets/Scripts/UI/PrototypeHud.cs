@@ -49,6 +49,8 @@ namespace TowerClimb
 
         void OnGUI()
         {
+            if (CutscenePlayer.IsPlaying) return;
+
             GUI.depth = 0;
             Matrix4x4 prev = HudSkin.Begin();
             float vw = HudSkin.VW, vh = HudSkin.VH;

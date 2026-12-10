@@ -176,7 +176,7 @@ namespace TowerClimb
 
         void HandleLook()
         {
-            Vector2 d = input.LookDelta * Config.lookSensitivity;
+            Vector2 d = input.LookDelta * (Config.lookSensitivity * GameSettings.Data.mouseSensitivity);
             transform.Rotate(0f, d.x, 0f);
             pitch = Mathf.Clamp(pitch - d.y, -85f, 85f);
             if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
