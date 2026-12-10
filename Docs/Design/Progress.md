@@ -42,6 +42,7 @@
 | M6-14 | 전투 이펙트 1·2단계(`VfxAssets`, `CombatVfx`, `EnemyVfx`): 플레이어 검 궤적·타격·패링 섬광·일격·검기 입체 초승달/창·패시브 + 보스 페이즈 보호막·자폭체 살점 파편·마법사/50층 순수 흑마법 구체·지휘관 버프 끈·소환사 보라 연기·골렘 자갈/흑마법 스파크·메테오 범위 화염/불똥·드래곤 3중 화염 브레스·X자 흑염 검광·사망 영혼 소멸 | b11e4bf |
 | M6-15 | 전투 이펙트 3단계(`BossVfx`): 옥상 장검 기사 몸 전체 검은 기운·보랏빛 영혼 연기 오라·차징 기 흡수/파훼·차징 종베기 쇄도 검광·맵 전체 회전베기 검기 폭풍·반격 폭발·도약 착지, 대마법사 배리어 오라/파괴/폭발/회복, 고스트 안개/돌풍, 라이프코어 배리어·하늘 레이저 충격 | d985e9d |
 | M6-16 | 이펙트 톤을 다크판타지로 변경(05 C8) + 전투 이펙트 4단계(빠진 보스 공격 이펙트): 쌍검 기사·장검 기사 검 궤적(`BladeTrailFx`), 쌍검 기사 그림자 순간이동·마지막 내려찍기·회오리/검무 소용돌이, 골렘 펀치·던진 돌 충격(`Projectile.onImpact`), 고스트 영체 폭발·손 안개·돌풍 레인 끝까지, 라이프코어 빛 벽·하늘 빛 기둥·구역 폭발, 드래곤 앞발·꼬리·포효·착지, 대마법사 얼음 창 파편·소환 그림자 연기 | e360f75 |
+| M7-1 | 레벨 디자인 1단계 — 6개 구역(10층 단위 실내 5개 + 옥상 야외 빗속 붉은 달 결투장) 테마 아레나(`ArenaBuilder`), 보스별 개방형(20·35·45·51층)/외곽 기둥 배치, VARCO 3D 아레나 장식 소품 3종(`ArenaBrazierProp`, `ArenaCrystalProp`, `ArenaObeliskRelicProp` → `Assets/Resources/ArenaProps/`) 및 5구역 오벨리스크 반투명 부유·회전 성물(`FloatingRelic`), 7개 아레나 프리뷰 렌더(`ArenaPreview`) | (현재 커밋) |
 
 ## 3. 남은 작업
 
@@ -60,7 +61,7 @@
    - 같은 플레이테스트 반영: 투척병 화살 3D 모델, 엘리트 HP 바를 머리 바로 위로, 소환사가 부른 엘리트 최대 HP 60%, 고스트 벽 통과·아레나 18 m 안 제한(외벽 끼임), 대마법사 얼음 화살 1/3 속도·2페이즈 되돌아옴, 드래곤 HP -10%·2페이즈 발밑 장판, 장검 기사 3페이즈 차징 파훼 그로기 8초(04 v7.3).
    - 기록에서 본 것: 페이즈 전환과 패턴 그로기가 끝날 때 게이지가 0이 되어 쌓던 게이지가 사라진다(장검 기사가 게이지로 한 번도 그로기되지 않은 이유). 사용자 결정(2026-12-09): 규칙은 그대로 둔다(05 C6). 수정한 값은 사용자가 플레이로 확인했다.
 2. **범위 표시 규칙을 통일했다(2026-12-09, 05 12.9)** — 색은 판정으로만, 근접·돌진은 바닥 표시 없이 몸 색, 장판 반투명 빨강/보라 + 안쪽 원, 점프 장판은 솟는 면, 10층 낙하 장판만 희미한 노랑. **플레이어 1인칭 검은 넣었다(M6-12, 2026-12-09, 05 12.8)** — 장갑 손 + 수수한 강철 장검, 공격·패링·일격 자세는 코드. **전투 이펙트 1~3단계를 모두 완료했다(2026-12-09~10, 05 12.10, 플레이 확인 완료)** — `VfxAssets`, `CombatVfx`, `EnemyVfx`, `BossVfx`. **이펙트 톤을 다크판타지로 바꾸고 빠진 보스 공격 이펙트를 채웠다(2026-12-10, M6-16, 05 12.10 4단계·C8)** — 사용자가 플레이로 확인했다(2026-12-10). 남은 것: 효과음·음악(VARCO Sound), 실제 UI 교체(3.4).
-3. 레벨 디자인 뒤 전투 수치 확정(C5).
+3. **레벨 디자인 진행 중 (2026-12-10):** 1단계 **아레나 공간·테마**(6개 구역 테마·조명·건축·보스별 기둥 배치·VARCO 3D 장식 소품 3종·5구역 오벨리스크 반투명 부유/회전 성물, `M7-1`) 구현 및 프리뷰 검수 완료(플레이 확인 예정). 다음 단계: **1~50층 웨이브·적 구성 & 난이도/성장 곡선 밸런싱(C5)**.
 
 시험은 준비화면 F10·F11로 해당 층에 들어가 한다.
 
@@ -194,7 +195,7 @@
 | 적 | `Assets/Scripts/Enemies/` — `Enemy`(기반), `Charger`, `Thrower`, `Bomber`, `ShieldBearer`, `Berserker`, `Mage`, `Commander`(주변 잡몹 강화·버프 끈, `Enemy.RefreshCommand`), `HangFromBone`(손에 매단 소품, 지휘관 등불), `AttackPalette`(공격 표시 색 통일), `JumpPlanes`(점프 회피 솟는 면), `AoeZone`, `Boss`(보스 기반), `GroggyLog`(그로기 밸런싱 기록, 05 8.4.1), `Golem`, `Knight`, `Summoner`, `Ghost`, `GhostPart`, `Archmage`, `DarkOrb`(50층 어둠의 구체), `Dragon`, `LifeCore`, `LifeCoreVisual`(라이프코어 결정·붉은 정육면체 움직임), `LongswordKnight`(옥상), `Meteor`, `ShockRing`, `DarkRift`(어둠의 균열 장판), `CrossWave`(X자 검기), `ThrownSword`, `SpinVisual`(굴러가는 돌 회전 외형), `Projectile`, `TestEnemy`, `EnemyAnimator`(3D 모델 애니메이션) |
 | 3D 에셋 | `Assets/Art/Characters/{모델}/` (FBX·텍스처, LFS). 임포트 설정 `Assets/Editor/CharacterImportSettings.cs`, 확인용 렌더 `Assets/Editor/CharacterPreview.cs` |
 | 이펙트 | `Assets/Scripts/Vfx/` — `VfxAssets`(URP 파티클/트레일 공용 재질·프로시저럴 텍스처·검기 메시), `CombatVfx`(플레이어 전투·능력 이펙트 팩토리), `EnemyVfx`(공용 적·보스 이펙트 팩토리), `BossVfx`(보스 시그니처 이펙트 팩토리) |
-| 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs` |
+| 층 진행 | `Assets/Scripts/Floor/FloorRunner.cs`, `ArenaBuilder.cs`(6개 구역 테마 아레나·보스별 기둥 배치), `FloatingRelic.cs`(5구역 오벨리스크 성물 부유·회전), `Assets/Resources/ArenaProps/`(아레나 3D 소품 프리팹 3종), `Assets/Editor/ArenaPreview.cs` |
 | 데이터·규칙 | `Assets/Scripts/Data/` — `PlayerConfig`, `ProgressionRules`, `AbilityRules`. 전투 수치는 `Assets/Data/PlayerConfig.asset` |
 | 저장 | `Assets/Scripts/Core/SaveManager.cs` (`save.json`은 `Application.persistentDataPath`) |
 | UI(임시 IMGUI) | `Assets/Scripts/UI/` — `PrepareScreen`, `FloorHud`, `PrototypeHud`, `AbilityHud`, `UiFont`, `ReturnToPrepare`(훈련장에서 돌아가기) |

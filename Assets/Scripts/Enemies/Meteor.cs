@@ -18,7 +18,7 @@ namespace TowerClimb
         bool exploded;
         Transform fill, rock;
         Renderer fillRenderer;
-        const float DropHeight = 18f;
+        const float DropHeight = 16.5f;
 
         public static void DestroyAll()
         {
@@ -28,7 +28,7 @@ namespace TowerClimb
         }
 
         public static Meteor Spawn(Vector3 groundPoint, float radius, float delay, int damage, float hitHeight, float knockback,
-                                   Material zoneMat, Material rockMat, bool dodgeable = false, GameObject rockVisual = null, bool darkFlame = false)
+                                   Material zoneMat, Material rockMat, bool dodgeable = false, GameObject rockVisual = null, bool darkFlame = false, bool flameOrb = false)
         {
             var root = new GameObject("Meteor");
             root.transform.position = groundPoint;
@@ -50,29 +50,40 @@ namespace TowerClimb
 
             float size = Mathf.Clamp(radius * 0.5f, 0.6f, 4f);
             GameObject rock;
-            if (rockVisual != null)
+            if (flameOrb)
             {
-                // 3D 외형(가장 긴 변 1 m 프리팹)을 무작위 방향으로 붙이고 떨어지는 동안 천천히 굴린다 (05 12.6)
-                rock = new GameObject("Rock");
+                rock = new GameObject("FlameOrb");
                 rock.transform.SetParent(root.transform, false);
-                var visual = Instantiate(rockVisual, rock.transform);
-                visual.transform.localRotation = Random.rotation;
-                var spin = visual.AddComponent<SpinVisual>();
-                spin.degreesPerSecond = 90f;
-                spin.axis = Random.onUnitSphere;
+                rock.transform.localPosition = Vector3.up * DropHeight;
+                m.rock = rock.transform;
+                EnemyVfx.AttachFlameOrb(rock.transform, size);
             }
             else
             {
-                rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                rock.name = "Rock";
-                Destroy(rock.GetComponent<Collider>());
-                rock.transform.SetParent(root.transform, false);
-                if (rockMat != null) rock.GetComponent<Renderer>().sharedMaterial = rockMat;
+                if (rockVisual != null)
+                {
+                    // 3D 외형(가장 긴 변 1 m 프리팹)을 무작위 방향으로 붙이고 떨어지는 동안 천천히 굴린다 (05 12.6)
+                    rock = new GameObject("Rock");
+                    rock.transform.SetParent(root.transform, false);
+                    var visual = Instantiate(rockVisual, rock.transform);
+                    visual.transform.localRotation = Random.rotation;
+                    var spin = visual.AddComponent<SpinVisual>();
+                    spin.degreesPerSecond = 90f;
+                    spin.axis = Random.onUnitSphere;
+                }
+                else
+                {
+                    rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    rock.name = "Rock";
+                    Destroy(rock.GetComponent<Collider>());
+                    rock.transform.SetParent(root.transform, false);
+                    if (rockMat != null) rock.GetComponent<Renderer>().sharedMaterial = rockMat;
+                }
+                rock.transform.localScale = Vector3.one * size;
+                rock.transform.localPosition = Vector3.up * DropHeight;
+                m.rock = rock.transform;
+                EnemyVfx.AttachMeteorTrail(rock.transform, darkFlame, size);
             }
-            rock.transform.localScale = Vector3.one * size;
-            rock.transform.localPosition = Vector3.up * DropHeight;
-            m.rock = rock.transform;
-            EnemyVfx.AttachMeteorTrail(rock.transform, darkFlame, size);
 
             Active.Add(m);
             return m;
@@ -92,6 +103,9 @@ namespace TowerClimb
         void Explode()
         {
             exploded = true;
+            if (rock != null)
+                foreach (var ps in rock.GetComponentsInChildren<ParticleSystem>())
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             fillRenderer.enabled = true;   // 같은 색을 밝게 번쩍인다
             EnemyVfx.SpawnMeteorImpact(transform.position, radius, darkFlame);
             Destroy(gameObject, 0.15f);

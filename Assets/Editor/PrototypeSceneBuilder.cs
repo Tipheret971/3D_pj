@@ -24,6 +24,7 @@ public static class PrototypeSceneBuilder
     public static void BuildAll()
     {
         BuildPrepareScene();
+        BuildArenaProps();
         BuildArenaScene();
         BuildFloorScene();
         EditorBuildSettings.scenes = new[]
@@ -256,6 +257,7 @@ public static class PrototypeSceneBuilder
             model: "Dragon",   // 공격력 24 → 31 (플레이테스트: 전체 피해 1.3배). 크기 3배의 1.8배 = 5.4배(플레이테스트 2026-12-08)
             attackStart: DragonAttackStart, attackSearchEnd: DragonAttackEnd, attackFollowThrough: 0.4f, attackHit: DragonAttackHit, extraAttacks: DragonAttacks());
         dragonPrefab.phase2Threshold = 0.5f;
+        dragonPrefab.flyHeight = 5.5f;
         dragonPrefab.effectMaterial = MakeTransparentMaterial("DragonEffect", new Color(1f, 1f, 1f, 0.45f));
         dragonPrefab.fireMaterial = MakeMaterial("DragonFireball", new Color(1f, 0.45f, 0.1f));
         PrefabUtility.SavePrefabAsset(dragonPrefab.gameObject);
@@ -1117,6 +1119,93 @@ public static class PrototypeSceneBuilder
 
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/" + prefabName + ".prefab");
         Object.DestroyImmediate(root);
+        return prefab;
+    }
+
+    /// <summary>
+    /// 아레나 장식용 VARCO 3D 소품 3종(화로, 마력 수정 군집, 5구역 오벨리스크 부유 성물)을
+    /// Resources/ArenaProps/ 아래 프리팹으로 만든다. ArenaBuilder가 런타임에 로드한다(04 4장).
+    /// </summary>
+    [MenuItem("Tools/TowerClimb/Build Arena Props")]
+    public static void BuildArenaProps()
+    {
+        EnsureFolder("Assets/Materials");
+        EnsureFolder("Assets/Resources");
+        EnsureFolder("Assets/Resources/ArenaProps");
+
+        MakeArenaPropPrefab("ArenaBrazier", "ArenaBrazierProp",
+            targetHeight: 0.90f, centerPivot: false, transparent: false,
+            tint: null, emission: null, castShadows: true);
+
+        MakeArenaPropPrefab("ArenaCrystal", "ArenaCrystalProp",
+            targetHeight: 1.45f, centerPivot: false, transparent: false,
+            tint: null, emission: new Color(0.55f, 0.22f, 0.90f) * 0.55f, castShadows: true);
+
+        MakeArenaPropPrefab("ArenaObeliskRelic", "ArenaObeliskRelicProp",
+            targetHeight: 1.05f, centerPivot: true, transparent: true,
+            tint: new Color(0.96f, 0.72f, 1.0f, 0.54f),
+            emission: new Color(0.84f, 0.20f, 0.72f) * 0.95f, castShadows: false);
+
+        AssetDatabase.SaveAssets();
+    }
+
+    static GameObject MakeArenaPropPrefab(string prefabName, string prop, float targetHeight, bool centerPivot,
+        bool transparent, Color? tint, Color? emission, bool castShadows)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterRoot + prop + "/" + prop + ".fbx");
+        if (source == null) return null;
+
+        var root = new GameObject(prefabName);
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(source);
+        PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        inst.name = "Mesh";
+        Object.DestroyImmediate(inst.GetComponent<Animator>());
+        foreach (var col in inst.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+
+        inst.transform.SetParent(root.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localScale = Vector3.one;
+        Bounds b = RendererBounds(inst);
+        float k = b.size.y > 0.01f ? targetHeight / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * k;
+        b = RendererBounds(inst);
+        inst.transform.position -= centerPivot
+            ? b.center
+            : new Vector3(b.center.x, b.min.y, b.center.z);
+
+        var mat = MakeCharacterMaterial(prop);
+        if (mat != null)
+        {
+            if (transparent)
+            {
+                MakeGhostly(mat, tint ?? new Color(0.95f, 0.75f, 1f, 0.55f));
+                mat.SetFloat("_Smoothness", 0.72f);
+            }
+            else if (tint.HasValue)
+            {
+                mat.SetColor("_BaseColor", tint.Value);
+            }
+
+            if (emission.HasValue)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission.Value);
+            }
+            EditorUtility.SetDirty(mat);
+
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+                if (!castShadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        string path = "Assets/Resources/ArenaProps/" + prefabName + ".prefab";
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+        Object.DestroyImmediate(root);
+        Debug.Log("[PrototypeSceneBuilder] 아레나 소품 프리팹 생성: " + path);
         return prefab;
     }
 

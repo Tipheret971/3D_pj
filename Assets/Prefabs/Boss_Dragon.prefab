@@ -726,7 +726,7 @@ MonoBehaviour:
   breathRecover: 0.8
   sweepAngle: 120
   sweepBeamAngle: 30
-  flyHeight: 10
+  flyHeight: 5.5
   riseTime: 0.8
   dashTelegraph: 1.2
   dashSecondTelegraph: 1

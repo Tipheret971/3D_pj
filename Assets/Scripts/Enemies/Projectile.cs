@@ -117,9 +117,12 @@ namespace TowerClimb
 
         void Blast(Vector3 point)
         {
-            var flash = AoeZone.MakeDisc(null, "RockBlast", 0f, blastRadius * 2f, blastMaterial, new Color(0.7f, 0.25f, 1f, 0.6f));
-            flash.transform.position = new Vector3(point.x, 0.05f, point.z);
+            // 장판 색 규칙 통일(05 12.9): 패링 불가·대시 무적 가능 = 빨강(AttackPalette.Burst(false))
+            var flash = AoeZone.MakeDisc(null, "RockBlast", 0f, blastRadius * 2f, blastMaterial, AttackPalette.Burst(false));
+            Vector3 ground = new Vector3(point.x, 0.05f, point.z);
+            flash.transform.position = ground;
             Destroy(flash.gameObject, 0.3f);
+            EnemyVfx.SpawnDarkRockBlast(ground, blastRadius);
 
             var player = FindAnyObjectByType<PlayerHealth>();
             if (player == null) return;

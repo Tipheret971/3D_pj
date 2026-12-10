@@ -119,7 +119,7 @@ namespace TowerClimb
             controller = FindAnyObjectByType<PlayerController>();
             health = FindAnyObjectByType<PlayerHealth>();
             controller.InputBlocked = true;
-            if (BossPrefab != null) PrepareBossArena();
+            PrepareArena();
             GroggyLog.Begin();
             State = FloorState.Intro;
             Time.timeScale = 1f;
@@ -259,19 +259,19 @@ namespace TowerClimb
             return n;
         }
 
-        /// <summary>보스 층: 아레나를 지름 40 m로 넓히고 플레이어를 남쪽 끝 가까이 세운다 (04 4장)</summary>
-        void PrepareBossArena()
+        /// <summary>층 테마에 맞는 아레나를 생성하고, 보스 층이면 지름 40 m + 플레이어를 남쪽 끝 가까이 세운다 (04 4장)</summary>
+        void PrepareArena()
         {
-            var arena = GameObject.Find("Arena");
-            if (arena != null)
+            bool isBoss = BossPrefab != null;
+            float diameter = isBoss ? bossArenaDiameter : 30f;
+            ArenaBuilder.Build(Floor, isBoss, diameter);
+            if (isBoss)
             {
-                float s = bossArenaDiameter / 30f;
-                arena.transform.localScale = new Vector3(s, 1f, s);   // 가로만 넓힌다 (벽·기둥 높이는 그대로)
+                var cc = controller.GetComponent<CharacterController>();
+                cc.enabled = false;
+                controller.transform.position = new Vector3(0f, 0.1f, -14f);
+                cc.enabled = true;
             }
-            var cc = controller.GetComponent<CharacterController>();
-            cc.enabled = false;
-            controller.transform.position = new Vector3(0f, 0.1f, -14f);
-            cc.enabled = true;
         }
 
         /// <summary>

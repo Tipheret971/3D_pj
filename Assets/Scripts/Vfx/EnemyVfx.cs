@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TowerClimb
@@ -375,6 +375,135 @@ namespace TowerClimb
             ps.Play();
             return ps;
         }
+
+        /// <summary>35층 드래곤 화염 비: 구체 대신 순수 화염·불똥·연기 덩어리가 낙하한다.</summary>
+        public static void AttachFlameOrb(Transform parent, float size)
+        {
+            Color bright = new Color(1f, 0.78f, 0.35f, 1f);
+
+            // 1. FlameCore (로컬 공간에서 타오르는 화염 코어)
+            var coreGo = new GameObject("FlameCore");
+            coreGo.transform.SetParent(parent, false);
+            var cps = coreGo.AddComponent<ParticleSystem>();
+            var cm = cps.main;
+            cm.loop = true;
+            cm.startLifetime = new ParticleSystem.MinMaxCurve(0.12f, 0.22f);
+            cm.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
+            cm.startSize = new ParticleSystem.MinMaxCurve(size * 0.85f, size * 1.35f);
+            cm.startColor = bright;
+            cm.simulationSpace = ParticleSystemSimulationSpace.Local;
+            cm.maxParticles = 32;
+            var cem = cps.emission;
+            cem.rateOverTime = 30f;
+            var csh = cps.shape;
+            csh.shapeType = ParticleSystemShapeType.Sphere;
+            csh.radius = size * 0.22f;
+            var ccol = cps.colorOverLifetime;
+            ccol.enabled = true;
+            ccol.color = FadeGradient(bright, FireRed);
+            var csz = cps.sizeOverLifetime;
+            csz.enabled = true;
+            csz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.85f), new Keyframe(0.5f, 1.05f), new Keyframe(1f, 0.2f)));
+            var cr = cps.GetComponent<ParticleSystemRenderer>();
+            cr.sharedMaterial = VfxAssets.GlowAdditive;
+            cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            cps.Play();
+
+            // 2. FlameTail (월드 공간에서 낙하 궤적을 따라 남는 화염 불똥)
+            var tailGo = new GameObject("FlameTail");
+            tailGo.transform.SetParent(parent, false);
+            var tps = tailGo.AddComponent<ParticleSystem>();
+            var tm = tps.main;
+            tm.loop = true;
+            tm.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.42f);
+            tm.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.6f);
+            tm.startSize = new ParticleSystem.MinMaxCurve(size * 0.30f, size * 0.62f);
+            tm.startColor = FireOrange;
+            tm.simulationSpace = ParticleSystemSimulationSpace.World;
+            tm.maxParticles = 70;
+            var tem = tps.emission;
+            tem.rateOverTime = 65f;
+            var tsh = tps.shape;
+            tsh.shapeType = ParticleSystemShapeType.Sphere;
+            tsh.radius = size * 0.30f;
+            var tcol = tps.colorOverLifetime;
+            tcol.enabled = true;
+            tcol.color = FadeGradient(FireOrange, FireRed);
+            var tr = tps.GetComponent<ParticleSystemRenderer>();
+            tr.sharedMaterial = VfxAssets.GlowAdditive;
+            tr.renderMode = ParticleSystemRenderMode.Stretch;
+            tr.velocityScale = 0.05f;
+            tr.lengthScale = 1.8f;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tps.Play();
+
+            // 3. FlameSmoke (월드 공간 그을음 연기)
+            var smokeGo = new GameObject("FlameSmoke");
+            smokeGo.transform.SetParent(parent, false);
+            var sps = smokeGo.AddComponent<ParticleSystem>();
+            var sm = sps.main;
+            sm.loop = true;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.58f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 1.2f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(size * 0.55f, size * 1.05f);
+            sm.startColor = new Color(0.16f, 0.09f, 0.07f, 0.65f);
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            sm.maxParticles = 32;
+            var sem = sps.emission;
+            sem.rateOverTime = 24f;
+            var ssh = sps.shape;
+            ssh.shapeType = ParticleSystemShapeType.Sphere;
+            ssh.radius = size * 0.25f;
+            var scol = sps.colorOverLifetime;
+            scol.enabled = true;
+            scol.color = FadeGradient(new Color(0.16f, 0.09f, 0.07f, 0.65f), new Color(0.05f, 0.03f, 0.03f, 0f));
+            var sr = sps.GetComponent<ParticleSystemRenderer>();
+            sr.sharedMaterial = VfxAssets.SmokeAlpha;
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sps.Play();
+        }
+
+        /// <summary>30층 흑마법 골렘 돌 폭발: 보라 흑염 폭발·이중 충격 링·검은 연기.</summary>
+        public static void SpawnDarkRockBlast(Vector3 groundPos, float radius)
+        {
+            var root = CreateRoot("Vfx_DarkRockBlast", groundPos + Vector3.up * 0.08f, Quaternion.identity, 1.0f);
+            AddFlash(root.transform, Core(DarkPurple), DarkPurple, radius * 1.15f, 0.22f, VfxAssets.GlowAdditive);
+            AddRing(root.transform, DarkPurple, radius * 0.25f, radius * 2.15f, 0.30f, true);
+            AddRing(root.transform, DarkMagenta, radius * 0.12f, radius * 1.60f, 0.22f, true);
+
+            var psGo = new GameObject("DarkRockSparks");
+            psGo.transform.SetParent(root.transform, false);
+            var ps = psGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.5f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.48f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(4.5f, 10.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.36f);
+            main.startColor = DarkPurple;
+            main.gravityModifier = -0.35f;
+            main.maxParticles = 42;
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.Clamp(Mathf.RoundToInt(radius * 9f), 18, 38)) });
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Circle;
+            sh.radius = radius * 0.92f;
+            sh.rotation = new Vector3(-90f, 0f, 0f);
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = FadeGradient(Core(DarkPurple), DarkMagenta);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = VfxAssets.GlowAdditive;
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.06f;
+            r.lengthScale = 1.6f;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+
+            AddVoidSmoke(root.transform, radius * 0.78f, Mathf.Clamp(Mathf.RoundToInt(radius * 3f), 8, 16), 0.7f, 1.6f, 0.5f, 0.95f);
+        }
         /// <summary>어둠의 균열(`DarkRift`) 바닥 위에 피어오르는 보라 흑마법 불티·안개.</summary>
         public static void AttachDarkRiftParticles(Transform parent, float radius)
         {
@@ -440,6 +569,7 @@ namespace TowerClimb
             ps.Play();
             return ps;
         }
+
         /// <summary>마법 투사체(어둠의 구체·흑염 X자 검기 등) 소멸·적중 시 스파크.</summary>
         public static void SpawnMagicImpact(Vector3 pos, Color color, float scale = 1f)
         {
@@ -573,6 +703,7 @@ namespace TowerClimb
             ps.Play();
             return ps;
         }
+
 
         /// <summary>
         /// 순수 이펙트로 타오르는 흑마법 구체 (엘리트 마법사 마법탄, 50층 어둠의 구체용).

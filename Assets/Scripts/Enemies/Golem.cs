@@ -349,13 +349,17 @@ namespace TowerClimb
                 // 흑마법 돌: 땅·벽에 닿으면 폭발. 패링하면 폭발 없이 사라진다 (04 8.4)
                 p.blastRadius = rockBlastRadius;
                 p.blastDamage = PhaseDamage(rockBlastDamageMultiplier);
-                p.blastMaterial = darkMaterial;
+                p.blastMaterial = markerMaterial;
                 if (darkMaterial != null && rockVisualPrefab == null) go.GetComponent<Renderer>().sharedMaterial = darkMaterial;
             }
             bool darkRock = rockBlastRadius > 0f;
             float impactRadius = darkRock ? rockBlastRadius : size * 1.2f;
-            p.onImpact = (pos, _) => BossVfx.SpawnGroundImpact(pos, impactRadius,
-                darkRock ? BossVfx.ImpactStyle.Dark : BossVfx.ImpactStyle.Stone, darkRock ? EnemyVfx.DarkPurple : Color.clear);
+            p.onImpact = (pos, hitPlayer) =>
+            {
+                if (!darkRock || hitPlayer)
+                    BossVfx.SpawnGroundImpact(pos, impactRadius,
+                        darkRock ? BossVfx.ImpactStyle.Dark : BossVfx.ImpactStyle.Stone, darkRock ? EnemyVfx.DarkPurple : Color.clear);
+            };
             p.Launch(aim - muzzle, PhaseDamage(rockDamageMultiplier));
         }
 

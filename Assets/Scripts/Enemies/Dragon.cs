@@ -62,7 +62,7 @@ namespace TowerClimb
         [Tooltip("2페이즈 회전 브레스 불줄기의 폭")] public float sweepBeamAngle = 30f;
 
         [Header("비행 돌진")]
-        public float flyHeight = 10f;   // 플레이테스트 2026-12-08: 크기 5.4배(키 약 11 m)에 맞춰 7 → 10 m(임의)
+        public float flyHeight = 5.5f;   // 플레이테스트 2026-12-10: 실내 보스 아레나 천장(18 m) 위로 올라가지 않도록 10 → 5.5 m (크기 5.4배)
         public float riseTime = 0.8f;   // 플레이테스트 2026-12-08: 날갯짓으로 떠오르는 모습이 보이게 0.5 → 0.8초(돌진 예고는 1.5 → 1.2초로 줄여 합 2초 유지)
         [Tooltip("경로 표시 시간. 피어 연계 때 속박(1.5초)이 풀린 뒤 0.5초가 남도록 riseTime + 이 값 = 2초")] public float dashTelegraph = 1.2f;
         [Tooltip("2페이즈 두 번째 돌진의 경로 표시 시간")] public float dashSecondTelegraph = 1.0f;
@@ -605,7 +605,7 @@ namespace TowerClimb
                 rainLeft--;
                 FlashAttack();
                 Meteor.Spawn(target, rainRadius, rainDelay, Dmg(rainDamageMultiplier), 3f, 1.5f, effectMaterial, fireMaterial,
-                             dodgeable: true);
+                             dodgeable: true, flameOrb: true);
                 return;
             }
 
