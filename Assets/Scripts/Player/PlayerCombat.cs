@@ -126,6 +126,7 @@ namespace TowerClimb
             waveFired = false;
             hitSet.Clear();
             isAirAttack = !controller.IsGrounded;
+            AudioManager.PlaySwing(step.hitKind == HitKind.Combo3);
 
             if (!controller.IsGrounded)
             {
@@ -194,6 +195,12 @@ namespace TowerClimb
             return flat.sqrMagnitude <= 0.0001f || Vector3.Angle(Vector3.forward, flat) <= halfArc;
         }
 
+        static HitMaterial ResolveHitMaterial(IDamageable target, in DamageInfo info)
+        {
+            if (target is ShieldBearer sb && sb.IsShielded(info)) return HitMaterial.Metal;
+            return target is Enemy en ? en.SoundMaterial : HitMaterial.Flesh;
+        }
+
         static HitVfxStyle ResolveHitStyle(IDamageable target, in DamageInfo info, bool executed, bool heavyAttack)
         {
             if (executed) return HitVfxStyle.Execution;
@@ -235,6 +242,7 @@ namespace TowerClimb
                     total += info.amount;
                     passives.OnDamageDealt(info.amount, hitPos);
                     CombatVfx.SpawnHitSpark(hitPos, hitPos - origin, ResolveHitStyle(target, info, executed, true));
+                    AudioManager.PlayHit(ResolveHitMaterial(target, info), heavy: true);
                 }
             }
 
@@ -299,6 +307,7 @@ namespace TowerClimb
                     maxStop = Mathf.Max(maxStop, step.hitStop);
                     bool heavyAttack = stepIndex >= StepCount - 1 || isAirAttack;
                     CombatVfx.SpawnHitSpark(hitPos, hitPos - origin, ResolveHitStyle(target, info, executed, heavyAttack));
+                    AudioManager.PlayHit(ResolveHitMaterial(target, info), heavyAttack);
                 }
             }
 

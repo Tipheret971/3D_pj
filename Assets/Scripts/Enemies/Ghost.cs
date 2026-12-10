@@ -14,6 +14,7 @@ namespace TowerClimb
     /// </summary>
     public class Ghost : Boss
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Ether;
         static readonly Color WindLaneColor = AttackPalette.Zone(false);   // 바람: 패링 불가·대시 가능 장판 = 반투명 빨강
         static readonly Color WindBlowColor = AttackPalette.Burst(false);
         static readonly Color WindArrowColor = AttackPalette.Fill(false);   // 진행 방향 화살표
@@ -263,6 +264,7 @@ namespace TowerClimb
         {
             SetColor(windLaneR, WindBlowColor);
             BossVfx.SpawnGhostWind(laneMid, laneDir, windWidth, laneLength);
+            AudioManager.Play("sfx_boss_ghost_wind", 0.9f, 0.04f);
             Vector3 p = Player.position;
             if (Lateral(p, laneMid, laneDir) <= windWidth * 0.5f && p.y < windHeight)
             {
@@ -287,6 +289,7 @@ namespace TowerClimb
             // 손 앞끝이 경로 시작점에 오도록 둔다
             handPos = laneMid - laneDir * (laneLength * 0.5f + handLength * 0.5f);
             ShowHand(handPos + Vector3.up * (handHeight * 0.5f), Quaternion.LookRotation(laneDir), new Vector3(handLaneWidth, handHeight, handLength), HandPose.Dash);
+            AudioManager.Play("sfx_boss_ghost_hand", 0.85f, 0.04f);
             state = State.HandTele;
             timer = handTelegraph;
         }

@@ -194,6 +194,7 @@ namespace TowerClimb
             dashVelocity = dir * (Config.dashDistance / Config.dashDuration);
             dashStartTime = Time.time;
             dashEndTime = Time.time + Config.dashDuration;
+            AudioManager.PlayDash();
             if (!IsGrounded) airDashUsed = true;
             planarVelocity = Vector3.zero;
             pushEndTime = 0f;

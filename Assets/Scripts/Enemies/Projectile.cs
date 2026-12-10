@@ -101,6 +101,8 @@ namespace TowerClimb
                     sourcePosition = transform.position - direction,
                     knockbackDistance = 0.5f,
                     projectile = true,
+                    hitMaterial = blastRadius > 0f ? HitMaterial.Stone : HitMaterial.Bone,
+                    hasHitMaterial = true,
                 });
             }
             else if (blastRadius > 0f)
@@ -123,6 +125,7 @@ namespace TowerClimb
             flash.transform.position = ground;
             Destroy(flash.gameObject, 0.3f);
             EnemyVfx.SpawnDarkRockBlast(ground, blastRadius);
+            AudioManager.PlayExplosion(0.9f);
 
             var player = FindAnyObjectByType<PlayerHealth>();
             if (player == null) return;

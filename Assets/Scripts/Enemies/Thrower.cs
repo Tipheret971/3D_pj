@@ -8,6 +8,7 @@ namespace TowerClimb
     /// </summary>
     public class Thrower : Enemy
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Bone;
         public float moveSpeed = 3.5f;
         [Tooltip("이보다 가까우면 물러난다")] public float preferredMin = 7f;
         [Tooltip("이보다 멀면 다가간다")] public float preferredMax = 11f;

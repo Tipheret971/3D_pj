@@ -13,6 +13,7 @@ namespace TowerClimb
     /// </summary>
     public class Dragon : Boss
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Bone;
         static readonly Color FireColor = new Color(1f, 0.55f, 0.1f, 0.6f);
 
         [Tooltip("장판·경로·브레스 표시용 반투명 재질")] public Material effectMaterial;
@@ -295,6 +296,7 @@ namespace TowerClimb
                 SelectAttackAnim(1);   // 숨을 들이켰다 불을 뿜는 동작
                 BeginTelegraph(breathTelegraph, AttackKind.Unavoidable);   // 브레스는 패링·회피 불가
                 ShowBreathWarn();
+                AudioManager.Play("sfx_boss_dragon_roar", 1.0f, 0.03f);
                 return;
             }
             if (d <= PawReach && Now >= tailReadyAt && Random.value < tailMixChance) { BeginTail(); return; }   // 앞발과 섞어 꼬리
@@ -396,6 +398,7 @@ namespace TowerClimb
             state = State.Breathing;
             stateTimer = 0f;
             nextTick = 0f;
+            AudioManager.Play("sfx_boss_dragon_breath", 0.95f, 0.03f);
             if (Phase >= 2)
             {
                 sweepBeam.SetActive(true);
@@ -516,6 +519,7 @@ namespace TowerClimb
             dashHit = false;
             dashFromHeight = transform.position.y - groundY;   // 공중에서 그대로 출발해 곡선으로 내려온다(플레이테스트 2026-12-08: 예전에는 순간이동하듯 바닥으로 내려왔다)
             FlashAttack();
+            AudioManager.Play("sfx_boss_dragon_roar", 1.0f, 0.03f);
         }
 
         void UpdateDash(float dt)
@@ -562,6 +566,7 @@ namespace TowerClimb
         void Roar()
         {
             FlashAttack();
+            AudioManager.Play("sfx_boss_dragon_roar", 1.0f, 0.03f);
             Vector3 mouth = transform.position + transform.forward * (BodyRadius * 0.9f) + Vector3.up * (transform.localScale.y * 0.5f);
             BossVfx.SpawnRoarWave(mouth, Feet, transform.forward);
             var pc = Player.GetComponent<PlayerController>();

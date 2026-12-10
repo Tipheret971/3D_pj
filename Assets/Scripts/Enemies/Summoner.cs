@@ -150,6 +150,7 @@ namespace TowerClimb
         {
             if (runner == null) return;
             FlashAttack();
+            AudioManager.Play("sfx_boss_summoner_cast", 0.9f, 0.04f);
             float start = Random.Range(0f, 360f);
             for (int i = 0; i < set.Length; i++)
             {

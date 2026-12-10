@@ -14,6 +14,8 @@ namespace TowerClimb
     /// </summary>
     public class Knight : Boss
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Metal;
+
         // 순간이동 연쇄 낙하의 시작 예고는 파랑 (모션이 없어 평타·칼 던지기 예고와 구분하기 위해, 플레이테스트)
         // 칼 던지기 예고는 초록 (플레이테스트)
 
@@ -283,6 +285,7 @@ namespace TowerClimb
                         Vector3 from = Feet + transform.forward * (transform.localScale.x * 0.5f + 0.5f);
                         CrossWave.Spawn(from, Player.position - transform.position, crossWidth, crossSpeed, crossDistance,
                                         Damage(crossDamageMultiplier), crossHeight, crossArmAngle, crossMaterial);
+                        AudioManager.Play("sfx_boss_knight_cross", 0.9f, 0.05f);
                         crossReadyAt = Now + crossCooldown;
                         EnterRecover(crossRecover);
                     }
@@ -297,6 +300,7 @@ namespace TowerClimb
                         spinUntil = Now + spinDuration;
                         if (spinVortex == null) spinVortex = BossVfx.AttachBladeVortex(transform, spinRadius, FxColor);
                         spinVortex.Play();
+                        AudioManager.Play("sfx_boss_knight_dance", 0.9f, 0.03f);
                         nextTick = Now;
                     }
                     break;
@@ -449,6 +453,7 @@ namespace TowerClimb
             BossVfx.SpawnShadowBlink(Feet, BodyHeight, FxColor);   // 사라진 자리
             TeleportTo(p);
             BossVfx.SpawnShadowBlink(Feet, BodyHeight, FxColor);   // 나타난 자리
+            AudioManager.Play("sfx_boss_knight_blink", 0.85f, 0.05f);
             FaceTarget(Player.position);
             state = State.BackWindup;
             SelectAttackAnim(4);   // 뒤로 순간이동 후 내려치기
@@ -665,6 +670,7 @@ namespace TowerClimb
             // 전환 동작이 끝나면 바로 다시 몰아붙인다
             throwReadyAt = Mathf.Min(throwReadyAt, Now + transitionTime + 1f);
             spinReadyAt = Now + transitionTime + 3f;   // 40층: 전환 뒤 조금 있다가 회오리
+            if (swordDance) AudioManager.Play("sfx_boss_knight_dance", 0.95f, 0.02f);
 
             if (swordDance)
             {

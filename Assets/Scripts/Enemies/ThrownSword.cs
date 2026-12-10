@@ -94,6 +94,8 @@ namespace TowerClimb
                 knockbackDistance = 0.8f,
                 attacker = null,       // 패링해도 기사의 그로기 게이지는 오르지 않는다 (플레이테스트)
                 projectile = true,
+                hitMaterial = HitMaterial.Metal,
+                hasHitMaterial = true,
             });
 
             if (parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time))

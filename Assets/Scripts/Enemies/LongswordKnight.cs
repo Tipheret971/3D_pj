@@ -18,6 +18,7 @@ namespace TowerClimb
     [DefaultExecutionOrder(100)]   // LateUpdate에서 검 방향을 잡을 때 EnemyAnimator(방향 고정)가 먼저 돌도록
     public class LongswordKnight : Boss
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Metal;
 
         public float moveSpeed = 5f;
         [Tooltip("2페이즈부터 공격력 배율")] public float phase2DamageMultiplier = 1.3f;
@@ -329,6 +330,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
+                    AudioManager.Play("sfx_boss_longsword_spin", 1.0f, 0.03f);
                     if (vertical) RectHit(verticalLength, verticalWidth, meleeDamageMultiplier, 1.2f, false, false);
                     else FanHit(horizontalReach, horizontalHalfAngle, meleeDamageMultiplier, 1.2f);
                     EnterRecover(meleeRecover);
@@ -438,7 +440,9 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
+                    AudioManager.Play("sfx_boss_longsword_spin", 1.0f, 0.03f);
                     BossVfx.SpawnChargeVerticalSlash(Feet, transform.forward, chargeSlashLength, chargeSlashWidth, Phase3);
+                    AudioManager.Play("sfx_boss_longsword_spin", 0.95f, 0.04f);
                     RectHit(chargeSlashLength, chargeSlashWidth, chargeSlashDamageMultiplier, 3f, false, true);
                     // 이어서 맵 전체 회전베기 (대시로만 피함, 3페이즈는 대시로도 못 피함)
                     state = State.ChargeSpinWindup;
@@ -451,6 +455,7 @@ namespace TowerClimb
                     if (!TickTelegraph(dt)) break;
                     FlashAttack();
                     ClearMarker();
+                    AudioManager.Play("sfx_boss_longsword_spin", 1.0f, 0.03f);
                     BossVfx.SpawnArenaSpinSlash(Feet, BossVfx.ArenaFxRadius, Phase3);
                     // 높이와 상관없이 맞는다(점프로 못 피함)
                     Hit(Damage(chargeSpinDamageMultiplier), 3f, true, true, Phase3);
@@ -482,6 +487,7 @@ namespace TowerClimb
                 SelectAttackAnim(-1);
                 BeginTelegraph(chargeTime);   // 공격이 아니라 몸 색 없음(예전 보라 빛은 없앰, 05 12.9). HUD가 알린다
                 StrikeFollowAnim(AnimCharge, chargeTime, holdClipWindow);   // 검을 높이 든 자세를 차징 동안 유지
+                AudioManager.Play("sfx_boss_longsword_charge", 0.9f, 0.02f);
                 return;
             }
 

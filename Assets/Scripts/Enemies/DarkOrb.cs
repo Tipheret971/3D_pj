@@ -125,6 +125,8 @@ namespace TowerClimb
                 knockbackDistance = 0.5f,
                 attacker = null,       // 구체 자체는 그로기를 쌓지 않는다. 되돌아가 맞혀야 쌓인다
                 projectile = true,
+                hitMaterial = HitMaterial.Ether,
+                hasHitMaterial = true,
             });
 
             if (parry != null && Mathf.Approximately(parry.LastSuccessTime, Time.time))

@@ -92,6 +92,7 @@ namespace TowerClimb
             exploded = true;
             SetColor(fillRenderer, AttackPalette.Burst(undodgeable));
             EnemyVfx.SpawnZoneBurst(transform.position, radius, undodgeable);
+            AudioManager.PlayExplosion(0.75f);
             Destroy(gameObject, 0.15f);
 
             var player = FindAnyObjectByType<PlayerHealth>();

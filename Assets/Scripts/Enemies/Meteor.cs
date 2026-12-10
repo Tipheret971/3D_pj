@@ -108,6 +108,8 @@ namespace TowerClimb
                     ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             fillRenderer.enabled = true;   // 같은 색을 밝게 번쩍인다
             EnemyVfx.SpawnMeteorImpact(transform.position, radius, darkFlame);
+            if (!dodgeable) AudioManager.Play("sfx_boss_meteor_fall", 0.95f, 0.04f);
+            else AudioManager.PlayExplosion(0.95f);
             Destroy(gameObject, 0.15f);
 
             var player = FindAnyObjectByType<PlayerHealth>();

@@ -39,6 +39,7 @@ namespace TowerClimb
         {
             int i = Mathf.Clamp(level, 1, AbilityRules.MaxLevel) - 1;
             var go = new GameObject("SwordWave");
+            AudioManager.PlaySwordWave();
 
             var mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = shape == Shape.Thrust ? VfxAssets.ThrustMesh : VfxAssets.CrescentMesh;

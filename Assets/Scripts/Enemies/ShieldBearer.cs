@@ -9,6 +9,7 @@ namespace TowerClimb
     /// </summary>
     public class ShieldBearer : Enemy
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Metal;
         public float moveSpeed = 2.5f;
         [Tooltip("초당 회전 각도. 다른 잡몹은 즉시 돌아선다")] public float turnSpeed = 90f;
         [Tooltip("정면 판정 부채꼴의 절반 각도 (120°의 절반)")] public float frontHalfAngle = 60f;

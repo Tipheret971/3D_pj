@@ -160,6 +160,7 @@ namespace TowerClimb
             OnAttackCancelled();
             ForceStagger(seconds);
             Anim?.OnGroggy(seconds);   // 그로기 동작(있는 보스만, 장검 기사)
+            AudioManager.PlayBossGroggy();
         }
 
         void BeginTransition()
@@ -175,6 +176,7 @@ namespace TowerClimb
             OnAttackCancelled();
             transitionUntil = Now + transitionTime;
             EnemyVfx.SpawnPhaseBarrier(this, transitionTime);
+            AudioManager.PlayBossPhase();
             OnPhaseChanged(Phase);
         }
     }

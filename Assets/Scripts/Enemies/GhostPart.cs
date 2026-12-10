@@ -9,6 +9,7 @@ namespace TowerClimb
     /// </summary>
     public class GhostPart : Enemy
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Ether;
         public Ghost owner;
         public bool isClone;
 

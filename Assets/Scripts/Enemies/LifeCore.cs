@@ -15,6 +15,7 @@ namespace TowerClimb
     /// </summary>
     public class LifeCore : Boss
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Stone;
         static readonly Color WarnColor = AttackPalette.Zone(true);   // 모든 공격이 패링·회피 불가 = 반투명 보라(05 12.9)
         static readonly Color BurstColor = AttackPalette.Burst(true);
         static readonly Color BarrierColor = new Color(0.3f, 0.6f, 1f, 0.45f);
@@ -383,6 +384,7 @@ namespace TowerClimb
                     // 하늘에서 내리꽂는 레이저 기둥: 전조 원은 끄고 빛 기둥 이펙트로(05 12.10)
                     falls[i].SetActive(false);
                     BossVfx.SpawnLaserStrike(fallPoints[i], fallRadius);
+                    AudioManager.Play("sfx_boss_lifecore_laser", 0.9f, 0.04f);
                     Vector3 to = PlayerFlat - fallPoints[i];
                     if (to.magnitude <= fallRadius + 0.35f) hit = true;
                 }

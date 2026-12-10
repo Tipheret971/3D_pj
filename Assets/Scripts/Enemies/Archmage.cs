@@ -386,6 +386,7 @@ namespace TowerClimb
             // 배리어 구체(로컬 지름 2.4 × 몸 배율)의 실제 크기와 자리에 맞춘다
             Vector3 barrierCenter = barrierSphere != null ? barrierSphere.transform.position : transform.position + Vector3.up * 1.2f;
             BossVfx.SpawnBarrierShatter(barrierCenter, 1.2f * transform.localScale.x);
+            AudioManager.Play("sfx_boss_barrier_break", 0.95f, 0.04f);
             CancelTelegraph();
             EnterRecover(1.2f);
         }

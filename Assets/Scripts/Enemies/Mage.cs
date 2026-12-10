@@ -9,6 +9,7 @@ namespace TowerClimb
     /// </summary>
     public class Mage : Enemy
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Ether;
         public float moveSpeed = 3f;
         [Tooltip("이보다 가까우면 물러난다")] public float preferredMin = 9f;
         [Tooltip("이보다 멀면 다가간다")] public float preferredMax = 14f;

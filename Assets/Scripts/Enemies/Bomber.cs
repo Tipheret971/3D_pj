@@ -50,6 +50,7 @@ namespace TowerClimb
         void Explode()
         {
             FlashAttack();
+            AudioManager.PlayExplosion(1.1f);
             SpawnBlast();
 
             Vector3 to = Player.position - transform.position;

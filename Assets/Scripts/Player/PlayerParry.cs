@@ -58,6 +58,7 @@ namespace TowerClimb
                 windowOpen = false;
                 lockUntil = Time.time + AbilityRules.ParryFailLockTime;
                 cooldownUntil = Time.time + AbilityRules.ParryFailCooldown;
+                AudioManager.PlayParryFail();
             }
 
             if (level > 0 && input.ParryPressed && CanStart())
@@ -97,6 +98,9 @@ namespace TowerClimb
             LastSuccessTime = Time.time;
 
             Enemy attacker = info.attacker;
+            HitMaterial parryMat = attacker != null ? attacker.SoundMaterial
+                                 : (info.hasHitMaterial ? info.hitMaterial : HitMaterial.Metal);
+            AudioManager.PlayParry(parryMat);
             if (attacker != null && !attacker.IsDead)
             {
                 int amount = 0;

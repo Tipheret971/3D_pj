@@ -28,6 +28,9 @@ namespace TowerClimb
         public bool undodgeable;
         /// <summary>지속 피해(장판 틱)처럼 피해만 주고 경직·넉백·공격 취소를 일으키지 않는다</summary>
         public bool noStun;
+        /// <summary>투사체 등 공격자 참조가 없을 때 패링음 재질 구분용</summary>
+        public HitMaterial hitMaterial;
+        public bool hasHitMaterial;
     }
 
     public interface IDamageable

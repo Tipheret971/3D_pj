@@ -78,6 +78,7 @@ namespace TowerClimb
                 combat.CancelAttack();
                 charging = true;
                 chargeStart = Time.time;
+                AudioManager.PlayStrikeCharge();
             }
         }
 
@@ -93,6 +94,7 @@ namespace TowerClimb
             charging = false;
             cooldownUntil = Time.time + AbilityRules.StrikeCooldown[level - 1];
             recoverUntil = Time.time + RecoverTime;
+            AudioManager.PlayStrikeRelease();
 
             if (controller.cameraPivot != null)
             {

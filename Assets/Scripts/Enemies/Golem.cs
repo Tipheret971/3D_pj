@@ -16,6 +16,7 @@ namespace TowerClimb
     /// </summary>
     public class Golem : Boss
     {
+        public override HitMaterial SoundMaterial => HitMaterial.Stone;
 
         public float moveSpeed = 2.5f;
         [Tooltip("공격이 끝나고 다음 공격을 고르기까지 걸어서 쫓는 시간")] public float idleTime = 1.2f;
@@ -294,6 +295,7 @@ namespace TowerClimb
             Vector3 fist = transform.position + transform.forward * (transform.localScale.x * 0.5f + PunchRange * 0.6f);
             BossVfx.SpawnGroundImpact(new Vector3(fist.x, Feet.y, fist.z), 2.5f,
                 DarkMagic ? BossVfx.ImpactStyle.Dark : BossVfx.ImpactStyle.Stone, DarkMagic ? EnemyVfx.DarkPurple : Color.clear);
+            AudioManager.Play("sfx_boss_golem_slam", 0.78f, 0.06f);
             Vector3 to = Player.position - transform.position;
             to.y = 0f;
             float reach = PunchRange + BodyRadius;
@@ -357,8 +359,11 @@ namespace TowerClimb
             p.onImpact = (pos, hitPlayer) =>
             {
                 if (!darkRock || hitPlayer)
+                {
                     BossVfx.SpawnGroundImpact(pos, impactRadius,
                         darkRock ? BossVfx.ImpactStyle.Dark : BossVfx.ImpactStyle.Stone, darkRock ? EnemyVfx.DarkPurple : Color.clear);
+                    AudioManager.Play("sfx_boss_golem_slam", 0.65f, 0.08f);
+                }
             };
             p.Launch(aim - muzzle, PhaseDamage(rockDamageMultiplier));
         }
@@ -371,6 +376,7 @@ namespace TowerClimb
         void LaunchChain()
         {
             FlashAttack();
+            AudioManager.Play("sfx_boss_golem_chain", 0.9f, 0.05f);
             chainDir = transform.forward;
             chainHead = ChainOrigin;
             chainTraveled = 0f;
@@ -512,6 +518,7 @@ namespace TowerClimb
             FlashAttack();
             FlashIndicator();
             EnemyVfx.SpawnGolemSlamBurst(Feet, slamRadius, DarkMagic);
+            AudioManager.Play("sfx_boss_golem_quake", 1.0f, 0.03f);
 
             var stats = Player.GetComponent<PlayerStats>();
             float safeHeight = (stats != null && stats.config != null ? stats.config.jumpHeight : 1.2f) + slamHeightMargin;
